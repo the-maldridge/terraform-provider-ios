@@ -3,12 +3,12 @@
 page_title: "ios_ephone_dn Resource - terraform-provider-ios"
 subcategory: ""
 description: |-
-  Manages an extension of CME (ephone-dn). Creating one that already exists adopts it and changes only what differs. Settings this resource does not have, such as call-forward, are left as they are, but destroying it removes the whole ephone-dn. The router also takes a removed ephone-dn off the buttons of any phone that has it. Phones show a changed number or name only after they are reloaded.
+  Manages an extension of CME (ephone-dn). Creating one that already exists adopts it and changes only what differs. Settings this resource does not have, such as call-forward, are left as they are, but destroying it removes the whole ephone-dn. The router also takes a removed ephone-dn off the buttons of any phone that has it. A phone may need a reload, with the ios_ephone_reload action, before its own screen shows a changed number.
 ---
 
 # ios_ephone_dn (Resource)
 
-Manages an extension of CME (`ephone-dn`). Creating one that already exists adopts it and changes only what differs. Settings this resource does not have, such as `call-forward`, are left as they are, but destroying it removes the whole ephone-dn. The router also takes a removed ephone-dn off the buttons of any phone that has it. Phones show a changed number or name only after they are reloaded.
+Manages an extension of CME (`ephone-dn`). Creating one that already exists adopts it and changes only what differs. Settings this resource does not have, such as `call-forward`, are left as they are, but destroying it removes the whole ephone-dn. The router also takes a removed ephone-dn off the buttons of any phone that has it. A phone may need a reload, with the `ios_ephone_reload` action, before its own screen shows a changed number.
 
 ## Example Usage
 
@@ -37,7 +37,7 @@ resource "ios_ephone_dn" "office" {
 
 ### Optional
 
-- `name` (String) The caller ID name. Omit it for none.
+- `name` (String) The name other phones show as the caller ID. The phone itself shows the number on its own screen, not this name. Omit it for none.
 
 ### Read-Only
 

@@ -51,7 +51,7 @@ func (r *ephoneDNResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			"Creating one that already exists adopts it and changes only what differs. " +
 			"Settings this resource does not have, such as `call-forward`, are left as they are, but destroying it removes the whole ephone-dn. " +
 			"The router also takes a removed ephone-dn off the buttons of any phone that has it. " +
-			"Phones show a changed number or name only after they are reloaded.",
+			"A phone may need a reload, with the `ios_ephone_reload` action, before its own screen shows a changed number.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
@@ -74,7 +74,7 @@ func (r *ephoneDNResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			},
 			"name": schema.StringAttribute{
 				Optional:    true,
-				Description: "The caller ID name. Omit it for none.",
+				Description: "The name other phones show as the caller ID. The phone itself shows the number on its own screen, not this name. Omit it for none.",
 				Validators: []validator.String{
 					stringFunc{desc: "must be plain text", check: validateText},
 				},
