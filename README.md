@@ -16,6 +16,7 @@ Resources:
 - `ios_isdn_interface`: the ISDN settings of a PRI.
 - `ios_isdn_switch_type`: the default ISDN switch type.
 - `ios_network_clock`: where the voice hardware takes its clock from.
+- `ios_telephony_service`: the settings of CME, the phone system.
 - `ios_tftp_server_file`: a file the router serves over TFTP.
 - `ios_voice_port`: the description and automatic number of an analog or PRI port.
 

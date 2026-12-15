@@ -18,3 +18,4 @@
 - `ios_controller_t1` and `ios_isdn_interface` resources.
 - `ios_application_service` resource.
 - `ios_tftp_server_file` resource.
+- `ios_telephony_service` resource.
