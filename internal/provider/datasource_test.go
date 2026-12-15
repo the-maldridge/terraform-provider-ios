@@ -152,3 +152,16 @@ func TestVoicePortsDataSource(t *testing.T) {
 		"port": "1/0/0", "channel": nil, "signal_type": "fxs-ls", "oper_state": "dorm", "in_status": "on-hook", "out_status": "idle",
 	})
 }
+
+func TestEphonesDataSource(t *testing.T) {
+	out := cme00Output(t, "shows/show_ephone_summary.txt")
+	ts := newTestServer(t, &fakeRouter{shows: map[string]string{"show ephone summary": out}})
+	phones := asList(t, ts.readDataSource("ios_ephones")["ephones"])
+	if len(phones) != 17 {
+		t.Fatalf("%d phones, want 17", len(phones))
+	}
+	wantAttrs(t, "ephone 19", asObject(t, phones[16]), map[string]any{
+		"ephone_tag": 19, "mac_address": "0004.F2F2.0AB3", "state": "UNREGISTERED", "registered": false,
+		"ip_address": nil, "primary_dn_tag": 19,
+	})
+}

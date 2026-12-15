@@ -7,3 +7,4 @@
 - `legacy_ssh` defaults to true, for IOS 15.
 - `ios_version` data source.
 - `ios_voice_ports` data source.
+- `ios_ephones` data source.

@@ -53,7 +53,7 @@ because they are small and prove the stack.
 | `tftp-server flash:FILE [alias NAME]` | `ios_tftp_server_file` | One per file: `path`, `alias`. Phone firmware and the desktops list depend on these. |
 | `telephony-service` | `ios_telephony_service` | Singleton: `max_ephones`, `max_dn`, `ip_source_address`/`port`, `system_message`, `cnf_file_location`, `cnf_file_perphone`, `time_zone`, `max_conferences`/`gain`, `transfer_system`. The `create cnf-files version-stamp` line is written by the router: ignore it. |
 | `voice service voip` | `ios_voice_service_voip` | Singleton: `trusted_ipv4` set, `allow_connections` set (`sip to sip`, ...), SIP `bind_control_interface`, `bind_media_interface`. |
-| | data source `ios_ephones` | `show ephone registered`/`show ephone`: tag, MAC, IP, registration state, so configurations can check phones. |
+| | data source `ios_ephones` | `show ephone summary`: tag, MAC, IP, registration state, primary DN, so configurations can check phones. |
 | | data source `ios_voice_ports` | `show voice port summary`: port, type (FXS/PRI), state. |
 
 ### Voice hardware, controllers and trunks
@@ -255,7 +255,8 @@ VERIFY:
 16. `telephony-service`: `ios_telephony_service`.
 17. `voice-service-voip`: `ios_voice_service_voip`.
 18. `data-voice-ports`: done, `ios_voice_ports`. `data-ephones`:
-    `ios_ephones`.
+    done, `ios_ephones`, from `show ephone summary`. VERIFY it with a
+    phone registered: cme00 had none when recorded.
 19. `interface`, `static-route`, `ntp`, `domain-name`: the generic
     resources.
 20. `user`, `management-services`.

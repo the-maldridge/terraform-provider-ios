@@ -97,7 +97,12 @@ func cutShort(f, keywords []string) bool {
 // setting as absent, and the next apply would "fix" it. Add a case to
 // the parser's test for each.
 func halfRead(line string) error {
-	return fmt.Errorf("ios: cannot parse running-config line %q", line)
+	return halfReadShow("running-config", line)
+}
+
+// halfReadShow is halfRead for the output of another command.
+func halfReadShow(command, line string) error {
+	return fmt.Errorf("ios: cannot parse %s line %q", command, line)
 }
 
 // ParseRunningConfig reads "show running-config" output into a tree,

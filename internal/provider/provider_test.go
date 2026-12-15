@@ -46,7 +46,7 @@ func TestProvider(t *testing.T) {
 			t.Errorf("resource %s has no id attribute", name)
 		}
 	}
-	for _, name := range []string{"ios_version", "ios_voice_ports"} {
+	for _, name := range []string{"ios_ephones", "ios_version", "ios_voice_ports"} {
 		if _, ok := resp.DataSourceSchemas[name]; !ok {
 			t.Errorf("data source %s not registered", name)
 		}

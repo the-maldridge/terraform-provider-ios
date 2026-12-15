@@ -38,7 +38,7 @@ func ParseShowVoicePortSummary(output string) ([]VoicePortStatus, error) {
 	}
 	ruler := strings.TrimSpace(lines[head+1])
 	if strings.Trim(ruler, "= ") != "" || len(strings.Fields(ruler)) != len(voicePortColumns) {
-		return nil, halfRead(lines[head+1])
+		return nil, halfReadShow("show voice port summary", lines[head+1])
 	}
 	ports := []VoicePortStatus{}
 	for _, line := range lines[head+2:] {
@@ -48,7 +48,7 @@ func ParseShowVoicePortSummary(output string) ([]VoicePortStatus, error) {
 		c, ok := cutColumns(line, ruler)
 		// Every cell but the status ones always has a value.
 		if !ok || slices.Contains(c[:5], "") {
-			return nil, halfRead(line)
+			return nil, halfReadShow("show voice port summary", line)
 		}
 		p := VoicePortStatus{Port: c[0], Channel: c[1], SignalType: c[2], Admin: c[3], Oper: c[4], InStatus: c[5], OutStatus: c[6]}
 		if strings.Trim(p.Channel, "-") == "" {
