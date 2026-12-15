@@ -356,7 +356,17 @@ VERIFY:
     - `no tftp-server FILE alias X` removes the first line for the file,
       whatever alias it names. To remove another, the provider removes
       the lines before it as well and puts them back.
-16. `telephony-service`: `ios_telephony_service`.
+16. `telephony-service`: `ios_telephony_service`. Run on cme00 through
+    Terraform on 2026-12-15: adopted, and `system message`, `time-zone`,
+    `max-conferences ... gain` and `transfer-system` changed and put
+    back. Each replaces the old value without a word. A setting left out
+    of the configuration is never touched, so there is no way to remove
+    one. A limit below a tag in use, and a destroy while there are
+    ephones or ephone-dns, are refused before anything is sent.
+    Not tried, since the phones depend on it: `max-ephones`, `max-dn`,
+    `ip source-address`, `cnf-file`, and `no telephony-service`, which
+    needs a router without phones (VERIFY whether it asks `[confirm]`).
+    Later: `moh`, `voicemail`, `dialplan-pattern`, `web admin`, `date-format`.
 17. `voice-service-voip`: `ios_voice_service_voip`.
 18. `data-voice-ports`: done, `ios_voice_ports`. `data-ephones`:
     done, `ios_ephones`, from `show ephone summary`. All three data
