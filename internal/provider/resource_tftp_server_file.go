@@ -54,7 +54,9 @@ func (r *tftpServerFileResource) Schema(_ context.Context, _ resource.SchemaRequ
 	alias.PlanModifiers = []planmodifier.String{stringplanmodifier.RequiresReplace()}
 	resp.Schema = schema.Schema{
 		Description: "Manages a file the router serves over TFTP (`tftp-server`), such as a phone's firmware, ring tones or wallpaper. " +
-			"The file must already be on the router: this manages only the configuration. " +
+			"The file must already be on the router: this manages only the configuration, and passes on the router's warning when there is no such file. " +
+			"A file can be served under several aliases, but not both with and without one, since the router would replace one with the other. " +
+			"To serve it under its own name as well, give it that name as an alias. " +
 			"Anyone who can reach the router can fetch it, unless `access_list` says otherwise. " +
 			"Creating one that already exists adopts it.",
 		Attributes: map[string]schema.Attribute{
@@ -95,23 +97,6 @@ func validateLocalFile(s string) error {
 	return nil
 }
 
-// set makes the line of f's file and alias the one f describes; with
-// remove there is none afterwards.
-func (r *tftpServerFileResource) set(ctx context.Context, f client.TFTPServerFile, remove bool) error {
-	return useRouter(ctx, r.cfg, func(cl *session) error {
-		return cl.converge(ctx, "tftp-server "+f.ID(), func(cfg client.Lines) (string, error) {
-			current, err := client.RunningTFTPServerFile(cfg, f.File, f.Alias)
-			if err != nil {
-				return "", err
-			}
-			if remove {
-				return client.BuildTFTPServerFileConfig(current, nil), nil
-			}
-			return client.BuildTFTPServerFileConfig(current, &f), nil
-		})
-	})
-}
-
 // write is Create and Update.
 func (r *tftpServerFileResource) write(ctx context.Context, plan tfsdkGetter, state tfsdkSetter) (diags diag.Diagnostics) {
 	var m tftpServerFileModel
@@ -120,9 +105,20 @@ func (r *tftpServerFileResource) write(ctx context.Context, plan tfsdkGetter, st
 		return diags
 	}
 	f := client.TFTPServerFile{File: m.File.ValueString(), Alias: m.Alias.ValueString(), AccessList: m.AccessList.ValueString()}
-	if err := r.set(ctx, f, false); err != nil {
+	said := ""
+	err := useRouter(ctx, r.cfg, func(cl *session) (err error) {
+		said, err = cl.convergeSaid(ctx, "tftp-server "+f.ID(), func(cfg client.Lines) (string, error) {
+			return client.BuildTFTPServerFileConfig(cfg, f)
+		})
+		return err
+	})
+	if err != nil {
 		diags.AddError("Error writing TFTP server file", err.Error())
 		return diags
+	}
+	if said != "" {
+		// "Warning: flash:a.xml does not exist.  Command retained."
+		diags.AddWarning("The router's answer to tftp-server", said)
 	}
 	m.ID = types.StringValue(f.ID())
 	diags.Append(state.Set(ctx, &m)...)
@@ -175,7 +171,11 @@ func (r *tftpServerFileResource) Delete(ctx context.Context, req resource.Delete
 	}
 	f, err := client.ParseTFTPServerFileID(id.ValueString())
 	if err == nil {
-		err = r.set(ctx, f, true)
+		err = useRouter(ctx, r.cfg, func(cl *session) error {
+			return cl.converge(ctx, "tftp-server "+f.ID(), func(cfg client.Lines) (string, error) {
+				return client.BuildTFTPServerFileDelete(cfg, f.File, f.Alias)
+			})
+		})
 	}
 	if err != nil {
 		resp.Diagnostics.AddError("Error removing TFTP server file", err.Error())

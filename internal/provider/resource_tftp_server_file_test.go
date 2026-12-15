@@ -3,6 +3,8 @@ package provider
 import (
 	"slices"
 	"testing"
+
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 )
 
 func TestTFTPServerFileResource(t *testing.T) {
@@ -27,7 +29,20 @@ func TestTFTPServerFileResource(t *testing.T) {
 	if len(f.config) != 0 {
 		t.Errorf("adopting sent %q", f.config)
 	}
-	state := ts.apply(typ, nil, map[string]any{"file": "flash:a.xml", "alias": "b.xml"})
+	// The router would replace the line with the alias.
+	_, diags = ts.tryApply(typ, nil, map[string]any{"file": "flash:g3-tones.xml"})
+	wantError(t, "the same file without its alias", diags, "give it that name as an alias")
+	if len(f.config) != 0 {
+		t.Errorf("a refused change sent %q", f.config)
+	}
+
+	// What the router says to a change it takes is a warning.
+	f.reply = "Warning: flash:a.xml does not exist.  Command retained."
+	state, diags := ts.tryApply(typ, nil, map[string]any{"file": "flash:a.xml", "alias": "b.xml"})
+	if len(diags) != 1 || diags[0].Severity != tfprotov6.DiagnosticSeverityWarning || diags[0].Detail != f.reply {
+		t.Errorf("diagnostics = %v, want the router's warning", diags)
+	}
+	f.reply = ""
 	state = ts.apply(typ, state, map[string]any{"file": "flash:a.xml", "alias": "b.xml", "access_list": "10"})
 	wantAttrs(t, "refreshed", ts.refresh(typ, state), map[string]any{"id": "flash:a.xml alias b.xml", "access_list": "10"})
 	ts.apply(typ, state, nil)

@@ -50,7 +50,7 @@ because they are small and prove the stack.
 | `dial-peer voice N voip` + `destination-pattern`, `session target`, `session protocol`, `codec`, `vad`, `service ... out-bound`, `description` | `ios_dial_peer_voip` | Includes the IVR peers (`session target loopback:rtp` + `service`) and the SIP paging peer. |
 | `application` / `service NAME URL` + `param`, `paramspace` | `ios_application_service` | `name`, `url`, `params` map, `paramspaces` (map of maps: language -> index/location). The TCL scripts and audio themselves are files on flash: out of scope (`ip scp server` is how they get there). |
 | `voice-port 1/0/N` + `connection plar N` | `ios_voice_port` | Adopts a hardware port (like `fastiron_interface`): `connection_plar`, `description`, later `shutdown`, `caller-id`. Destroy clears them. |
-| `tftp-server flash:FILE [alias NAME]` | `ios_tftp_server_file` | One per file: `path`, `alias`. Phone firmware and the desktops list depend on these. |
+| `tftp-server flash:FILE [alias NAME]` | `ios_tftp_server_file` | One per file and alias: `file`, `alias`, `access_list`. Phone firmware and the desktops list depend on these. |
 | `telephony-service` | `ios_telephony_service` | Singleton: `max_ephones`, `max_dn`, `ip_source_address`/`port`, `system_message`, `cnf_file_location`, `cnf_file_perphone`, `time_zone`, `max_conferences`/`gain`, `transfer_system`. The `create cnf-files version-stamp` line is written by the router: ignore it. |
 | `voice service voip` | `ios_voice_service_voip` | Singleton: `trusted_ipv4` set, `allow_connections` set (`sip to sip`, ...), SIP `bind_control_interface`, `bind_media_interface`. |
 | | data source `ios_ephones` | `show ephone summary`: tag, MAC, IP, registration state, primary DN, so configurations can check phones. |
@@ -343,7 +343,17 @@ VERIFY:
     - `service NAME` alone enters one that exists. Changing parameters,
       changing the script and removing parameters all work that way
       through Terraform, with clean plans after each.
-15. `tftp-server`: `ios_tftp_server_file`.
+15. `tftp-server`: `ios_tftp_server_file`. Tried on cme00 on 2026-12-15
+    with files that do not exist:
+    - A line without an alias matches the first line for the file,
+      whatever its alias. Adding one replaces the other, and `no
+      tftp-server FILE` may take one with an alias, all without a word.
+      The provider refuses to mix them. Different aliases get along, and
+      the file's own name will do as an alias.
+    - One alias for two files is refused ("already being used").
+    - A missing file is taken with a warning, which the provider passes
+      on. `flash:a` and `flash:/a` are two files.
+    - `no` works without the access list.
 16. `telephony-service`: `ios_telephony_service`.
 17. `voice-service-voip`: `ios_voice_service_voip`.
 18. `data-voice-ports`: done, `ios_voice_ports`. `data-ephones`:

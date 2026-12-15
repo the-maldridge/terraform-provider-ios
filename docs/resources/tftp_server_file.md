@@ -3,12 +3,12 @@
 page_title: "ios_tftp_server_file Resource - terraform-provider-ios"
 subcategory: ""
 description: |-
-  Manages a file the router serves over TFTP (tftp-server), such as a phone's firmware, ring tones or wallpaper. The file must already be on the router: this manages only the configuration. Anyone who can reach the router can fetch it, unless access_list says otherwise. Creating one that already exists adopts it.
+  Manages a file the router serves over TFTP (tftp-server), such as a phone's firmware, ring tones or wallpaper. The file must already be on the router: this manages only the configuration, and passes on the router's warning when there is no such file. A file can be served under several aliases, but not both with and without one, since the router would replace one with the other. To serve it under its own name as well, give it that name as an alias. Anyone who can reach the router can fetch it, unless access_list says otherwise. Creating one that already exists adopts it.
 ---
 
 # ios_tftp_server_file (Resource)
 
-Manages a file the router serves over TFTP (`tftp-server`), such as a phone's firmware, ring tones or wallpaper. The file must already be on the router: this manages only the configuration. Anyone who can reach the router can fetch it, unless `access_list` says otherwise. Creating one that already exists adopts it.
+Manages a file the router serves over TFTP (`tftp-server`), such as a phone's firmware, ring tones or wallpaper. The file must already be on the router: this manages only the configuration, and passes on the router's warning when there is no such file. A file can be served under several aliases, but not both with and without one, since the router would replace one with the other. To serve it under its own name as well, give it that name as an alias. Anyone who can reach the router can fetch it, unless `access_list` says otherwise. Creating one that already exists adopts it.
 
 ## Example Usage
 

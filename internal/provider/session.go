@@ -269,32 +269,39 @@ func (s *session) SendConfig(ctx context.Context, input string) (string, error) 
 // the router did not take the change, whatever it answered, and is an
 // error. what names the object for that error.
 func (s *session) converge(ctx context.Context, what string, build func(client.Lines) (string, error)) error {
+	_, err := s.convergeSaid(ctx, what, build)
+	return err
+}
+
+// convergeSaid is converge for a change whose answer the user should
+// see: it returns what the router said to a change it took.
+func (s *session) convergeSaid(ctx context.Context, what string, build func(client.Lines) (string, error)) (string, error) {
 	cfg, err := s.runningConfig(ctx)
 	if err != nil {
-		return err
+		return "", err
 	}
 	change, err := build(cfg)
 	if err != nil || change == "" {
-		return err
+		return "", err
 	}
 	said, err := s.SendConfig(ctx, change)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if cfg, err = s.runningConfig(ctx); err != nil {
-		return fmt.Errorf("reading %s back: %w", what, err)
+		return "", fmt.Errorf("reading %s back: %w", what, err)
 	}
 	rest, err := build(cfg)
 	if err != nil {
-		return fmt.Errorf("reading %s back: %w", what, err)
+		return "", fmt.Errorf("reading %s back: %w", what, err)
 	}
 	if rest == "" {
-		return nil
+		return said, nil
 	}
 	if said == "" {
 		said = "nothing"
 	}
-	return fmt.Errorf("ios: the router did not take the change to %s; still to do: %q; it answered: %s", what, redactConfig(rest), said)
+	return "", fmt.Errorf("ios: the router did not take the change to %s; still to do: %q; it answered: %s", what, redactConfig(rest), said)
 }
 
 // secretArg matches a secret argument in a config line, with the

@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -44,14 +45,13 @@ func ParseTFTPServerFileID(id string) (TFTPServerFile, error) {
 	return TFTPServerFile{}, fmt.Errorf("ios: id %q is not a file: want one such as %q or %q", id, "flash:a.xml", "flash:a.xml alias b.xml")
 }
 
-// RunningTFTPServerFile returns the line for a file and alias, or nil
-// when there is none.
-func RunningTFTPServerFile(cfg Lines, file, alias string) (*TFTPServerFile, error) {
+// runningTFTPServerFiles returns all files the router serves, in order.
+func runningTFTPServerFiles(cfg Lines) ([]TFTPServerFile, error) {
 	found, err := cfg.Find("tftp-server")
 	if err != nil {
 		return nil, err
 	}
-	var out *TFTPServerFile
+	var out []TFTPServerFile
 	for _, l := range found {
 		w := l.Fields()[1:]
 		if len(w) == 0 {
@@ -72,29 +72,69 @@ func RunningTFTPServerFile(cfg Lines, file, alias string) (*TFTPServerFile, erro
 		if len(w) == 1 {
 			f.AccessList = w[0]
 		}
-		if f.File == file && f.Alias == alias {
-			if out != nil {
-				return nil, fmt.Errorf("ios: running config has two tftp-server lines for %q", f.ID())
-			}
-			out = &f
-		}
+		out = append(out, f)
 	}
 	return out, nil
 }
 
-// BuildTFTPServerFileConfig returns the configuration that takes a file
-// from current to desired, nil being not served; "" when there is nothing
-// to change.
-func BuildTFTPServerFileConfig(current, desired *TFTPServerFile) string {
-	if current != nil && desired != nil && *current == *desired {
-		return ""
+// findTFTPServerFile returns where the line for a file and alias is, -1 for nowhere.
+func findTFTPServerFile(files []TFTPServerFile, file, alias string) int {
+	return slices.IndexFunc(files, func(f TFTPServerFile) bool { return f.File == file && f.Alias == alias })
+}
+
+// RunningTFTPServerFile returns the line for a file and alias, or nil
+// when there is none.
+func RunningTFTPServerFile(cfg Lines, file, alias string) (*TFTPServerFile, error) {
+	files, err := runningTFTPServerFiles(cfg)
+	if err != nil {
+		return nil, err
 	}
-	var lines []string
-	if current != nil {
-		lines = append(lines, "no "+current.line())
+	if i := findTFTPServerFile(files, file, alias); i >= 0 {
+		return &files[i], nil
 	}
-	if desired != nil {
-		lines = append(lines, desired.line())
+	return nil, nil
+}
+
+// BuildTFTPServerFileConfig returns the configuration that makes the
+// router serve desired; "" when there is nothing to change.
+//
+// To IOS a line without an alias is the same as the first line for that
+// file, whatever its alias: adding either replaces the other, without a
+// word. That would remove a line something else may manage, so it is an
+// error here. Lines with different aliases get along.
+func BuildTFTPServerFileConfig(cfg Lines, desired TFTPServerFile) (string, error) {
+	files, err := runningTFTPServerFiles(cfg)
+	if err != nil {
+		return "", err
 	}
-	return strings.Join(lines, "\n")
+	if i := findTFTPServerFile(files, desired.File, desired.Alias); i >= 0 {
+		if files[i] == desired {
+			return "", nil
+		}
+		return "no " + files[i].line() + "\n" + desired.line(), nil
+	}
+	for _, f := range files {
+		if f.File == desired.File && (f.Alias == "") != (desired.Alias == "") {
+			return "", fmt.Errorf("ios: the router has %q, which %q would replace: a file is served either without an alias or with one or more; to serve it under its own name as well, give it that name as an alias", f.line(), desired.line())
+		}
+	}
+	return desired.line(), nil
+}
+
+// BuildTFTPServerFileDelete returns the configuration that stops serving
+// a file under alias; "" when it is not served.
+func BuildTFTPServerFileDelete(cfg Lines, file, alias string) (string, error) {
+	files, err := runningTFTPServerFiles(cfg)
+	if err != nil {
+		return "", err
+	}
+	i := findTFTPServerFile(files, file, alias)
+	if i < 0 {
+		return "", nil
+	}
+	if first := slices.IndexFunc(files, func(f TFTPServerFile) bool { return f.File == file }); alias == "" && first < i {
+		// "no" without an alias takes the first line for the file.
+		return "", fmt.Errorf("ios: removing %q would remove %q instead; remove that first", files[i].line(), files[first].line())
+	}
+	return "no " + files[i].line(), nil
 }
