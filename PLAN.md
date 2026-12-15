@@ -367,7 +367,14 @@ VERIFY:
     `ip source-address`, `cnf-file`, and `no telephony-service`, which
     needs a router without phones (VERIFY whether it asks `[confirm]`).
     Later: `moh`, `voicemail`, `dialplan-pattern`, `web admin`, `date-format`.
-17. `voice-service-voip`: `ios_voice_service_voip`.
+17. `voice-service-voip`: `ios_voice_service_voip`. Run on cme00 through
+    Terraform on 2026-12-15: adopted, and one host added to the trusted
+    list and removed again; nothing asks for confirmation.
+    VERIFY: how a trusted network is printed (`ipv4 A MASK` is from
+    Cisco documentation), removing the last entry of the list,
+    `allow-connections`, changing and removing a `bind`, and so the
+    destroy. Later: `ip address trusted authenticate`, `fax protocol`,
+    `sip` > `registrar server`.
 18. `data-voice-ports`: done, `ios_voice_ports`. `data-ephones`:
     done, `ios_ephones`, from `show ephone summary`. All three data
     sources were read from cme00 through Terraform on 2026-12-14, with
