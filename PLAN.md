@@ -408,14 +408,16 @@ VERIFY:
     may take its `ip ssh pubkey-chain` keys along.
 21. `release-prep`: README, examples, `make docs`, CHANGELOG `v0.1.0`.
 22. `logging`: `ios_logging`, one resource so that a discriminator is made
-    before what uses it and removed after. Reads cme00's settings; no
-    change has been sent to a router yet.
-    VERIFY: whether changing a discriminator in use, or sending one
-    again, replaces it or adds to it; whether `logging buffered N` keeps
-    an earlier discriminator (the provider sends the `no` first);
-    `no logging persistent` without arguments; what a default `logging
-    buffered` prints. Later: `logging host`, `logging trap`,
-    `service timestamps`.
+    before what uses it and removed after. Run on cme00 through Terraform
+    on 2026-12-15: adopted; a discriminator made, its severity changed
+    (the new line replaces the old value) and removed; the monitor moved
+    to it and back, turned off and on again.
+    VERIFY: whether a discriminator sent again without one of its parts
+    loses that part, and changing one that is in use; whether `logging
+    buffered N` keeps an earlier discriminator (the provider sends the
+    `no` first); any change to the buffer, the files and the console;
+    what a default `logging buffered` prints. Later: `logging host`,
+    `logging trap`, `service timestamps`.
 
 Later, each with permission and over the console where it can cut
 access: the serial console transport, `ios_ssh_pubkey`, AAA and lines.
