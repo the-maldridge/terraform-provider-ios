@@ -254,7 +254,8 @@ VERIFY:
 15. `tftp-server`: `ios_tftp_server_file`.
 16. `telephony-service`: `ios_telephony_service`.
 17. `voice-service-voip`: `ios_voice_service_voip`.
-18. `data-ephones`, `data-voice-ports`: the two data sources.
+18. `data-voice-ports`: done, `ios_voice_ports`. `data-ephones`:
+    `ios_ephones`.
 19. `interface`, `static-route`, `ntp`, `domain-name`: the generic
     resources.
 20. `user`, `management-services`.

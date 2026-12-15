@@ -128,3 +128,27 @@ func TestVersionDataSource(t *testing.T) {
 		t.Error("unreadable output gave no error")
 	}
 }
+
+func asList(t *testing.T, v tftypes.Value) []tftypes.Value {
+	t.Helper()
+	var l []tftypes.Value
+	if err := v.As(&l); err != nil {
+		t.Fatal(err)
+	}
+	return l
+}
+
+func TestVoicePortsDataSource(t *testing.T) {
+	out := cme00Output(t, "shows/show_voice_port_summary.txt")
+	ts := newTestServer(t, &fakeRouter{shows: map[string]string{"show voice port summary": out}})
+	ports := asList(t, ts.readDataSource("ios_voice_ports")["ports"])
+	if len(ports) != 33 {
+		t.Fatalf("%d ports, want 33", len(ports))
+	}
+	wantAttrs(t, "PRI channel", asObject(t, ports[0]), map[string]any{
+		"port": "0/0/0:23", "channel": "01", "signal_type": "isdn-voice", "admin_state": "up", "oper_state": "down",
+	})
+	wantAttrs(t, "FXS port", asObject(t, ports[4]), map[string]any{
+		"port": "1/0/0", "channel": nil, "signal_type": "fxs-ls", "oper_state": "dorm", "in_status": "on-hook", "out_status": "idle",
+	})
+}

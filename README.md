@@ -7,3 +7,4 @@ resources yet. See `PLAN.md` for scope and `AGENTS.md` for contributor rules.
 Data sources:
 
 - `ios_version`: software release, model and serial number.
+- `ios_voice_ports`: voice ports, their signalling type and state.
