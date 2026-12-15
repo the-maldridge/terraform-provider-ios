@@ -21,10 +21,14 @@ func RunningDomainName(cfg Lines) (string, error) {
 }
 
 // BuildDomainNameConfig returns the configuration that takes the domain
-// name from current to desired; "" when there is nothing to change.
+// name from current to desired, where "" is none; "" when there is nothing
+// to change.
 func BuildDomainNameConfig(current, desired string) string {
 	if current == desired {
 		return ""
+	}
+	if desired == "" {
+		return "no ip domain name"
 	}
 	return "ip domain name " + desired
 }

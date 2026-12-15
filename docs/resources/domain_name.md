@@ -3,12 +3,12 @@
 page_title: "ios_domain_name Resource - terraform-provider-ios"
 subcategory: ""
 description: |-
-  Manages the router's domain name (ip domain name). There is one per router, so declare this resource once. The name is part of the default name of the router's RSA keys, which SSH uses. A change has not been tried against a router: keep another way in, such as the console, when changing it on a router you reach only over SSH. For the same reason destroying this resource leaves the domain name on the router, with a warning.
+  Manages the router's domain name (ip domain name). There is one per router, so declare this resource once. Destroying it removes the name.
 ---
 
 # ios_domain_name (Resource)
 
-Manages the router's domain name (`ip domain name`). There is one per router, so declare this resource once. The name is part of the default name of the router's RSA keys, which SSH uses. A change has not been tried against a router: keep another way in, such as the console, when changing it on a router you reach only over SSH. For the same reason **destroying this resource leaves the domain name on the router**, with a warning.
+Manages the router's domain name (`ip domain name`). There is one per router, so declare this resource once. Destroying it removes the name.
 
 ## Example Usage
 

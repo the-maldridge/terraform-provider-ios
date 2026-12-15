@@ -115,8 +115,10 @@ func TestDomainName(t *testing.T) {
 		_, err := RunningDomainName(parse(t, c))
 		wantErr(t, c, err, "cannot parse")
 	}
-	if got := BuildDomainNameConfig("a", "b"); got != "ip domain name b" {
-		t.Errorf("got %q", got)
+	for _, tc := range [][3]string{{"a", "b", "ip domain name b"}, {"a", "a", ""}, {"a", "", "no ip domain name"}, {"", "", ""}} {
+		if got := BuildDomainNameConfig(tc[0], tc[1]); got != tc[2] {
+			t.Errorf("%q to %q: got %q, want %q", tc[0], tc[1], got, tc[2])
+		}
 	}
 }
 

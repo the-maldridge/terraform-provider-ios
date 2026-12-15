@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"net/netip"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
@@ -168,25 +168,32 @@ func TestNTPResource(t *testing.T) {
 	servers("none", ts.read(typ, "ntp"))
 }
 
+var domainNameLine = regexp.MustCompile(`(?m)^ip domain name .*\n`)
+
 func TestDomainNameResource(t *testing.T) {
 	const typ = "ios_domain_name"
 	f := cme00Router(t)
 	ts := newTestServer(t, f)
 	wantAttrs(t, "imported", ts.read(typ, "anything"), map[string]any{"id": "example.net", "domain_name": "example.net"})
 	state := ts.apply(typ, nil, map[string]any{"domain_name": "example.net"})
-	// Destroying leaves the name, and says so.
-	_, diags := ts.tryApply(typ, state, nil)
-	if len(diags) != 1 || diags[0].Severity != tfprotov6.DiagnosticSeverityWarning {
-		t.Errorf("destroy: %v, want one warning", diags)
-	}
 	wantSent(t, f)
 
 	f.onConfig = func(input string) {
-		f.shows["show running-config"] = strings.Replace(f.shows["show running-config"], "ip domain name example.net", input, 1)
+		line := input + "\n"
+		if input == "no ip domain name" {
+			line = ""
+		}
+		f.shows["show running-config"] = domainNameLine.ReplaceAllString(f.shows["show running-config"], line)
 	}
 	state = ts.apply(typ, state, map[string]any{"domain_name": "lab.example"})
 	wantAttrs(t, "changed", ts.refresh(typ, state), map[string]any{"id": "lab.example", "domain_name": "lab.example"})
-	wantSent(t, f, "ip domain name lab.example")
+	ts.apply(typ, state, nil)
+	// Destroying again finds no name and sends nothing.
+	ts.apply(typ, state, nil)
+	wantSent(t, f, "ip domain name lab.example", "no ip domain name")
+	if got := ts.read(typ, "anything"); got != nil {
+		t.Errorf("removed domain name reads as %v", got)
+	}
 }
 
 func TestGenericValidators(t *testing.T) {

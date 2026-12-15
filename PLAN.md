@@ -32,7 +32,7 @@ because they are small and prove the stack.
 |---|---|---|
 | `version 15.1` | data source `ios_version` | `show version`: release, model (CISCO2811), uptime. |
 | `hostname cme00` | `ios_hostname` | Singleton. Changes the prompt mid-session: prompts are matched by shape, so the platform takes the new one. |
-| `ip domain name ...` | `ios_domain_name` | Singleton. Also needed by `crypto key generate`; never remove it from under SSH. |
+| `ip domain name ...` | `ios_domain_name` | Singleton. Destroy removes it: existing SSH keys do not depend on it (owner, 2026-12-15). |
 | `interface FastEthernet0/0` / `0/1` | `ios_interface` | Adopts an existing interface: `description`, `ipv4_address` (CIDR, written as address + mask), `shutdown`, `duplex`, `speed`. Destroy resets to defaults. `Serial0/0/0:23` is created by the PRI and is out of scope. |
 | `ip route 0.0.0.0 0.0.0.0 172.16.34.1` | `ios_static_route` | One per route: prefix, next hop, optional distance/name. |
 | `ntp server pool.ntp.org` | `ios_ntp` | Singleton: `servers` set. Add `clock timezone`/`summer-time` when needed. |
@@ -388,7 +388,7 @@ VERIFY:
     by a destroy, cleared, all while it was shut down.
     `ios_interface` refuses to remove, change or shut down the address
     the provider connects to. That is tested offline only, on purpose.
-    VERIFY: `no shutdown`, setting a domain name, an NTP server by name,
+    VERIFY: `no shutdown`, setting and removing a domain name, an NTP server by name,
     speed and duplex on a port with a link, `none` and the destroy on an
     interface with secondary addresses.
 20. `user`, `management-services`.

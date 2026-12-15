@@ -41,9 +41,7 @@ func (r *domainNameResource) Metadata(_ context.Context, req resource.MetadataRe
 func (r *domainNameResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Manages the router's domain name (`ip domain name`). There is one per router, so declare this resource once. " +
-			"The name is part of the default name of the router's RSA keys, which SSH uses. A change has not been tried against a router: " +
-			"keep another way in, such as the console, when changing it on a router you reach only over SSH. " +
-			"For the same reason **destroying this resource leaves the domain name on the router**, with a warning.",
+			"Destroying it removes the name.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:    true,
@@ -84,6 +82,19 @@ func validateDomainName(s string) error {
 	return nil
 }
 
+// set gives the router the domain name; "" removes it.
+func (r *domainNameResource) set(ctx context.Context, name string) error {
+	return useRouter(ctx, r.cfg, func(cl *session) error {
+		return cl.converge(ctx, "the domain name", func(cfg client.Lines) (string, error) {
+			current, err := client.RunningDomainName(cfg)
+			if err != nil {
+				return "", err
+			}
+			return client.BuildDomainNameConfig(current, name), nil
+		})
+	})
+}
+
 // write is Create and Update.
 func (r *domainNameResource) write(ctx context.Context, plan tfsdkGetter, state tfsdkSetter) (diags diag.Diagnostics) {
 	var m domainNameModel
@@ -91,15 +102,7 @@ func (r *domainNameResource) write(ctx context.Context, plan tfsdkGetter, state 
 	if diags.HasError() {
 		return diags
 	}
-	err := useRouter(ctx, r.cfg, func(cl *session) error {
-		return cl.converge(ctx, "the domain name", func(cfg client.Lines) (string, error) {
-			current, err := client.RunningDomainName(cfg)
-			if err != nil {
-				return "", err
-			}
-			return client.BuildDomainNameConfig(current, m.DomainName.ValueString()), nil
-		})
-	})
+	err := r.set(ctx, m.DomainName.ValueString())
 	if err != nil {
 		diags.AddError("Error setting the domain name", err.Error())
 		return diags
@@ -131,9 +134,8 @@ func (r *domainNameResource) Read(ctx context.Context, _ resource.ReadRequest, r
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
 
-// Delete leaves the name where it is: without it SSH, the way in, may
-// lose its keys.
-func (r *domainNameResource) Delete(_ context.Context, _ resource.DeleteRequest, resp *resource.DeleteResponse) {
-	resp.Diagnostics.AddWarning("The domain name stays on the router",
-		"Terraform no longer manages it, but it was not removed: the router's SSH keys are named after it. To remove it, use \"no ip domain name\" on the router.")
+func (r *domainNameResource) Delete(ctx context.Context, _ resource.DeleteRequest, resp *resource.DeleteResponse) {
+	if err := r.set(ctx, ""); err != nil {
+		resp.Diagnostics.AddError("Error removing the domain name", err.Error())
+	}
 }
