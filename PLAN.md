@@ -266,9 +266,9 @@ VERIFY:
    files...`, `restarting FCFB.FB10.BEC9` and `resetting ...`; the
    running config does not change. An ephone-dn's `name` is the caller
    ID other phones show; ephone 7's own screen kept showing the number
-   after a restart. What it would show instead is `label`, not managed
-   yet. VERIFY: that a restart is enough for a changed label, number or
-   button; a phone that is not registered, or
+   after a restart. Its `label` does replace the number there, and a
+   `restart` is enough for that. VERIFY: that a restart is enough for a
+   changed number or button; a phone that is not registered, or
    in a call; `all`.
 10. `dial-peer`: `ios_dial_peer_pots` and `ios_dial_peer_voip`.
 11. `voice-port`: `ios_voice_port` (FXS and PRI ports).
