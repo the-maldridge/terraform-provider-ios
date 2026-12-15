@@ -2,6 +2,11 @@ package provider
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"encoding/pem"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"golang.org/x/crypto/ssh"
 )
 
 // TestProvider serves the provider and fetches its schema, which makes
@@ -76,10 +82,16 @@ func TestConfigValidate(t *testing.T) {
 			wantErr: true,
 			errMsg:  "username must be set",
 		},
-		"missing password": {
+		"no password, key or agent": {
 			cfg:     Config{Host: "10.0.0.1", Username: "admin"},
 			wantErr: true,
-			errMsg:  "password must be set",
+			errMsg:  "password, private_key_file or ssh_agent must be set",
+		},
+		"key instead of password": {
+			cfg: Config{Host: "10.0.0.1", Username: "admin", PrivateKeyFile: "/k"},
+		},
+		"agent instead of password": {
+			cfg: Config{Host: "10.0.0.1", Username: "admin", SSHAgent: true},
 		},
 	}
 
@@ -102,18 +114,62 @@ func TestConfigValidate(t *testing.T) {
 	}
 }
 
+// configure runs the provider's Configure with set as its configuration;
+// every attribute set leaves out is null. Host, username and password
+// default to placeholders unless set names them (a nil value: null).
+func configure(t *testing.T, set map[string]any) provider.ConfigureResponse {
+	t.Helper()
+	ctx := context.Background()
+	p := &iosProvider{}
+	var sresp provider.SchemaResponse
+	p.Schema(ctx, provider.SchemaRequest{}, &sresp)
+	typ := sresp.Schema.Type().TerraformType(ctx).(tftypes.Object)
+	given := map[string]any{"host": "h", "username": "u", "password": "p"}
+	for k, v := range set {
+		given[k] = v
+	}
+	vals := map[string]tftypes.Value{}
+	for name, at := range typ.AttributeTypes {
+		v, ok := given[name]
+		if !ok {
+			v = nil
+		}
+		vals[name] = tftypes.NewValue(at, v)
+	}
+	req := provider.ConfigureRequest{Config: tfsdk.Config{Schema: sresp.Schema, Raw: tftypes.NewValue(typ, vals)}}
+	var resp provider.ConfigureResponse
+	p.Configure(ctx, req, &resp)
+	return resp
+}
+
+// configured checks resp has no error, or an error containing wantErr,
+// and returns the configuration it made (nil after an error).
+func configured(t *testing.T, resp provider.ConfigureResponse, wantErr string) *Config {
+	t.Helper()
+	if wantErr != "" {
+		if !resp.Diagnostics.HasError() || !strings.Contains(resp.Diagnostics.Errors()[0].Detail(), wantErr) {
+			t.Fatalf("diagnostics = %v, want error containing %q", resp.Diagnostics, wantErr)
+		}
+		return nil
+	}
+	if resp.Diagnostics.HasError() {
+		t.Fatalf("diagnostics: %v", resp.Diagnostics)
+	}
+	return resp.ResourceData.(*Config)
+}
+
 func TestConfigureIdleTimeout(t *testing.T) {
 	tests := map[string]struct {
-		config  *string
+		config  any
 		env     string
 		want    time.Duration
 		wantErr string
 	}{
 		"default":             {want: defaultIdleTimeout},
-		"configured":          {config: ptr("30s"), want: 30 * time.Second},
-		"disabled":            {config: ptr("0s"), want: 0},
+		"configured":          {config: "30s", want: 30 * time.Second},
+		"disabled":            {config: "0s", want: 0},
 		"from env":            {env: "1m", want: time.Minute},
-		"config beats env":    {config: ptr("2s"), env: "1m", want: 2 * time.Second},
+		"config beats env":    {config: "2s", env: "1m", want: 2 * time.Second},
 		"invalid env":         {env: "soon", wantErr: "not a duration"},
 		"negative env":        {env: "-5s", wantErr: "must not be negative"},
 		"empty env = default": {env: "", want: defaultIdleTimeout},
@@ -121,91 +177,156 @@ func TestConfigureIdleTimeout(t *testing.T) {
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("IOS_SESSION_IDLE_TIMEOUT", tc.env)
-			ctx := context.Background()
-			p := &iosProvider{}
-			var sresp provider.SchemaResponse
-			p.Schema(ctx, provider.SchemaRequest{}, &sresp)
-			typ := sresp.Schema.Type().TerraformType(ctx)
-			vals := map[string]tftypes.Value{
-				"host":                 tftypes.NewValue(tftypes.String, "h"),
-				"username":             tftypes.NewValue(tftypes.String, "u"),
-				"password":             tftypes.NewValue(tftypes.String, "p"),
-				"enable_password":      tftypes.NewValue(tftypes.String, nil),
-				"session_idle_timeout": tftypes.NewValue(tftypes.String, nil),
-				"save_config":          tftypes.NewValue(tftypes.Bool, nil),
-				"legacy_ssh":           tftypes.NewValue(tftypes.Bool, nil),
-			}
-			if tc.config != nil {
-				vals["session_idle_timeout"] = tftypes.NewValue(tftypes.String, *tc.config)
-			}
-			req := provider.ConfigureRequest{Config: tfsdk.Config{Schema: sresp.Schema, Raw: tftypes.NewValue(typ, vals)}}
-			var resp provider.ConfigureResponse
-			p.Configure(ctx, req, &resp)
-			if tc.wantErr != "" {
-				if !resp.Diagnostics.HasError() || !strings.Contains(resp.Diagnostics.Errors()[0].Detail(), tc.wantErr) {
-					t.Fatalf("diagnostics = %v, want error containing %q", resp.Diagnostics, tc.wantErr)
-				}
-				return
-			}
-			if resp.Diagnostics.HasError() {
-				t.Fatalf("diagnostics: %v", resp.Diagnostics)
-			}
-			if got := resp.ResourceData.(*Config).IdleTimeout; got != tc.want {
-				t.Fatalf("IdleTimeout = %v, want %v", got, tc.want)
+			cfg := configured(t, configure(t, map[string]any{"session_idle_timeout": tc.config}), tc.wantErr)
+			if cfg != nil && cfg.IdleTimeout != tc.want {
+				t.Fatalf("IdleTimeout = %v, want %v", cfg.IdleTimeout, tc.want)
 			}
 		})
 	}
 }
 
-func ptr(s string) *string { return &s }
-
-func TestConfigureSaveConfig(t *testing.T) {
+// TestConfigureBools covers the boolean settings, which share one
+// config-or-environment rule but not their defaults.
+func TestConfigureBools(t *testing.T) {
+	settings := []struct {
+		attr, env string
+		def       bool
+		get       func(*Config) bool
+	}{
+		{"save_config", "IOS_SAVE_CONFIG", false, func(c *Config) bool { return c.SaveConfig }},
+		{"legacy_ssh", "IOS_LEGACY_SSH", true, func(c *Config) bool { return c.LegacySSH }},
+		{"ssh_agent", "IOS_SSH_AGENT", false, func(c *Config) bool { return c.SSHAgent }},
+	}
 	tests := map[string]struct {
-		config  *bool
+		config  any
 		env     string
-		want    bool
+		want    func(def bool) bool
 		wantErr string
 	}{
-		"default":          {want: false},
-		"configured":       {config: new(true), want: true},
-		"from env":         {env: "true", want: true},
-		"config beats env": {config: new(false), env: "true", want: false},
-		"invalid env":      {env: "sometimes", wantErr: "IOS_SAVE_CONFIG must be true or false"},
+		"default":           {want: func(def bool) bool { return def }},
+		"configured true":   {config: true, want: func(bool) bool { return true }},
+		"configured false":  {config: false, want: func(bool) bool { return false }},
+		"from env true":     {env: "true", want: func(bool) bool { return true }},
+		"from env false":    {env: "false", want: func(bool) bool { return false }},
+		"config beats env":  {config: false, env: "true", want: func(bool) bool { return false }},
+		"invalid env":       {env: "sometimes", wantErr: "must be true or false"},
+		"empty env default": {env: "", want: func(def bool) bool { return def }},
+	}
+	t.Setenv("SSH_AUTH_SOCK", "/nonexistent/agent.sock")
+	for _, st := range settings {
+		for name, tc := range tests {
+			t.Run(st.attr+"/"+name, func(t *testing.T) {
+				t.Setenv(st.env, tc.env)
+				cfg := configured(t, configure(t, map[string]any{st.attr: tc.config}), tc.wantErr)
+				if cfg != nil {
+					if got, want := st.get(cfg), tc.want(st.def); got != want {
+						t.Fatalf("%s = %v, want %v", st.attr, got, want)
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestConfigureKeys(t *testing.T) {
+	dir := t.TempDir()
+	key := writeKey(t, dir, "id_rsa", "")
+	encrypted := writeKey(t, dir, "id_rsa_enc", "hunter2")
+	garbage := filepath.Join(dir, "garbage")
+	if err := os.WriteFile(garbage, []byte("not a key"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", dir)
+
+	tests := map[string]struct {
+		set     map[string]any
+		env     map[string]string
+		wantErr string
+		check   func(t *testing.T, c *Config)
+	}{
+		"key without password": {
+			set: map[string]any{"password": nil, "private_key_file": key},
+			check: func(t *testing.T, c *Config) {
+				if c.PrivateKeyFile != key || c.Password != "" {
+					t.Fatalf("PrivateKeyFile = %q, Password = %q", c.PrivateKeyFile, c.Password)
+				}
+			},
+		},
+		"key under home": {
+			set: map[string]any{"private_key_file": "~/id_rsa"},
+		},
+		"key from env": {
+			set: map[string]any{"password": nil},
+			env: map[string]string{"IOS_PRIVATE_KEY_FILE": key},
+			check: func(t *testing.T, c *Config) {
+				if c.PrivateKeyFile != key {
+					t.Fatalf("PrivateKeyFile = %q, want %q", c.PrivateKeyFile, key)
+				}
+			},
+		},
+		"missing key": {
+			set:     map[string]any{"private_key_file": filepath.Join(dir, "nope")},
+			wantErr: "reading the private key",
+		},
+		"encrypted key": {
+			set:     map[string]any{"private_key_file": encrypted},
+			wantErr: "use ssh_agent instead",
+		},
+		"not a key": {
+			set:     map[string]any{"private_key_file": garbage},
+			wantErr: "parsing the private key",
+		},
+		"agent without password": {
+			set: map[string]any{"password": nil, "ssh_agent": true},
+			env: map[string]string{"SSH_AUTH_SOCK": filepath.Join(dir, "agent.sock")},
+		},
+		"agent not running": {
+			set:     map[string]any{"ssh_agent": true},
+			env:     map[string]string{"SSH_AUTH_SOCK": ""},
+			wantErr: "SSH_AUTH_SOCK is not",
+		},
+		"no way to log in": {
+			set:     map[string]any{"password": nil},
+			wantErr: "password, private_key_file or ssh_agent must be set",
+		},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
-			t.Setenv("IOS_SAVE_CONFIG", tc.env)
-			ctx := context.Background()
-			p := &iosProvider{}
-			var sresp provider.SchemaResponse
-			p.Schema(ctx, provider.SchemaRequest{}, &sresp)
-			save := tftypes.NewValue(tftypes.Bool, nil)
-			if tc.config != nil {
-				save = tftypes.NewValue(tftypes.Bool, *tc.config)
+			t.Setenv("IOS_PASSWORD", "")
+			t.Setenv("IOS_PRIVATE_KEY_FILE", "")
+			t.Setenv("IOS_SSH_AGENT", "")
+			for k, v := range tc.env {
+				t.Setenv(k, v)
 			}
-			raw := tftypes.NewValue(sresp.Schema.Type().TerraformType(ctx), map[string]tftypes.Value{
-				"host":                 tftypes.NewValue(tftypes.String, "h"),
-				"username":             tftypes.NewValue(tftypes.String, "u"),
-				"password":             tftypes.NewValue(tftypes.String, "p"),
-				"enable_password":      tftypes.NewValue(tftypes.String, nil),
-				"session_idle_timeout": tftypes.NewValue(tftypes.String, nil),
-				"save_config":          save,
-				"legacy_ssh":           tftypes.NewValue(tftypes.Bool, nil),
-			})
-			var resp provider.ConfigureResponse
-			p.Configure(ctx, provider.ConfigureRequest{Config: tfsdk.Config{Schema: sresp.Schema, Raw: raw}}, &resp)
-			if tc.wantErr != "" {
-				if !resp.Diagnostics.HasError() || !strings.Contains(resp.Diagnostics.Errors()[0].Detail(), tc.wantErr) {
-					t.Fatalf("diagnostics = %v, want error containing %q", resp.Diagnostics, tc.wantErr)
-				}
-				return
-			}
-			if resp.Diagnostics.HasError() {
-				t.Fatalf("diagnostics: %v", resp.Diagnostics)
-			}
-			if got := resp.ResourceData.(*Config).SaveConfig; got != tc.want {
-				t.Fatalf("SaveConfig = %v, want %v", got, tc.want)
+			cfg := configured(t, configure(t, tc.set), tc.wantErr)
+			if cfg != nil && tc.check != nil {
+				tc.check(t, cfg)
 			}
 		})
 	}
+}
+
+// writeKey writes a new 2048-bit RSA key (IOS 15 takes RSA only) in
+// OpenSSH format to dir/name, encrypted when passphrase is set, and
+// returns its path.
+func writeKey(t *testing.T, dir, name, passphrase string) string {
+	t.Helper()
+	k, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var block *pem.Block
+	if passphrase == "" {
+		block, err = ssh.MarshalPrivateKey(k, "")
+	} else {
+		block, err = ssh.MarshalPrivateKeyWithPassphrase(k, "", []byte(passphrase))
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, name)
+	if err := os.WriteFile(path, pem.EncodeToMemory(block), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
 }

@@ -22,9 +22,23 @@ Changes are made to the running config. Set `save_config` to write
 it to NVRAM (`write memory`) once Terraform's changes are done, or the
 changes are lost when the router reloads.
 
+### Logging in
+
+The provider logs in with `password`, with the key in
+`private_key_file`, with the keys of the SSH agent (`ssh_agent`), or
+with several of them: keys are tried first, then the password. IOS 15
+takes RSA keys only (`ip ssh pubkey-chain`). The router counts each
+key it refuses against `ip ssh authentication-retries` and then hangs
+up, so keep the agent's key list short, or name the key in
+`private_key_file`.
+
+`legacy_ssh` is on by default, because IOS 15 offers only SHA-1 key
+exchanges and `ssh-rsa` host keys. Turn it off for a router that offers
+current algorithms.
+
 The router's SSH host key must already be trusted. It is checked
 against `~/.ssh/known_hosts`, or the file named by `IOS_KNOWN_HOSTS`;
-`ssh-keyscan <host> >> ~/.ssh/known_hosts` adds it.
+`ssh-keyscan -t rsa <host> >> ~/.ssh/known_hosts` adds it.
 
 ## Example Usage
 
@@ -32,7 +46,11 @@ against `~/.ssh/known_hosts`, or the file named by `IOS_KNOWN_HOSTS`;
 provider "ios" {
   host     = var.router_host
   username = var.router_user
-  password = var.router_pass
+
+  # Log in with a key from the SSH agent, or name one key with
+  # private_key_file. The password, when set, is tried after the keys.
+  ssh_agent = true
+  password  = var.router_pass
 
   # Needed only when the login lands in user exec (below privilege 15).
   enable_password = var.router_enable_pass
@@ -49,8 +67,10 @@ provider "ios" {
 
 - `enable_password` (String, Sensitive) The password "enable" asks for (the router's `enable secret` or `enable password`), when the login lands in user exec. Not needed when the user logs in at privilege level 15. May also be set with the IOS_ENABLE_PASSWORD environment variable.
 - `host` (String) The hostname or IP address of the router to configure, over SSH. May also be set with the IOS_HOST environment variable.
-- `legacy_ssh` (Boolean) Allow the legacy SSH algorithms older IOS releases need and current clients disable: ssh-rsa (SHA-1) host keys, SHA-1 key exchanges, CBC ciphers and SHA-1 MACs. Defaults to false. May also be set with the IOS_LEGACY_SSH environment variable.
-- `password` (String, Sensitive) The password used to authenticate to the router. May also be set with the IOS_PASSWORD environment variable.
+- `legacy_ssh` (Boolean) Allow the legacy SSH algorithms older IOS releases need and current clients disable: ssh-rsa (SHA-1) host keys, SHA-1 key exchanges, CBC ciphers and SHA-1 MACs. Defaults to true, since IOS 15 offers nothing newer for host keys and key exchange; set it to false for a router that supports current algorithms (such as IOS XE 16 and later). May also be set with the IOS_LEGACY_SSH environment variable.
+- `password` (String, Sensitive) The password used to authenticate to the router. Needed unless `private_key_file` or `ssh_agent` is set; with them it is tried after the keys. May also be set with the IOS_PASSWORD environment variable.
+- `private_key_file` (String) The path of an unencrypted private key to log in with, such as `~/.ssh/id_rsa` (a leading `~/` is the home directory). IOS 15 takes RSA keys only, and signs with `ssh-rsa` (SHA-1), which the provider uses when the router does not say otherwise. Keep an encrypted key in the SSH agent and set `ssh_agent` instead. May also be set with the IOS_PRIVATE_KEY_FILE environment variable.
 - `save_config` (Boolean) Save the running config to the startup config (`write memory`) once the changes Terraform makes are done, so they survive a reboot. The save runs when a change finishes and no other operation is waiting for the router, so a batch of changes is saved once, at the end. Terraform starts a resource only after the resources it depends on are done, so a configuration with dependencies may save more than once. A failed save fails the operation that ran it, and the change is retried on the next apply. This saves the whole running config, including changes made outside Terraform. Defaults to false: changes are made to the running config only. May also be set with the IOS_SAVE_CONFIG environment variable.
 - `session_idle_timeout` (String) How long to keep the SSH session to the router open with nothing to do, as a duration such as "5s" or "1m". Terraform runs resource operations back to back, so keeping the session open lets them share one login; a longer value holds one of the router's SSH sessions for longer. "0s" logs in and out for every operation. Defaults to "5s". May also be set with the IOS_SESSION_IDLE_TIMEOUT environment variable.
+- `ssh_agent` (Boolean) Offer the keys of the SSH agent at `SSH_AUTH_SOCK`, after `private_key_file`. The router counts every key it refuses against `ip ssh authentication-retries` and then hangs up, so with many keys in the agent the right one may never be reached; `private_key_file` names one key. Defaults to false. May also be set with the IOS_SSH_AGENT environment variable.
 - `username` (String) The username used to authenticate to the router. May also be set with the IOS_USERNAME environment variable.

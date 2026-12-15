@@ -22,6 +22,7 @@ import (
 	"github.com/the-maldridge/bowden/transport"
 	bexec "github.com/the-maldridge/bowden/transport/exec"
 	bssh "github.com/the-maldridge/bowden/transport/ssh"
+	"golang.org/x/crypto/ssh"
 )
 
 // Transports Config.Transport accepts.
@@ -45,6 +46,18 @@ type Config struct {
 	// Username and Password log in.
 	Username string
 	Password string
+	// PrivateKeyFile is an unencrypted private key to log in with; "~/"
+	// at its start is the home directory. An encrypted key belongs in
+	// the SSH agent instead (Agent).
+	PrivateKeyFile string
+	// Agent offers the keys of the SSH agent at SSH_AUTH_SOCK.
+	//
+	// Keys are offered before the password, PrivateKeyFile first, then
+	// the agent's in its order. IOS counts every refused key against
+	// "ip ssh authentication-retries" (2 on cme00) and then hangs up,
+	// so an agent holding many keys can use up the tries before the
+	// right key, or the password, is reached.
+	Agent bool
 	// EnablePassword answers the prompt "enable" shows, when a login
 	// lands in user exec and the router asks for one.
 	EnablePassword string
@@ -94,10 +107,20 @@ func New(cfg Config) (*Client, error) {
 			}
 			kh = filepath.Join(home, ".ssh", "known_hosts")
 		}
+		var signers []ssh.Signer
+		if cfg.PrivateKeyFile != "" {
+			signer, err := LoadPrivateKey(cfg.PrivateKeyFile)
+			if err != nil {
+				return nil, err
+			}
+			signers = append(signers, signer)
+		}
 		d = bssh.Config{
 			Addr:       net.JoinHostPort(strings.Trim(cfg.Host, "[]"), strconv.Itoa(cfg.Port)),
 			User:       cfg.Username,
 			Password:   cfg.Password,
+			Signers:    signers,
+			Agent:      cfg.Agent,
 			KnownHosts: kh,
 			Legacy:     cfg.Legacy,
 		}
@@ -108,7 +131,7 @@ func New(cfg Config) (*Client, error) {
 			User:       cfg.Username,
 			Password:   cfg.Password,
 			KnownHosts: cfg.KnownHosts,
-			Options:    legacyOptions(cfg.Legacy),
+			Options:    execOptions(cfg),
 		}
 	default:
 		return nil, fmt.Errorf("ios: unknown transport %q (expected %q or %q)", cfg.Transport, TransportSSH, TransportExec)
@@ -300,6 +323,46 @@ func (cl *Client) SendConfig(ctx context.Context, input string) error {
 	}
 	_ = cl.s.Enter(ctx, ModePrivileged)
 	return nil
+}
+
+// execOptions are the ssh -o settings for cfg. ssh uses the agent and
+// its own keys by itself; a private key file is added to them. Agent
+// cannot turn the agent off there: ssh_config decides.
+func execOptions(cfg Config) []string {
+	opts := legacyOptions(cfg.Legacy)
+	if cfg.PrivateKeyFile != "" {
+		opts = append(opts, "IdentityFile="+expandHome(cfg.PrivateKeyFile))
+	}
+	return opts
+}
+
+// LoadPrivateKey reads and parses the unencrypted private key at path
+// ("~/" at its start is the home directory). The provider calls it when
+// configured, so a bad key fails there rather than at the first login.
+func LoadPrivateKey(path string) (ssh.Signer, error) {
+	pem, err := os.ReadFile(expandHome(path))
+	if err != nil {
+		return nil, fmt.Errorf("ios: reading the private key: %w", err)
+	}
+	signer, err := ssh.ParsePrivateKey(pem)
+	if _, ok := err.(*ssh.PassphraseMissingError); ok {
+		return nil, fmt.Errorf("ios: the private key %s is encrypted: add it to the SSH agent and use ssh_agent instead", path)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("ios: parsing the private key %s: %w", path, err)
+	}
+	return signer, nil
+}
+
+// expandHome replaces a leading "~/" with the home directory, as a
+// shell would; Terraform passes paths through as written.
+func expandHome(path string) string {
+	if rest, ok := strings.CutPrefix(path, "~/"); ok {
+		if home, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(home, rest)
+		}
+	}
+	return path
 }
 
 // legacyOptions are the ssh -o settings that match bowden's Legacy mode

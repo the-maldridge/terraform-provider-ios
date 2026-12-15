@@ -22,9 +22,23 @@ Changes are made to the running config. Set `save_config` to write
 it to NVRAM (`write memory`) once Terraform's changes are done, or the
 changes are lost when the router reloads.
 
+### Logging in
+
+The provider logs in with `password`, with the key in
+`private_key_file`, with the keys of the SSH agent (`ssh_agent`), or
+with several of them: keys are tried first, then the password. IOS 15
+takes RSA keys only (`ip ssh pubkey-chain`). The router counts each
+key it refuses against `ip ssh authentication-retries` and then hangs
+up, so keep the agent's key list short, or name the key in
+`private_key_file`.
+
+`legacy_ssh` is on by default, because IOS 15 offers only SHA-1 key
+exchanges and `ssh-rsa` host keys. Turn it off for a router that offers
+current algorithms.
+
 The router's SSH host key must already be trusted. It is checked
 against `~/.ssh/known_hosts`, or the file named by `IOS_KNOWN_HOSTS`;
-`ssh-keyscan <host> >> ~/.ssh/known_hosts` adds it.
+`ssh-keyscan -t rsa <host> >> ~/.ssh/known_hosts` adds it.
 
 ## Example Usage
 

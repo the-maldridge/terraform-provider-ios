@@ -135,9 +135,11 @@ Settled by the config:
 - **Key login**: the owner's user has `ip ssh pubkey-chain` keys.
   bowden's SSH transport takes signers and the SSH agent, so add
   provider settings `ssh_agent` (bool) and `private_key_file`, and make
-  `password` optional when one is set. VERIFY that x/crypto picks
-  `ssh-rsa` signatures against 15.1, which does not advertise
-  `server-sig-algs`.
+  `password` optional when one is set (done). x/crypto (v0.59,
+  `pickSignatureAlgorithm`) signs with the key's own format, `ssh-rsa`,
+  when the server sends no `server-sig-algs`, as 15.1 does not. VERIFY
+  on cme00, and that its `authentication-retries 2` counts each refused
+  agent key.
 - **`service password-encryption`**: every `password` argument prints
   as type 7. Resources write `secret` hashes only.
 - **Irregular spacing**: `ephone-dn  1`, `button  1:1`, `sip-ua `,
@@ -186,8 +188,10 @@ VERIFY:
 
 0. `scaffold`: done.
 1. `plan`: this section 1 (done).
-2. `scaffold-fixups`: `legacy_ssh` defaults to true; `ssh_agent` and
-   `private_key_file`; `password` optional with either.
+2. `scaffold-fixups`: done. `legacy_ssh` defaults to true;
+   `ssh_agent` and `private_key_file`; `password` optional with either.
+   Tested against an in-process SSH server that takes only `ssh-rsa`
+   client signatures; not yet against cme00.
 3. `collector`: `Collect` and `cmd/collect` (read-only, never
    `write memory`). Show commands: `show version`, `show running-config`,
    `show ip interface brief`, `show ip route`, `show ephone registered`,

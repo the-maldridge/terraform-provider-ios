@@ -60,6 +60,8 @@ func dialRouter(ctx context.Context, cfg *Config) (routerClient, error) {
 		Host:           cfg.Host,
 		Username:       cfg.Username,
 		Password:       cfg.Password,
+		PrivateKeyFile: cfg.PrivateKeyFile,
+		Agent:          cfg.SSHAgent,
 		EnablePassword: cfg.EnablePassword,
 		Legacy:         cfg.LegacySSH,
 		KnownHosts:     os.Getenv("IOS_KNOWN_HOSTS"),
