@@ -20,3 +20,4 @@
 - `ios_tftp_server_file` resource.
 - `ios_telephony_service` resource.
 - `ios_voice_service_voip` resource.
+- `ios_interface`, `ios_static_route`, `ios_ntp` and `ios_domain_name` resources.

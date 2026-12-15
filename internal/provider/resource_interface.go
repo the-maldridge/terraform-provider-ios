@@ -1,0 +1,296 @@
+package provider
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"net/netip"
+	"slices"
+	"strings"
+
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	"github.com/the-maldridge/terraform-provider-ios/internal/client"
+)
+
+var (
+	_ resource.ResourceWithConfigure   = (*interfaceResource)(nil)
+	_ resource.ResourceWithImportState = (*interfaceResource)(nil)
+)
+
+type interfaceResource struct {
+	cfg *Config
+}
+
+type interfaceModel struct {
+	ID          types.String `tfsdk:"id"`
+	Interface   types.String `tfsdk:"interface"`
+	Description types.String `tfsdk:"description"`
+	Address     types.String `tfsdk:"ipv4_address"`
+	Shutdown    types.Bool   `tfsdk:"shutdown"`
+	Duplex      types.String `tfsdk:"duplex"`
+	Speed       types.String `tfsdk:"speed"`
+}
+
+// NewInterfaceResource returns the ios_interface resource.
+func NewInterfaceResource() resource.Resource {
+	return &interfaceResource{}
+}
+
+func (r *interfaceResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = req.ProviderTypeName + "_interface"
+}
+
+func (r *interfaceResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	resp.Schema = schema.Schema{
+		Description: "Manages the settings of an interface of the router. " +
+			"The interface must already be there: this does not create loopbacks, VLANs or subinterfaces. " +
+			"Creating this resource takes over the interface, and destroying it clears the settings below and shuts the interface down. " +
+			"Settings this resource does not have are left as they are.\n\n" +
+			"**The address the provider connects to is protected**: taking it off its interface, changing it or shutting that interface down is an error, and so is destroying the resource. " +
+			"Use `terraform state rm` to stop managing that interface. " +
+			"The provider cannot tell when it reaches the router *through* another interface than the one with that address.",
+		Attributes: map[string]schema.Attribute{
+			"id": schema.StringAttribute{
+				Computed:      true,
+				Description:   "The name of the interface.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"interface": schema.StringAttribute{
+				Required:      true,
+				Description:   "The full name, such as `FastEthernet0/1`. Changing it clears the old interface and takes over the new one.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				Validators:    []validator.String{stringFunc{desc: "must be the full name of an interface", check: validateInterface}},
+			},
+			"description": schema.StringAttribute{
+				Optional:    true,
+				Description: "A description. Omit it for none.",
+				Validators:  []validator.String{stringFunc{desc: "must be plain text", check: validateText}},
+			},
+			"ipv4_address": schema.StringAttribute{
+				Optional:      true,
+				Computed:      true,
+				Description:   "The address and the length of its network, such as `192.0.2.1/24`, or `none`. When omitted, it stays as the router has it. Secondary addresses are not managed.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+				Validators:    []validator.String{stringFunc{desc: "must be an IPv4 address with a length, or none", check: validateInterfaceAddress}},
+			},
+			"shutdown": schema.BoolAttribute{
+				Optional:      true,
+				Computed:      true,
+				Description:   "Whether the interface is shut down. When omitted, it stays as the router has it.",
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+			},
+			"duplex": choice("The duplex mode: `auto`, `full` or `half`. `full` and `half` need a fixed `speed`. When omitted, it stays as the router has it. Changing it interrupts the link.", "auto", "full", "half"),
+			"speed":  choice("The speed in Mbit/s: `auto`, `10`, `100` or `1000`. When omitted, it stays as the router has it. Changing it interrupts the link.", "auto", "10", "100", "1000"),
+		},
+	}
+}
+
+func (r *interfaceResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
+	r.cfg = providerConfig(req.ProviderData, &resp.Diagnostics)
+}
+
+func (r *interfaceResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+}
+
+func (r *interfaceResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	resp.Diagnostics.Append(r.write(ctx, req.Plan, &resp.State)...)
+}
+
+func (r *interfaceResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	resp.Diagnostics.Append(r.write(ctx, req.Plan, &resp.State)...)
+}
+
+// choice is an optional setting with a few values, which stays as the
+// router has it when left out.
+func choice(desc string, values ...string) schema.StringAttribute {
+	must := "must be one of " + strings.Join(values, ", ")
+	return schema.StringAttribute{
+		Optional:      true,
+		Computed:      true,
+		Description:   desc,
+		PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+		Validators: []validator.String{stringFunc{desc: must, check: func(s string) error {
+			if !slices.Contains(values, s) {
+				return fmt.Errorf("%q %s", s, must)
+			}
+			return nil
+		}}},
+	}
+}
+
+func validateInterfaceAddress(s string) error {
+	if s == client.NoAddress {
+		return nil
+	}
+	if p, err := netip.ParsePrefix(s); err != nil || !p.Addr().Is4() {
+		return fmt.Errorf("%q must be an IPv4 address with the length of its network, such as 192.0.2.1/24, or none", s)
+	}
+	return nil
+}
+
+// lookupHost finds the addresses of a host name; tests replace it.
+var lookupHost = func(ctx context.Context, host string) ([]netip.Addr, error) {
+	return net.DefaultResolver.LookupNetIP(ctx, "ip4", host)
+}
+
+// hostAddresses are the addresses the provider may be connected to.
+func hostAddresses(ctx context.Context, cfg *Config) ([]netip.Addr, error) {
+	if a, err := netip.ParseAddr(strings.Trim(cfg.Host, "[]")); err == nil {
+		return []netip.Addr{a}, nil
+	}
+	found, err := lookupHost(ctx, cfg.Host)
+	for i := range found {
+		found[i] = found[i].Unmap()
+	}
+	return found, err
+}
+
+// guard is an error when changing the interface i to s would end the
+// provider's own session, or might.
+func (r *interfaceResource) guard(ctx context.Context, i client.Interface, s client.InterfaceSettings) error {
+	if !s.CutsOff(i) || i.Address == client.NoAddress {
+		return nil
+	}
+	addrs, err := hostAddresses(ctx, r.cfg)
+	if err != nil {
+		return fmt.Errorf("ios: cannot tell whether %s has the address the provider connects to, so its address and state are not changed; set the provider's host to an address: %w", i.Name, err)
+	}
+	if i.Holds(addrs) {
+		return fmt.Errorf("ios: %s has the address the provider connects to (%s); taking it away or shutting the interface down would cut the provider off", i.Name, r.cfg.Host)
+	}
+	return nil
+}
+
+// read returns nil when there is no such interface.
+func (r *interfaceResource) read(ctx context.Context, name string) (i *client.Interface, err error) {
+	err = useRouter(ctx, r.cfg, func(cl *session) error {
+		cfg, err := cl.runningConfig(ctx)
+		if err != nil {
+			return err
+		}
+		i, err = client.RunningInterface(cfg, name)
+		return err
+	})
+	return i, err
+}
+
+func interfaceState(i client.Interface) interfaceModel {
+	return interfaceModel{
+		ID:          types.StringValue(i.Name),
+		Interface:   types.StringValue(i.Name),
+		Description: stringOrNull(i.Description),
+		Address:     types.StringValue(i.Address),
+		Shutdown:    types.BoolValue(i.Shutdown),
+		Duplex:      stringOrNull(i.Duplex),
+		Speed:       stringOrNull(i.Speed),
+	}
+}
+
+// write is Create and Update.
+func (r *interfaceResource) write(ctx context.Context, plan tfsdkGetter, state tfsdkSetter) (diags diag.Diagnostics) {
+	var m interfaceModel
+	diags.Append(plan.Get(ctx, &m)...)
+	if diags.HasError() {
+		return diags
+	}
+	name := m.Interface.ValueString()
+	// ValueString is "" for a value that is not known, too: one the
+	// configuration leaves to the router.
+	desired := client.InterfaceSettings{
+		Description: m.Description.ValueString(),
+		Address:     m.Address.ValueString(),
+		Duplex:      m.Duplex.ValueString(),
+		Speed:       m.Speed.ValueString(),
+	}
+	if !m.Shutdown.IsNull() && !m.Shutdown.IsUnknown() {
+		desired.Shutdown = m.Shutdown.ValueBoolPointer()
+	}
+	err := useRouter(ctx, r.cfg, func(cl *session) error {
+		return cl.converge(ctx, "interface "+name, func(cfg client.Lines) (string, error) {
+			current, err := client.RunningInterface(cfg, name)
+			if err != nil {
+				return "", err
+			}
+			if current == nil {
+				return "", fmt.Errorf("ios: the router has no interface %s", name)
+			}
+			if err := r.guard(ctx, *current, desired); err != nil {
+				return "", err
+			}
+			return client.BuildInterfaceConfig(*current, desired)
+		})
+	})
+	if err != nil {
+		diags.AddError("Error writing interface", err.Error())
+		return diags
+	}
+	now, err := r.read(ctx, name)
+	if err != nil || now == nil {
+		diags.AddError("Error reading interface", fmt.Sprintf("after the change: %v", err))
+		return diags
+	}
+	m = interfaceState(*now)
+	diags.Append(state.Set(ctx, &m)...)
+	return diags
+}
+
+func (r *interfaceResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var id types.String
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &id)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	// An import takes the id as the user typed it.
+	err := validateInterface(id.ValueString())
+	var i *client.Interface
+	if err == nil {
+		i, err = r.read(ctx, id.ValueString())
+	}
+	if err != nil {
+		resp.Diagnostics.AddError("Error reading interface", err.Error())
+		return
+	}
+	if i == nil {
+		resp.State.RemoveResource(ctx)
+		return
+	}
+	m := interfaceState(*i)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
+}
+
+// Delete clears the interface. One that is gone, with its card, has
+// nothing left.
+func (r *interfaceResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var id types.String
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &id)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	name := id.ValueString()
+	err := useRouter(ctx, r.cfg, func(cl *session) error {
+		return cl.converge(ctx, "interface "+name, func(cfg client.Lines) (string, error) {
+			current, err := client.RunningInterface(cfg, name)
+			if err != nil || current == nil {
+				return "", err
+			}
+			cleared := client.ClearedInterface(*current)
+			if err := r.guard(ctx, *current, cleared); err != nil {
+				return "", err
+			}
+			return client.BuildInterfaceConfig(*current, cleared)
+		})
+	})
+	if err != nil {
+		resp.Diagnostics.AddError("Error clearing interface", err.Error())
+	}
+}

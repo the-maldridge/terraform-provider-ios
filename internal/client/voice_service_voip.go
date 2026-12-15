@@ -2,7 +2,6 @@ package client
 
 import (
 	"fmt"
-	"net"
 	"net/netip"
 	"slices"
 	"strings"
@@ -47,7 +46,7 @@ func trustedLine(s string) string {
 	if err != nil {
 		return "ipv4 " + s
 	}
-	return "ipv4 " + p.Addr().String() + " " + net.IP(net.CIDRMask(p.Bits(), 32)).String()
+	return "ipv4 " + p.Addr().String() + " " + netmask(p.Bits())
 }
 
 // readTrustedLine is the other way around.
@@ -59,11 +58,9 @@ func readTrustedLine(l *Line) (string, error) {
 			return f[1], nil
 		}
 	case 3:
-		if mask := net.ParseIP(f[2]).To4(); mask != nil {
-			if ones, bits := net.IPMask(mask).Size(); bits == 32 {
-				if s, err := TrustedAddress(fmt.Sprintf("%s/%d", f[1], ones)); err == nil {
-					return s, nil
-				}
+		if p, ok := prefixFrom(f[1], f[2]); ok {
+			if s, err := TrustedAddress(p.String()); err == nil {
+				return s, nil
 			}
 		}
 	}
