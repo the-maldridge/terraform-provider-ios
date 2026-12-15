@@ -1,0 +1,33 @@
+---
+page_title: "Cisco IOS Provider"
+description: |-
+  Configures Cisco IOS routers
+---
+
+# IOS Provider
+
+This provider configures Cisco IOS routers over SSH, by driving the
+CLI. Early development: the router it targets has not been recorded
+yet, and no resources exist.
+
+The provider logs into the router using SSH and invokes config mode,
+so the user you configure needs privilege level 15, or
+`enable_password` set so the provider can run `enable`. Rather than
+passing provider config in-line, you may also use `IOS_HOST`,
+`IOS_USERNAME`, `IOS_PASSWORD`, `IOS_ENABLE_PASSWORD` and the other
+`IOS_*` variables named below, which will be picked up from the
+environment.
+
+Changes are made to the running config. Set `save_config` to write
+it to NVRAM (`write memory`) once Terraform's changes are done, or the
+changes are lost when the router reloads.
+
+The router's SSH host key must already be trusted. It is checked
+against `~/.ssh/known_hosts`, or the file named by `IOS_KNOWN_HOSTS`;
+`ssh-keyscan <host> >> ~/.ssh/known_hosts` adds it.
+
+## Example Usage
+
+{{ tffile "examples/provider/provider_config.tf" }}
+
+{{ .SchemaMarkdown | trimspace }}

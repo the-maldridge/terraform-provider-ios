@@ -1,0 +1,211 @@
+package provider
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/hashicorp/terraform-plugin-framework/provider"
+	"github.com/hashicorp/terraform-plugin-framework/providerserver"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
+)
+
+// TestProvider serves the provider and fetches its schema, which makes
+// the framework validate every resource and data source schema.
+func TestProvider(t *testing.T) {
+	server, err := providerserver.NewProtocol6WithError(New("test")())()
+	if err != nil {
+		t.Fatalf("NewProtocol6WithError: %v", err)
+	}
+	resp, err := server.GetProviderSchema(context.Background(), &tfprotov6.GetProviderSchemaRequest{})
+	if err != nil {
+		t.Fatalf("GetProviderSchema: %v", err)
+	}
+	for _, d := range resp.Diagnostics {
+		if d.Severity == tfprotov6.DiagnosticSeverityError {
+			t.Errorf("schema error: %s: %s", d.Summary, d.Detail)
+		}
+	}
+	wantResources := []string{}
+	for _, name := range wantResources {
+		s, ok := resp.ResourceSchemas[name]
+		if !ok {
+			t.Errorf("resource %s not registered", name)
+			continue
+		}
+		if !hasAttr(s, "id") {
+			t.Errorf("resource %s has no id attribute", name)
+		}
+	}
+	for _, name := range []string{} {
+		if _, ok := resp.DataSourceSchemas[name]; !ok {
+			t.Errorf("data source %s not registered", name)
+		}
+	}
+}
+
+func hasAttr(s *tfprotov6.Schema, name string) bool {
+	for _, a := range s.Block.Attributes {
+		if a.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+func TestConfigValidate(t *testing.T) {
+	tests := map[string]struct {
+		cfg     Config
+		wantErr bool
+		errMsg  string
+	}{
+		"valid": {
+			cfg:     Config{Host: "10.0.0.1", Username: "admin", Password: "secret"},
+			wantErr: false,
+		},
+		"missing host": {
+			cfg:     Config{Username: "admin", Password: "secret"},
+			wantErr: true,
+			errMsg:  "host must be set",
+		},
+		"missing username": {
+			cfg:     Config{Host: "10.0.0.1", Password: "secret"},
+			wantErr: true,
+			errMsg:  "username must be set",
+		},
+		"missing password": {
+			cfg:     Config{Host: "10.0.0.1", Username: "admin"},
+			wantErr: true,
+			errMsg:  "password must be set",
+		},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			err := tc.cfg.validate()
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("expected error, got nil")
+				}
+				if !strings.Contains(err.Error(), tc.errMsg) {
+					t.Fatalf("expected error containing %q, got %q", tc.errMsg, err.Error())
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %s", err)
+			}
+		})
+	}
+}
+
+func TestConfigureIdleTimeout(t *testing.T) {
+	tests := map[string]struct {
+		config  *string
+		env     string
+		want    time.Duration
+		wantErr string
+	}{
+		"default":             {want: defaultIdleTimeout},
+		"configured":          {config: ptr("30s"), want: 30 * time.Second},
+		"disabled":            {config: ptr("0s"), want: 0},
+		"from env":            {env: "1m", want: time.Minute},
+		"config beats env":    {config: ptr("2s"), env: "1m", want: 2 * time.Second},
+		"invalid env":         {env: "soon", wantErr: "not a duration"},
+		"negative env":        {env: "-5s", wantErr: "must not be negative"},
+		"empty env = default": {env: "", want: defaultIdleTimeout},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("IOS_SESSION_IDLE_TIMEOUT", tc.env)
+			ctx := context.Background()
+			p := &iosProvider{}
+			var sresp provider.SchemaResponse
+			p.Schema(ctx, provider.SchemaRequest{}, &sresp)
+			typ := sresp.Schema.Type().TerraformType(ctx)
+			vals := map[string]tftypes.Value{
+				"host":                 tftypes.NewValue(tftypes.String, "h"),
+				"username":             tftypes.NewValue(tftypes.String, "u"),
+				"password":             tftypes.NewValue(tftypes.String, "p"),
+				"enable_password":      tftypes.NewValue(tftypes.String, nil),
+				"session_idle_timeout": tftypes.NewValue(tftypes.String, nil),
+				"save_config":          tftypes.NewValue(tftypes.Bool, nil),
+				"legacy_ssh":           tftypes.NewValue(tftypes.Bool, nil),
+			}
+			if tc.config != nil {
+				vals["session_idle_timeout"] = tftypes.NewValue(tftypes.String, *tc.config)
+			}
+			req := provider.ConfigureRequest{Config: tfsdk.Config{Schema: sresp.Schema, Raw: tftypes.NewValue(typ, vals)}}
+			var resp provider.ConfigureResponse
+			p.Configure(ctx, req, &resp)
+			if tc.wantErr != "" {
+				if !resp.Diagnostics.HasError() || !strings.Contains(resp.Diagnostics.Errors()[0].Detail(), tc.wantErr) {
+					t.Fatalf("diagnostics = %v, want error containing %q", resp.Diagnostics, tc.wantErr)
+				}
+				return
+			}
+			if resp.Diagnostics.HasError() {
+				t.Fatalf("diagnostics: %v", resp.Diagnostics)
+			}
+			if got := resp.ResourceData.(*Config).IdleTimeout; got != tc.want {
+				t.Fatalf("IdleTimeout = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func ptr(s string) *string { return &s }
+
+func TestConfigureSaveConfig(t *testing.T) {
+	tests := map[string]struct {
+		config  *bool
+		env     string
+		want    bool
+		wantErr string
+	}{
+		"default":          {want: false},
+		"configured":       {config: new(true), want: true},
+		"from env":         {env: "true", want: true},
+		"config beats env": {config: new(false), env: "true", want: false},
+		"invalid env":      {env: "sometimes", wantErr: "IOS_SAVE_CONFIG must be true or false"},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("IOS_SAVE_CONFIG", tc.env)
+			ctx := context.Background()
+			p := &iosProvider{}
+			var sresp provider.SchemaResponse
+			p.Schema(ctx, provider.SchemaRequest{}, &sresp)
+			save := tftypes.NewValue(tftypes.Bool, nil)
+			if tc.config != nil {
+				save = tftypes.NewValue(tftypes.Bool, *tc.config)
+			}
+			raw := tftypes.NewValue(sresp.Schema.Type().TerraformType(ctx), map[string]tftypes.Value{
+				"host":                 tftypes.NewValue(tftypes.String, "h"),
+				"username":             tftypes.NewValue(tftypes.String, "u"),
+				"password":             tftypes.NewValue(tftypes.String, "p"),
+				"enable_password":      tftypes.NewValue(tftypes.String, nil),
+				"session_idle_timeout": tftypes.NewValue(tftypes.String, nil),
+				"save_config":          save,
+				"legacy_ssh":           tftypes.NewValue(tftypes.Bool, nil),
+			})
+			var resp provider.ConfigureResponse
+			p.Configure(ctx, provider.ConfigureRequest{Config: tfsdk.Config{Schema: sresp.Schema, Raw: raw}}, &resp)
+			if tc.wantErr != "" {
+				if !resp.Diagnostics.HasError() || !strings.Contains(resp.Diagnostics.Errors()[0].Detail(), tc.wantErr) {
+					t.Fatalf("diagnostics = %v, want error containing %q", resp.Diagnostics, tc.wantErr)
+				}
+				return
+			}
+			if resp.Diagnostics.HasError() {
+				t.Fatalf("diagnostics: %v", resp.Diagnostics)
+			}
+			if got := resp.ResourceData.(*Config).SaveConfig; got != tc.want {
+				t.Fatalf("SaveConfig = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
