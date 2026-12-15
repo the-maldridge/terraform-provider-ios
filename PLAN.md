@@ -292,8 +292,14 @@ VERIFY:
     `shutdown` and `no shutdown`; no phone was lifted to hear it. A port
     that is not there is an error before anything is sent. Later:
     `shutdown`, `caller-id`, `cptone`.
-12. `voice-hardware`: `ios_card_type`, `ios_voice_card`,
-    `ios_network_clock`, `ios_isdn_switch_type`.
+12. `voice-hardware`: `ios_card_type`, `ios_network_clock` and
+    `ios_isdn_switch_type` written and tested offline. `ios_voice_card`
+    waits until it has a setting to manage, such as `dspfarm`.
+    `participate` is required, so that nobody drops a PRI's card off the
+    clock by leaving it out. VERIFY on cme00: the switch type's change
+    and removal; and, only with a reload allowed, what `card type` and
+    `no card type` answer, when the running config shows them, and
+    whether either asks `[confirm]`.
 13. `t1`: `ios_controller_t1` and `ios_isdn_interface`. Hardware
     tests at a quiet time: they drop the trunk.
 14. `application`: `ios_application_service`.

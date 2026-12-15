@@ -35,7 +35,7 @@ func TestProvider(t *testing.T) {
 			t.Errorf("schema error: %s: %s", d.Summary, d.Detail)
 		}
 	}
-	wantResources := []string{"ios_dial_peer_pots", "ios_dial_peer_voip", "ios_ephone", "ios_ephone_dn", "ios_hostname", "ios_voice_port"}
+	wantResources := []string{"ios_card_type", "ios_dial_peer_pots", "ios_dial_peer_voip", "ios_ephone", "ios_ephone_dn", "ios_hostname", "ios_isdn_switch_type", "ios_network_clock", "ios_voice_port"}
 	for _, name := range wantResources {
 		s, ok := resp.ResourceSchemas[name]
 		if !ok {

@@ -66,6 +66,21 @@ func (positive) ValidateInt64(_ context.Context, req validator.Int64Request, res
 	}
 }
 
+// notNegative rejects a number below 0.
+type notNegative struct{}
+
+var _ validator.Int64 = notNegative{}
+
+func (notNegative) Description(context.Context) string         { return "must be 0 or more" }
+func (notNegative) MarkdownDescription(context.Context) string { return "must be 0 or more" }
+
+func (notNegative) ValidateInt64(_ context.Context, req validator.Int64Request, resp *validator.Int64Response) {
+	// A null or unknown value reads as 0.
+	if n := req.ConfigValue.ValueInt64(); n < 0 {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid value", fmt.Sprintf("%s must be 0 or more (got %d)", req.Path, n))
+	}
+}
+
 // stringOrNull is null for "", which parsers use for a value the router
 // did not print.
 func stringOrNull(s string) types.String {

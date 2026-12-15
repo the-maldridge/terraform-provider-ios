@@ -14,3 +14,4 @@
 - `ios_ephone_reload` action.
 - `ios_dial_peer_pots` and `ios_dial_peer_voip` resources.
 - `ios_voice_port` resource.
+- `ios_card_type`, `ios_network_clock` and `ios_isdn_switch_type` resources.
