@@ -330,11 +330,19 @@ VERIFY:
     calls pass with `clock source internal`. Later: `channel-group`,
     `isdn protocol-emulate`, `isdn send-alerting`, `clock source line
     primary`.
-14. `application`: `ios_application_service` written and tested
-    offline; not yet on hardware. VERIFY on cme00: that `no param`, `no
-    paramspace` and `no service` take the whole line; whether a new URL
-    replaces the old one and keeps the parameters; what a missing script
-    answers; and what removing a service a dial peer uses does.
+14. `application`: `ios_application_service`. Run on cme00 on
+    2026-12-15 (three real ones adopted, a temporary one created and
+    removed through Terraform):
+    - `service NAME URL` is refused with `% Invalid input` for a service
+      that exists, even with the same URL. `no service NAME URL` and
+      `service NAME URL` in one go gives it another script.
+    - `no param` and `no paramspace` take the whole line.
+    - A missing script is taken without a word. `param` may warn that
+      the parameter "has not been registered"; it is set all the same.
+    - Removing a service leaves `service NAME out-bound` in dial peers.
+    VERIFY: that `service NAME` alone enters one that exists, which
+    changing a parameter relies on. If not, every change has to remove
+    and create it.
 15. `tftp-server`: `ios_tftp_server_file`.
 16. `telephony-service`: `ios_telephony_service`.
 17. `voice-service-voip`: `ios_voice_service_voip`.

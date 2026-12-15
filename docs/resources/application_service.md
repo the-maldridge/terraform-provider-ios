@@ -49,7 +49,7 @@ resource "ios_dial_peer_voip" "greeting" {
 ### Required
 
 - `name` (String) The name of the service. Changing it replaces the service.
-- `url` (String) Where the script is, such as `flash:/apps/menu.tcl`.
+- `url` (String) Where the script is, such as `flash:/apps/menu.tcl`. The router does not say when there is no such file, so check the path. To change it, the router has to remove the service and create it again; dial peers keep referring to it.
 
 ### Optional
 

@@ -85,12 +85,12 @@ func TestBuildApplicationServiceConfig(t *testing.T) {
 		"create bare": {nil, ApplicationService{Name: "menu", URL: "flash:/a.tcl"}, "application\nservice menu flash:/a.tcl"},
 		"create":      {nil, full, "application\nservice menu flash:/a.tcl\nparam file a b\nparam pin 1\nparamspace english index 1\nparamspace english location flash:/en/"},
 		"url only": {&full, ApplicationService{Name: "menu", URL: "flash:/b.tcl", Params: full.Params, Paramspaces: full.Paramspaces},
-			"application\nservice menu flash:/b.tcl"},
+			"application\nno service menu flash:/a.tcl\nservice menu flash:/b.tcl\nparam file a b\nparam pin 1\nparamspace english index 1\nparamspace english location flash:/en/"},
 		"change": {&full, ApplicationService{Name: "menu", URL: "flash:/a.tcl", Params: map[string]string{"file": "c"},
 			Paramspaces: map[string]map[string]string{"english": {"index": "2", "location": "flash:/en/"}}},
-			"application\nservice menu flash:/a.tcl\nno param pin 1\nparam file c\nparamspace english index 2"},
+			"application\nservice menu\nno param pin 1\nparam file c\nparamspace english index 2"},
 		"strip": {&full, ApplicationService{Name: "menu", URL: "flash:/a.tcl"},
-			"application\nservice menu flash:/a.tcl\nno param file a b\nno param pin 1\nno paramspace english index 1\nno paramspace english location flash:/en/"},
+			"application\nservice menu\nno param file a b\nno param pin 1\nno paramspace english index 1\nno paramspace english location flash:/en/"},
 	} {
 		if got := BuildApplicationServiceConfig(tc.current, tc.desired); got != tc.want {
 			t.Errorf("%s: got %q, want %q", name, got, tc.want)

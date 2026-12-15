@@ -65,9 +65,10 @@ func (r *applicationServiceResource) Schema(_ context.Context, _ resource.Schema
 				Validators:    []validator.String{stringFunc{desc: "must be one word", check: validateWord}},
 			},
 			"url": schema.StringAttribute{
-				Required:    true,
-				Description: "Where the script is, such as `flash:/apps/menu.tcl`.",
-				Validators:  []validator.String{stringFunc{desc: "must be the URL of a script", check: validateScriptURL}},
+				Required: true,
+				Description: "Where the script is, such as `flash:/apps/menu.tcl`. The router does not say when there is no such file, so check the path. " +
+					"To change it, the router has to remove the service and create it again; dial peers keep referring to it.",
+				Validators: []validator.String{stringFunc{desc: "must be the URL of a script", check: validateScriptURL}},
 			},
 			"params": schema.MapAttribute{
 				Optional:    true,

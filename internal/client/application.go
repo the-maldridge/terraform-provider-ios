@@ -81,9 +81,19 @@ func RunningApplicationService(cfg Lines, name string) (*ApplicationService, err
 // BuildApplicationServiceConfig returns the configuration that takes a
 // service from current (nil: it does not exist) to desired; "" when there
 // is nothing to change.
+//
+// IOS refuses "service NAME URL" for a service it has, even with the URL
+// it has. A change of parameters enters it by name alone; another URL
+// takes removing it and creating it again.
 func BuildApplicationServiceConfig(current *ApplicationService, desired ApplicationService) string {
-	same := current != nil && current.URL == desired.URL
-	if current == nil {
+	enter := []string{"application", "service " + desired.Name}
+	create := current == nil || current.URL != desired.URL
+	if create {
+		enter = []string{"application"}
+		if current != nil {
+			enter = append(enter, "no service "+current.Name+" "+current.URL)
+		}
+		enter = append(enter, "service "+desired.Name+" "+desired.URL)
 		current = &ApplicationService{}
 	}
 	var lines []string
@@ -106,10 +116,10 @@ func BuildApplicationServiceConfig(current *ApplicationService, desired Applicat
 			lines = append(lines, l)
 		}
 	}
-	if len(lines) == 0 && same {
+	if len(lines) == 0 && !create {
 		return ""
 	}
-	return strings.Join(append([]string{"application", "service " + desired.Name + " " + desired.URL}, lines...), "\n")
+	return strings.Join(append(enter, lines...), "\n")
 }
 
 // BuildApplicationServiceDelete returns the configuration that removes

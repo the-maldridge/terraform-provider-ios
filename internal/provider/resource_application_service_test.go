@@ -14,7 +14,8 @@ import (
 )
 
 // emulateApplication makes f apply config to the services of its
-// "application" block.
+// "application" block. Like cme00 it refuses "service NAME URL" for a
+// service it has, and then what follows.
 func emulateApplication(f *fakeRouter) {
 	f.onConfig = func(input string) {
 		lines := strings.Split(f.shows["show running-config"], "\n")
@@ -34,15 +35,16 @@ func emulateApplication(f *fakeRouter) {
 			case line == "application":
 			case w[0] == "service":
 				in = w[1]
-				if start, _ := service(in); start >= 0 {
-					lines[start] = " " + line
-				} else {
+				if start, _ := service(in); (start >= 0) != (len(w) == 2) {
+					in = ""
+				} else if start < 0 {
 					app := slices.Index(lines, "application")
 					lines = slices.Insert(lines, app+1, " "+line, " !")
 				}
 			case w[0] == "no" && w[1] == "service":
 				start, end := service(w[2])
 				lines = slices.Delete(lines, start, end+1)
+			case in == "":
 			case w[0] == "no":
 				start, end := service(in)
 				i := slices.Index(lines[start:end], "  "+strings.TrimPrefix(line, "no "))
@@ -115,6 +117,7 @@ func TestApplicationServiceResource(t *testing.T) {
 		"name": "menu", "url": "flash:/apps/a.tcl", "params": stringMap(map[string]string{"file": "x y", "pin": "1"}),
 		"paramspaces": stringMaps(map[string]map[string]string{"english": {"index": "1"}}),
 	})
+	state = ts.apply(typ, state, map[string]any{"name": "menu", "url": "flash:/apps/a.tcl", "params": stringMap(map[string]string{"file": "z"})})
 	state = ts.apply(typ, state, map[string]any{"name": "menu", "url": "flash:/apps/b.tcl", "params": stringMap(map[string]string{"file": "z"})})
 	for name, v := range ts.refresh(typ, state) {
 		if want := ts.attrs(ts.resourceType(typ), state)[name]; !v.Equal(want) {
@@ -125,7 +128,8 @@ func TestApplicationServiceResource(t *testing.T) {
 	ts.apply(typ, state, nil)
 	if want := []string{
 		"application\nservice menu flash:/apps/a.tcl\nparam file x y\nparam pin 1\nparamspace english index 1",
-		"application\nservice menu flash:/apps/b.tcl\nno param pin 1\nno paramspace english index 1\nparam file z",
+		"application\nservice menu\nno param pin 1\nno paramspace english index 1\nparam file z",
+		"application\nno service menu flash:/apps/a.tcl\nservice menu flash:/apps/b.tcl\nparam file z",
 		"application\nno service menu flash:/apps/b.tcl",
 	}; !slices.Equal(f.config, want) {
 		t.Errorf("sent %q, want %q", f.config, want)
