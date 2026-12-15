@@ -49,6 +49,15 @@ func (v stringFunc) ValidateString(_ context.Context, req validator.StringReques
 	}
 }
 
+// stringOrNull is null for "", which parsers use for a value the router
+// did not print.
+func stringOrNull(s string) types.String {
+	if s == "" {
+		return types.StringNull()
+	}
+	return types.StringValue(s)
+}
+
 // setOfStrings converts a slice to a types.Set whose elements are of
 // elemType (types.StringType or a string-based custom type). A nil slice
 // becomes an empty (not null) set.

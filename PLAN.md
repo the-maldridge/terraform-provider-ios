@@ -238,7 +238,7 @@ VERIFY:
    `One`. It keeps every line; `TestRunningConfigLinesAccountedFor`
    holds the managed and left-alone lists and fails on a line in
    neither. Banners are handled but cme00 has none (VERIFY).
-5. `data-version`: `ios_version`.
+5. `data-version`: done, `ios_version`.
 6. `hostname`: `ios_hostname`, the first full resource.
 7. `ephone-dn`: `ios_ephone_dn`.
 8. `ephone`: `ios_ephone`, referencing DNs.

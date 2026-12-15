@@ -245,7 +245,9 @@ func (p *iosProvider) Resources(context.Context) []func() resource.Resource {
 }
 
 func (p *iosProvider) DataSources(context.Context) []func() datasource.DataSource {
-	return []func() datasource.DataSource{}
+	return []func() datasource.DataSource{
+		NewVersionDataSource,
+	}
 }
 
 // validateIdleTimeout checks a session idle timeout: a Go duration
