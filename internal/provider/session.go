@@ -228,6 +228,16 @@ func (s *session) Show(ctx context.Context, command string) (string, error) {
 	return out, nil
 }
 
+// runningConfig is the parsed running config, from the cache when
+// possible. A config cut short is an error.
+func (s *session) runningConfig(ctx context.Context) (client.Lines, error) {
+	out, err := s.Show(ctx, "show running-config")
+	if err != nil {
+		return nil, err
+	}
+	return client.ParseRunningConfig(out)
+}
+
 // invalidate drops every cached show output. It runs before a change is
 // sent, so even a change that fails part way leaves no stale output.
 func (s *session) invalidate() {

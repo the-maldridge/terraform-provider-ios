@@ -233,6 +233,9 @@ func TestPrompts(t *testing.T) {
 		{line: "rtr1#", priv: true},
 		{line: "edge-rtr.lab#", priv: true},
 		{line: "rtr1(config)#", conf: true},
+		// A long hostname cut short after a hyphen.
+		{line: "distribution-router-#", priv: true},
+		{line: "distribution-(config)#", conf: true},
 		{line: "rtr1(config-if)#", conf: true},
 		{line: "rtr1(config-subif)#", conf: true},
 		{line: "rtr1(config-router)#", conf: true},

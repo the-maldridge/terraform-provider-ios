@@ -90,8 +90,9 @@ As in aoss and fastiron:
      error discards it (`session.fail`). Before reuse it is probed and
      must be at a privileged exec prompt; that probe is the only
      automatic reconnect.
-3. Reads parse `show running-config` (or another `show`); the running
-   config is the source of truth. A missing object calls
+3. Reads parse `show running-config` (`session.runningConfig` returns
+   the tree) or another `show`; the running config is the source of
+   truth. A missing object calls
    `resp.State.RemoveResource`. Read takes identity from `id`, since that
    is all an import sets.
 4. Create and Update compute a minimal delta with

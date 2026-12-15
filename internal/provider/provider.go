@@ -241,7 +241,9 @@ func (p *iosProvider) Configure(ctx context.Context, req provider.ConfigureReque
 }
 
 func (p *iosProvider) Resources(context.Context) []func() resource.Resource {
-	return []func() resource.Resource{}
+	return []func() resource.Resource{
+		NewHostnameResource,
+	}
 }
 
 func (p *iosProvider) DataSources(context.Context) []func() datasource.DataSource {

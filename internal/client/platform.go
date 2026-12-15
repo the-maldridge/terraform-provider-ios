@@ -40,12 +40,13 @@ const (
 // taken too, and the prompt shows only the part before the first one),
 // so it holds no space, "(" or ")": the privileged prompt cannot match
 // a configuration prompt, and an output line with a space in it is
-// never taken for a prompt. VERIFY whether a long hostname is cut
-// short in them.
+// never taken for a prompt. Cisco documents that a long hostname is cut
+// short in them, which can leave a hyphen at the end, so only the first
+// character must not be one (VERIFY how long is long).
 var (
-	userPrompt       = regexp.MustCompile(`[\w.\-]{0,62}\w>`)
-	privilegedPrompt = regexp.MustCompile(`[\w.\-]{0,62}\w#`)
-	configPrompt     = regexp.MustCompile(`[\w.\-]{0,62}\w\([\w.\-/]{1,63}\)#`)
+	userPrompt       = regexp.MustCompile(`\w[\w.\-]{0,62}>`)
+	privilegedPrompt = regexp.MustCompile(`\w[\w.\-]{0,62}#`)
+	configPrompt     = regexp.MustCompile(`\w[\w.\-]{0,62}\([\w.\-/]{1,63}\)#`)
 )
 
 // failures are the substrings that mean the router rejected a command.
