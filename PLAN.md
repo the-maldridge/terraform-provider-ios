@@ -36,7 +36,7 @@ because they are small and prove the stack.
 | `interface FastEthernet0/0` / `0/1` | `ios_interface` | Adopts an existing interface: `description`, `ipv4_address` (CIDR, written as address + mask), `shutdown`, `duplex`, `speed`. Destroy resets to defaults. `Serial0/0/0:23` is created by the PRI and is out of scope. |
 | `ip route 0.0.0.0 0.0.0.0 172.16.34.1` | `ios_static_route` | One per route: prefix, next hop, optional distance/name. |
 | `ntp server pool.ntp.org` | `ios_ntp` | Singleton: `servers` set. Add `clock timezone`/`summer-time` when needed. |
-| `username NAME privilege 15 password 7 ...` | `ios_user` | `name`, `privilege`, sensitive `secret_hash`. Write `username X privilege N secret 5 <md5-crypt>` (15.1 takes type 5; 8/9 came in 15.3, VERIFY). Never write `password`: with `service password-encryption` it shows as type 7, which is reversible. Refuse to remove the provider's own user. |
+| `username NAME privilege 15 password 7 ...` | `ios_user` | `name`, `privilege`, sensitive `secret_hash`. Write `username X privilege N secret 5 <md5-crypt>` (15.1 takes type 5; 8/9 came in 15.3, VERIFY). Never write `password`: with `service password-encryption` it shows as type 7, which is reversible. Refuse to remove the provider's own user or lower its privilege. |
 | `ip ssh time-out`, `authentication-retries`, `version 2`, `ip scp server enable`, `no ip http server`, `no ip http secure-server` | `ios_management_services` | Singleton, as in fastiron. Never sends anything that turns SSH off. |
 | `ip ssh pubkey-chain` / `username` / `key-hash` | `ios_ssh_pubkey` (later) | Per user, per key. Wrong keys lock the owner out of key login, not password login. |
 
@@ -388,10 +388,24 @@ VERIFY:
     by a destroy, cleared, all while it was shut down.
     `ios_interface` refuses to remove, change or shut down the address
     the provider connects to. That is tested offline only, on purpose.
-    VERIFY: `no shutdown`, setting and removing a domain name, an NTP server by name,
+    The domain name was changed, removed and put back the same day, with
+    a new SSH login after each step.
+    VERIFY: `no shutdown`, an NTP server by name,
     speed and duplex on a port with a link, `none` and the destroy on an
     interface with secondary addresses.
-20. `user`, `management-services`.
+20. `user`, `management-services`: `ios_user` and
+    `ios_management_services`. Run on cme00 through Terraform on
+    2026-12-15: a user added with a type 5 secret (salt of four
+    characters), its privilege changed with a line of its own (the secret
+    stays) and the user removed; the SSH time-out changed and put back.
+    cme00 removes a user without asking; the client answers the
+    `[confirm]` other releases are said to show, offline only.
+    `ios_user` refuses to remove or lower the provider's own account,
+    tested offline only, on purpose.
+    VERIFY: changing a secret, type 8 and 9 hashes, other salt lengths,
+    a secret for a user with a password (refused here, unsent), the other
+    management settings and the defaults of the SSH ones. Removing a user
+    may take its `ip ssh pubkey-chain` keys along.
 21. `release-prep`: README, examples, `make docs`, CHANGELOG `v0.1.0`.
 
 Later, each with permission and over the console where it can cut

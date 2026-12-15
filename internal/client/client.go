@@ -421,7 +421,8 @@ func (cl *Client) questions(line string) []channel.Step {
 	if strings.HasPrefix(line, "no username ") {
 		// "This operation will remove all username related
 		// configurations with same name.", "Do you want to continue?
-		// [confirm]". One key answers it. VERIFY.
+		// [confirm]". One key answers it. VERIFY: from Cisco
+		// documentation; cme00 removes a user without asking.
 		return []channel.Step{{Name: "remove the user", When: confirm, Send: cl.newline(), Raw: true}}
 	}
 	return nil
