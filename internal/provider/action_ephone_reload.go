@@ -60,8 +60,8 @@ func (a *ephoneReloadAction) Schema(_ context.Context, _ action.SchemaRequest, r
 			},
 			"mode": schema.StringAttribute{
 				Optional: true,
-				Description: "`restart` (the default) makes a phone read its configuration again, which is quick. " +
-					"`reset` reboots it, which is needed for new firmware or network settings.",
+				Description: "`restart` (the default) makes a phone read its configuration again, which takes a few seconds. " +
+					"`reset` reboots it, which takes about a minute and is needed for new firmware or network settings.",
 				Validators: []validator.String{stringFunc{desc: "must be restart or reset", check: func(s string) error {
 					if s != client.ReloadRestart && s != client.ReloadReset {
 						return fmt.Errorf("%q must be restart or reset", s)

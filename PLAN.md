@@ -198,9 +198,8 @@ VERIFY:
   `ephone-dn` does nothing until the phone reloads its config:
   `create cnf-files` in `telephony-service` (with `cnf-file perphone`),
   then `restart` (soft) or `reset` (hard) in the `ephone`. That is the
-  `ios_ephone_reload` action's job. VERIFY that a restart is enough for
-  buttons and names and which changes need a reset, so the action's
-  docs can say.
+  `ios_ephone_reload` action's job. Which changes need a reset is still to VERIFY; see
+  segment 9.
 - **Voice hardware**: whether
   `no pri-group` is refused while a dial peer uses the voice port;
   what `card type` prints when it needs a reload; whether
@@ -260,8 +259,14 @@ VERIFY:
    gets `device-security-mode none`, and `no ephone N` asks nothing.
    `button 3:41` without that DN is ignored with `dn 41 does not
    exist`, which the read-back turns into an error.
-9. `action-ephone-reload`: the `ios_ephone_reload` action, and the
-   provider's `ProviderWithActions` plumbing.
+9. `action-ephone-reload`: `ios_ephone_reload` done. Run on cme00
+   through Terraform on 2026-12-14 against ephone 7 (a 7911), by a
+   trigger and by `-invoke`: `restart` took it out of service for about
+   4 seconds and `reset` for about 47. The router answers `Creating CNF
+   files...`, `restarting FCFB.FB10.BEC9` and `resetting ...`; the
+   running config does not change. VERIFY: that a restart is enough for
+   a changed name, number or button; a phone that is not registered, or
+   in a call; `all`.
 10. `dial-peer`: `ios_dial_peer_pots` and `ios_dial_peer_voip`.
 11. `voice-port`: `ios_voice_port` (FXS and PRI ports).
 12. `voice-hardware`: `ios_card_type`, `ios_voice_card`,

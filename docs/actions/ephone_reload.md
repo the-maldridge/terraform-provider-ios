@@ -52,4 +52,4 @@ action "ios_ephone_reload" "everyone" {
 - `all` (Boolean) Set to true to reload every phone the router has, including those Terraform does not manage.
 - `create_cnf_files` (Boolean) Whether to write the phones' configuration files again first (`create cnf-files`). Defaults to true; without it a phone may reload its old configuration.
 - `ephones` (Set of Number) The tags of the phones to reload: the `ephone_tag` of each `ios_ephone`. Set either this or all. A phone that does not exist is an error, and then none is reloaded.
-- `mode` (String) `restart` (the default) makes a phone read its configuration again, which is quick. `reset` reboots it, which is needed for new firmware or network settings.
+- `mode` (String) `restart` (the default) makes a phone read its configuration again, which takes a few seconds. `reset` reboots it, which takes about a minute and is needed for new firmware or network settings.
