@@ -343,8 +343,9 @@ VERIFY:
     - `service NAME` alone enters one that exists. Changing parameters,
       changing the script and removing parameters all work that way
       through Terraform, with clean plans after each.
-15. `tftp-server`: `ios_tftp_server_file`. Tried on cme00 on 2026-12-15
-    with files that do not exist:
+15. `tftp-server`: `ios_tftp_server_file`. Run on cme00 through Terraform
+    on 2026-12-15: two real lines adopted, and lines for files that do
+    not exist made, changed and destroyed. What the router does:
     - A line without an alias matches the first line for the file,
       whatever its alias: adding one replaces the other, without a
       word. The provider refuses to mix them. Different aliases get along, and
