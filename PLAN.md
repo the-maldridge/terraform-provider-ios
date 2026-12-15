@@ -296,7 +296,13 @@ VERIFY:
     `ios_isdn_switch_type` written and tested offline. `ios_voice_card`
     waits until it has a setting to manage, such as `dspfarm`.
     `participate` is required, so that nobody drops a PRI's card off the
-    clock by leaving it out. VERIFY on cme00: the switch type's change
+    clock by leaving it out. `ios_network_clock` ran on cme00 through
+    Terraform on 2026-12-15: `no network-clock-select 8 T1 0/0/1`
+    leaves `Backplane` as the only source in `show network-clocks`, and
+    asks nothing. The owner wanted that kept (the line was left from
+    testing a reference clock), so cme00 now differs from the fixture
+    there. Setting a source and changing `participate` were not run.
+    VERIFY on cme00: the switch type's change
     and removal; and, only with a reload allowed, what `card type` and
     `no card type` answer, when the running config shows them, and
     whether either asks `[confirm]`.
