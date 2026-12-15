@@ -186,7 +186,8 @@ const consoleNewline = "\r"
 // invalid" and asks "Username: " again (VERIFY, as is the pager). The
 // prompts are the same as over SSH.
 var (
-	consolePressReturn = channel.Contains(`Press RETURN to get started`)
+	// The whole line, so that a logout has read it all when it closes.
+	consolePressReturn = channel.Contains(`Press RETURN to get started\.[ \t]*\n`)
 	consoleUsername    = channel.Contains(`Username:`)
 	consolePassword    = channel.Contains(`Password:`)
 	// consoleMore is the pager of a session someone left mid-output:
