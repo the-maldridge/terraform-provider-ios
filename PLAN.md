@@ -283,13 +283,15 @@ VERIFY:
     word. `no dial-peer voice N pots` asks nothing.
     Later: `preference`, `incoming called-number`, `dtmf-relay`,
     `service` for incoming calls, `codec ... bytes`.
-11. `voice-port`: `ios_voice_port` (FXS and PRI ports) written and
-    tested offline; not yet on hardware. A port that is not there is an
-    error before anything is sent. VERIFY on cme00: that `description`
-    and `connection plar` replace the old value; that `no description`
-    and `no connection plar N` remove them; and whether a new PLAR
-    number works at once or needs `shutdown` and `no shutdown` (`show
-    voice port 1/0/N`). Later: `shutdown`, `caller-id`, `cptone`.
+11. `voice-port`: `ios_voice_port` (FXS and PRI ports). Run on cme00
+    through Terraform on 2026-12-15 (adopt 1/0/11 and the PRI's port;
+    set, change, strip and destroy on 1/0/5): `description` and
+    `connection plar` replace the old value, `no description` and `no
+    connection plar N` remove them, nothing asks for confirmation. `show
+    voice port 1/0/5` has the new mode and number at once, without
+    `shutdown` and `no shutdown`; no phone was lifted to hear it. A port
+    that is not there is an error before anything is sent. Later:
+    `shutdown`, `caller-id`, `cptone`.
 12. `voice-hardware`: `ios_card_type`, `ios_voice_card`,
     `ios_network_clock`, `ios_isdn_switch_type`.
 13. `t1`: `ios_controller_t1` and `ios_isdn_interface`. Hardware
