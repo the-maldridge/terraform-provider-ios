@@ -138,23 +138,20 @@ func BuildDialPeerConfig(current *DialPeer, desired DialPeer) (string, error) {
 		return "", fmt.Errorf("ios: dial-peer %d is a %s dial peer, not %s; remove it or use another tag", desired.Tag, current.Kind, desired.Kind)
 	}
 	var lines []string
-	// set replaces a setting; args follow the value on its line. A
-	// setting is removed with its value, as Cisco documents it, except
-	// that "no forward-digits all" leaves "forward-digits 0", which
-	// sends no digits at all: the default needs "default".
-	set := func(keyword, from, to, args string) {
-		if from == to {
-			return
-		}
-		if to == "" && keyword == "forward-digits" {
+	// set replaces a setting. A setting is removed with its value, as
+	// Cisco documents it, except for "no forward-digits all": that
+	// leaves "forward-digits 0", which sends no digits at all, so the
+	// default needs "default".
+	set := func(keyword, from, to string) {
+		switch {
+		case from == to:
+		case to != "":
+			lines = append(lines, keyword+" "+to)
+		case keyword == "forward-digits":
 			lines = append(lines, "default "+keyword)
-			return
+		default:
+			lines = append(lines, "no "+keyword+" "+from)
 		}
-		if to == "" {
-			lines = append(lines, "no "+keyword+" "+from+args)
-			return
-		}
-		lines = append(lines, keyword+" "+to+args)
 	}
 	flag := func(line string, from, to bool) {
 		if from != to {
@@ -164,10 +161,18 @@ func BuildDialPeerConfig(current *DialPeer, desired DialPeer) (string, error) {
 			lines = append(lines, line)
 		}
 	}
-	set("description", current.Description, desired.Description, "")
-	set("service", current.OutboundService, desired.OutboundService, " out-bound")
+	set("description", current.Description, desired.Description)
+	switch {
+	case current.OutboundService == desired.OutboundService:
+	case desired.OutboundService != "":
+		lines = append(lines, "service "+desired.OutboundService+" out-bound")
+	default:
+		// Without the name, which IOS refuses here. "no service" alone
+		// removes the service for incoming calls.
+		lines = append(lines, "no service out-bound")
+	}
 	for _, s := range dialPeerWords {
-		set(s.keyword, *s.value(current), *s.value(&desired), "")
+		set(s.keyword, *s.value(current), *s.value(&desired))
 	}
 	flag("direct-inward-dial", current.DirectInwardDial, desired.DirectInwardDial)
 	flag("vad", !current.NoVAD, !desired.NoVAD)

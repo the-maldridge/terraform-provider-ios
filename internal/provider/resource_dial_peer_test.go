@@ -95,10 +95,19 @@ func TestDialPeerVoIPResource(t *testing.T) {
 	wantAttrs(t, "updated", ts.read(typ, "2400"), map[string]any{
 		"outbound_service": "app", "session_protocol": nil, "session_target": "loopback:rtp", "codec": nil, "vad": true,
 	})
+	// Removing the outbound service leaves one for incoming calls alone.
+	f.shows["show running-config"] = strings.Replace(f.shows["show running-config"], "dial-peer voice 2400 voip\n", "dial-peer voice 2400 voip\n service in\n", 1)
+	ts = newTestServer(t, f)
+	state = ts.apply(typ, state, map[string]any{"tag": 2400, "destination_pattern": "24..", "session_target": "loopback:rtp"})
+	wantAttrs(t, "without the service", ts.read(typ, "2400"), map[string]any{"outbound_service": nil})
+	if !strings.Contains(f.shows["show running-config"], "dial-peer voice 2400 voip\n service in\n") {
+		t.Error("the service for incoming calls is gone")
+	}
 	ts.apply(typ, state, nil)
 	if want := []string{
 		"dial-peer voice 2400 voip\ndestination-pattern 24..\nsession protocol sipv2\nsession target ipv4:192.0.2.10\ncodec g711ulaw\nno vad",
 		"dial-peer voice 2400 voip\nservice app out-bound\nno session protocol sipv2\nsession target loopback:rtp\nno codec g711ulaw\nvad",
+		"dial-peer voice 2400 voip\nno service out-bound",
 		"no dial-peer voice 2400 voip",
 	}; !slices.Equal(f.config, want) {
 		t.Errorf("sent %q, want %q", f.config, want)

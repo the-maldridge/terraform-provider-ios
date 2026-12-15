@@ -18,6 +18,8 @@ import (
 // "session target" and "session protocol" are settings of their own, and
 // "vad" is on unless "no vad" is printed. "no forward-digits" does not
 // remove the setting but makes it 0, as cme00 does; "default" removes it.
+// A service is removed without its name: "no service out-bound", or "no
+// service" for the one for incoming calls.
 func emulateBlocks(f *fakeRouter, keyword string) {
 	kw := strings.Fields(keyword)
 	gap := "  "
@@ -32,6 +34,9 @@ func emulateBlocks(f *fakeRouter, keyword string) {
 		}
 		if w[0] == "session" {
 			return w[0] + " " + w[1]
+		}
+		if w[0] == "service" && w[len(w)-1] == "out-bound" {
+			return "service out-bound"
 		}
 		return w[0]
 	}
@@ -61,6 +66,8 @@ func emulateBlocks(f *fakeRouter, keyword string) {
 			case w[0] == "no" && enters(w[1:]):
 				start, end := block(w[1+len(kw)])
 				lines = slices.Delete(lines, start, end)
+			case w[0] == "no" && w[1] == "service" && len(w) > 2 && line != "no service out-bound":
+				// Refused.
 			default:
 				start, end := block(in)
 				name := setting(w)

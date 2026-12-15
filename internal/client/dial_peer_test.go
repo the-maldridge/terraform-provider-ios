@@ -124,7 +124,7 @@ func TestBuildDialPeerConfig(t *testing.T) {
 		"strip pots": {&pots, DialPeer{Tag: 5, Kind: DialPeerPOTS},
 			"dial-peer voice 5 pots\nno description A phone\nno destination-pattern 5\nno port 1/0/0\ndefault forward-digits\nno direct-inward-dial"},
 		"strip voip": {&voip, DialPeer{Tag: 6, Kind: DialPeerVoIP},
-			"dial-peer voice 6 voip\nno service app out-bound\nno destination-pattern 6\nno session protocol sipv2\nno session target ipv4:192.0.2.1\nno codec g711ulaw\nvad"},
+			"dial-peer voice 6 voip\nno service out-bound\nno destination-pattern 6\nno session protocol sipv2\nno session target ipv4:192.0.2.1\nno codec g711ulaw\nvad"},
 	} {
 		if got, err := BuildDialPeerConfig(tc.current, tc.desired); err != nil || got != tc.want {
 			t.Errorf("%s: got %q, %v, want %q", name, got, err, tc.want)

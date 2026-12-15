@@ -277,12 +277,13 @@ VERIFY:
     `port`, `destination-pattern`, `session target` and `service`
     replace the old value; every setting goes with `no` and its whole
     line but two. `no forward-digits all` leaves `forward-digits 0`, so
-    the default is now set with `default forward-digits` (VERIFY). An
+    the default is set with `default forward-digits`. The service goes
+    with `no service out-bound`, without its name (from the router's
+    own help; VERIFY through Terraform); `no service` is for the one for
+    incoming calls. An
     unknown `service` is taken without a word. `no dial-peer voice N
     pots` asks nothing.
-    BROKEN: `no service NAME out-bound` is refused with `% Invalid
-    input`, so `outbound_service` can be set and changed but not
-    removed. VERIFY the right form. Later: `preference`, `incoming
+    Later: `preference`, `incoming
     called-number`, `dtmf-relay`, `service` for incoming calls, `codec
     ... bytes`.
 11. `voice-port`: `ios_voice_port` (FXS and PRI ports).
