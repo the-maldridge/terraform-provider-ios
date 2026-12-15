@@ -12,8 +12,28 @@ import (
 // entering one creates it, a setting replaces the one with the same
 // first word, and "no" removes a setting or, at the top, a block. A
 // "button" line is merged with the buttons the block has.
-// Blocks are printed as IOS prints them, with two spaces before the tag.
+// Blocks are printed as IOS prints them: an ephone has two spaces before
+// its tag, a "dial-peer voice" one.
+//
+// "session target" and "session protocol" are settings of their own, and
+// "vad" is on unless "no vad" is printed.
 func emulateBlocks(f *fakeRouter, keyword string) {
+	kw := strings.Fields(keyword)
+	gap := "  "
+	if len(kw) > 1 {
+		gap = " "
+	}
+	enters := func(w []string) bool { return len(w) > len(kw) && slices.Equal(w[:len(kw)], kw) }
+	// setting names what a line sets, without a "no".
+	setting := func(w []string) string {
+		if w[0] == "no" {
+			w = w[1:]
+		}
+		if w[0] == "session" {
+			return w[0] + " " + w[1]
+		}
+		return w[0]
+	}
 	f.onConfig = func(input string) {
 		lines := strings.Split(f.shows["show running-config"], "\n")
 		// block returns where the block with tag is; its end is the
@@ -32,20 +52,17 @@ func emulateBlocks(f *fakeRouter, keyword string) {
 		for _, line := range strings.Split(input, "\n") {
 			w := strings.Fields(line)
 			switch {
-			case w[0] == keyword:
-				in = w[1]
+			case enters(w):
+				in = w[len(kw)]
 				if start, _ := block(in); start < 0 {
-					lines = slices.Insert(lines, slices.Index(lines, "end"), keyword+"  "+strings.Join(w[1:], " "))
+					lines = slices.Insert(lines, slices.Index(lines, "end"), keyword+gap+strings.Join(w[len(kw):], " "))
 				}
-			case w[0] == "no" && w[1] == keyword:
-				start, end := block(w[2])
+			case w[0] == "no" && enters(w[1:]):
+				start, end := block(w[1+len(kw)])
 				lines = slices.Delete(lines, start, end)
 			default:
 				start, end := block(in)
-				name := w[0]
-				if name == "no" {
-					name = w[1]
-				}
+				name := setting(w)
 				if name == "button" {
 					// One line holds them all: rebuild it.
 					buttons := map[string]string{}
@@ -72,12 +89,12 @@ func emulateBlocks(f *fakeRouter, keyword string) {
 				}
 				at := end
 				for i := start + 1; i < end; i++ {
-					if strings.Fields(lines[i])[0] == name {
+					if setting(strings.Fields(lines[i])) == name {
 						lines, at = slices.Delete(lines, i, i+1), i
 						break
 					}
 				}
-				if w[0] != "no" {
+				if (w[0] != "no") != (name == "vad") {
 					lines = slices.Insert(lines, at, " "+line)
 				}
 			}

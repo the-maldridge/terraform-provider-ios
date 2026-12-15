@@ -270,7 +270,15 @@ VERIFY:
    `restart` is enough for that. VERIFY: that a restart is enough for a
    changed number or button; a phone that is not registered, or
    in a call; `all`.
-10. `dial-peer`: `ios_dial_peer_pots` and `ios_dial_peer_voip`.
+10. `dial-peer`: `ios_dial_peer_pots` and `ios_dial_peer_voip` written
+    and tested offline; not yet on hardware. Both kinds share one range
+    of tags: a tag of the other kind is an error, never changed or
+    removed. VERIFY on cme00: that `port` and `destination-pattern`
+    replace the old value without a `no` first; that each setting goes
+    with `no` and its whole line, and `no vad` with `vad`; what an
+    unknown `service` answers; that `no dial-peer voice N pots` asks
+    nothing. Later: `preference`, `incoming called-number`,
+    `dtmf-relay`, `service` for incoming calls, `codec ... bytes`.
 11. `voice-port`: `ios_voice_port` (FXS and PRI ports).
 12. `voice-hardware`: `ios_card_type`, `ios_voice_card`,
     `ios_network_clock`, `ios_isdn_switch_type`.

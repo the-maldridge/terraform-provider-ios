@@ -5,6 +5,8 @@ A Terraform provider for Cisco IOS routers, driven over SSH with
 
 Resources:
 
+- `ios_dial_peer_pots`: a dial peer to a voice port, such as an analog phone or a PRI.
+- `ios_dial_peer_voip`: a dial peer to another system over IP, or to an application.
 - `ios_ephone`: a phone, its MAC address, model and buttons.
 - `ios_ephone_dn`: an extension of CME, its number, label and name.
 - `ios_hostname`: the router's hostname.

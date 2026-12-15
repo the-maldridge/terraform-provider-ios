@@ -1,0 +1,153 @@
+package client
+
+import (
+	"strconv"
+	"strings"
+	"testing"
+)
+
+func TestRunningDialPeer(t *testing.T) {
+	cfg := cme00Config(t)
+	for tag, want := range map[int]*DialPeer{
+		9999: {Tag: 9999, Kind: "pots", DestinationPattern: ".T", Port: "0/0/0:23", ForwardDigits: "all", DirectInwardDial: true},
+		7841: {Tag: 7841, Kind: "pots", DestinationPattern: "7841", Port: "1/0/11"},
+		911:  {Tag: 911, Kind: "voip", DestinationPattern: "911", OutboundService: "911", SessionTarget: "loopback:rtp"},
+		7870: {Tag: 7870, Kind: "voip", Description: "Valcom PagePro", DestinationPattern: "787.", SessionProtocol: "sipv2",
+			SessionTarget: "ipv4:192.0.2.5", Codec: "g711ulaw", NoVAD: true},
+		787: nil,
+	} {
+		got, err := RunningDialPeer(cfg, tag)
+		if err != nil {
+			t.Errorf("%d: %v", tag, err)
+		} else if (got == nil) != (want == nil) || got != nil && *got != *want {
+			t.Errorf("%d: got %+v, want %+v", tag, got, want)
+		}
+	}
+}
+
+// Every dial peer of cme00 can be rebuilt: each line of its block is
+// one BuildDialPeerConfig would send, and the other way around.
+func TestDialPeersRoundTrip(t *testing.T) {
+	cfg := cme00Config(t)
+	blocks, err := cfg.Find("dial-peer voice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(blocks) != 20 {
+		t.Fatalf("%d dial peers, want 20", len(blocks))
+	}
+	for _, b := range blocks {
+		tag, err := strconv.Atoi(b.Fields()[2])
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := RunningDialPeer(cfg, tag)
+		if err != nil {
+			t.Fatal(err)
+		}
+		change, err := BuildDialPeerConfig(nil, *p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sent := map[string]bool{}
+		for _, line := range strings.Split(change, "\n") {
+			sent[line] = true
+		}
+		printed := append(Lines{b}, b.Children...)
+		for _, l := range printed {
+			if !sent[l.Text] {
+				t.Errorf("%d: %q would not be sent", tag, l.Text)
+			}
+		}
+		if len(sent) != len(printed) {
+			t.Errorf("%d: would send %q", tag, change)
+		}
+	}
+}
+
+// The configs here are SYNTHETIC.
+func TestRunningDialPeerForms(t *testing.T) {
+	for name, tc := range map[string]struct {
+		block string
+		want  DialPeer
+		err   string
+	}{
+		"other settings": {
+			block: "dial-peer voice 5 voip\n preference 1\n service in\n service out out-bound\n incoming called-number .\n dtmf-relay rtp-nte\n",
+			want:  DialPeer{Tag: 5, Kind: "voip", OutboundService: "out"},
+		},
+		"incoming service only": {block: "dial-peer voice 5 voip\n service in\n", want: DialPeer{Tag: 5, Kind: "voip"}},
+		"another kind":          {block: "dial-peer voice 5 mmoip\n", want: DialPeer{Tag: 5, Kind: "mmoip"}},
+		"no kind":               {block: "dial-peer voice 5\n", err: `"dial-peer voice 5"`},
+		"header cut":            {block: "dial-peer vo\n", err: `"dial-peer vo"`},
+		"target cut":            {block: "dial-peer voice 5 voip\n session target\n", err: `"session target"`},
+		"session cut":           {block: "dial-peer voice 5 voip\n session\n", err: `"session"`},
+		"port cut":              {block: "dial-peer voice 5 pots\n port\n", err: `"port"`},
+		"description cut":       {block: "dial-peer voice 5 pots\n description\n", err: `"description"`},
+		"service cut":           {block: "dial-peer voice 5 voip\n service x out-b\n", err: `"service x out-b"`},
+		"codec bytes":           {block: "dial-peer voice 5 voip\n codec g729r8 bytes 40\n", err: "more than this provider supports"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg, err := ParseRunningConfig("dial-peer voice 55 pots\n port 1/0/0\n" + tc.block + "dial-peer hunt 0\nend\n")
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := RunningDialPeer(cfg, 5)
+			if tc.err != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.err) {
+					t.Fatalf("error = %v, want one with %s", err, tc.err)
+				}
+				return
+			}
+			if err != nil || got == nil || *got != tc.want {
+				t.Fatalf("got %+v, %v, want %+v", got, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestBuildDialPeerConfig(t *testing.T) {
+	pots := DialPeer{Tag: 5, Kind: DialPeerPOTS, Description: "A phone", DestinationPattern: "5", Port: "1/0/0", ForwardDigits: "all", DirectInwardDial: true}
+	voip := DialPeer{Tag: 6, Kind: DialPeerVoIP, DestinationPattern: "6", OutboundService: "app", SessionProtocol: "sipv2", SessionTarget: "ipv4:192.0.2.1", Codec: "g711ulaw", NoVAD: true}
+	with := func(p DialPeer, f func(*DialPeer)) DialPeer { f(&p); return p }
+	for name, tc := range map[string]struct {
+		current *DialPeer
+		desired DialPeer
+		want    string
+	}{
+		"create pots": {nil, pots, "dial-peer voice 5 pots\ndescription A phone\ndestination-pattern 5\nport 1/0/0\nforward-digits all\ndirect-inward-dial"},
+		"create voip": {nil, voip, "dial-peer voice 6 voip\nservice app out-bound\ndestination-pattern 6\nsession protocol sipv2\nsession target ipv4:192.0.2.1\ncodec g711ulaw\nno vad"},
+		"create bare": {nil, DialPeer{Tag: 6, Kind: DialPeerVoIP}, "dial-peer voice 6 voip"},
+		"unchanged":   {&voip, voip, ""},
+		"change": {&pots, with(pots, func(p *DialPeer) { p.Port, p.ForwardDigits = "1/0/1", "4" }),
+			"dial-peer voice 5 pots\nport 1/0/1\nforward-digits 4"},
+		"strip pots": {&pots, DialPeer{Tag: 5, Kind: DialPeerPOTS},
+			"dial-peer voice 5 pots\nno description A phone\nno destination-pattern 5\nno port 1/0/0\nno forward-digits all\nno direct-inward-dial"},
+		"strip voip": {&voip, DialPeer{Tag: 6, Kind: DialPeerVoIP},
+			"dial-peer voice 6 voip\nno service app out-bound\nno destination-pattern 6\nno session protocol sipv2\nno session target ipv4:192.0.2.1\nno codec g711ulaw\nvad"},
+	} {
+		if got, err := BuildDialPeerConfig(tc.current, tc.desired); err != nil || got != tc.want {
+			t.Errorf("%s: got %q, %v, want %q", name, got, err, tc.want)
+		}
+	}
+	if got, err := BuildDialPeerConfig(&pots, DialPeer{Tag: 5, Kind: DialPeerVoIP}); err == nil {
+		t.Errorf("a pots dial peer became voip: %q", got)
+	}
+}
+
+func TestBuildDialPeerDelete(t *testing.T) {
+	cfg := cme00Config(t)
+	for _, tc := range []struct {
+		tag  int
+		kind string
+		want string
+	}{
+		{7830, DialPeerPOTS, "no dial-peer voice 7830 pots"},
+		{7830, DialPeerVoIP, ""},
+		{783, DialPeerPOTS, ""},
+	} {
+		if got, err := BuildDialPeerDelete(cfg, tc.tag, tc.kind); err != nil || got != tc.want {
+			t.Errorf("%d %s: %q, %v, want %q", tc.tag, tc.kind, got, err, tc.want)
+		}
+	}
+}

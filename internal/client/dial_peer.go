@@ -1,0 +1,184 @@
+package client
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
+
+// The kinds of dial peer. They share one range of tags.
+const (
+	DialPeerPOTS = "pots"
+	DialPeerVoIP = "voip"
+)
+
+// DialPeer is a "dial-peer voice". A string is "" when the setting is
+// not there.
+type DialPeer struct {
+	Tag  int
+	Kind string
+
+	Description        string
+	DestinationPattern string
+
+	// Port, ForwardDigits and DirectInwardDial are for DialPeerPOTS.
+	Port             string
+	ForwardDigits    string
+	DirectInwardDial bool
+
+	// The rest are for DialPeerVoIP. OutboundService is the NAME of
+	// "service NAME out-bound".
+	OutboundService string
+	SessionProtocol string
+	SessionTarget   string
+	Codec           string
+	// NoVAD turns voice activity detection off. It is on by default, and
+	// only "no vad" is printed.
+	NoVAD bool
+}
+
+// dialPeerWords are the settings with one word as their value, and
+// whether they belong to a kind only.
+var dialPeerWords = []struct {
+	keyword, kind string
+	value         func(*DialPeer) *string
+}{
+	{"destination-pattern", "", func(p *DialPeer) *string { return &p.DestinationPattern }},
+	{"port", DialPeerPOTS, func(p *DialPeer) *string { return &p.Port }},
+	{"forward-digits", DialPeerPOTS, func(p *DialPeer) *string { return &p.ForwardDigits }},
+	{"session protocol", DialPeerVoIP, func(p *DialPeer) *string { return &p.SessionProtocol }},
+	{"session target", DialPeerVoIP, func(p *DialPeer) *string { return &p.SessionTarget }},
+	{"codec", DialPeerVoIP, func(p *DialPeer) *string { return &p.Codec }},
+}
+
+// RunningDialPeer returns the dial peer with tag, of either kind, or
+// nil when there is none. Settings DialPeer has no field for are not
+// read. A value it cannot hold is an error, since writing it again
+// would lose part of it.
+func RunningDialPeer(cfg Lines, tag int) (*DialPeer, error) {
+	block, err := cfg.One("dial-peer voice", strconv.Itoa(tag))
+	if err != nil || block == nil {
+		return nil, err
+	}
+	f := block.Fields()
+	if len(f) != 4 {
+		return nil, halfRead(block.Text)
+	}
+	p := &DialPeer{Tag: tag, Kind: f[3]}
+	description, err := block.Children.One("description")
+	if err != nil {
+		return nil, err
+	}
+	if description != nil {
+		if p.Description = description.After(1); p.Description == "" {
+			return nil, halfRead(description.Text)
+		}
+	}
+	for _, s := range dialPeerWords {
+		if s.kind != "" && s.kind != p.Kind {
+			continue
+		}
+		l, err := block.Children.One(s.keyword)
+		if err != nil {
+			return nil, err
+		}
+		if l == nil {
+			continue
+		}
+		switch f, n := l.Fields(), len(strings.Fields(s.keyword)); len(f) - n {
+		case 0:
+			return nil, halfRead(l.Text)
+		case 1:
+			*s.value(p) = f[n]
+		default:
+			return nil, fmt.Errorf("ios: dial-peer %d has %q, which is more than this provider supports", tag, l.Text)
+		}
+	}
+	switch p.Kind {
+	case DialPeerPOTS:
+		l, err := block.Children.One("direct-inward-dial")
+		if err != nil {
+			return nil, err
+		}
+		p.DirectInwardDial = l != nil
+	case DialPeerVoIP:
+		l, err := block.Children.One("no vad")
+		if err != nil {
+			return nil, err
+		}
+		p.NoVAD = l != nil
+		services, err := block.Children.Find("service")
+		if err != nil {
+			return nil, err
+		}
+		for _, l := range services {
+			f := l.Fields()
+			if len(f) < 2 || len(f) == 3 && f[2] != "out-bound" {
+				return nil, halfRead(l.Text)
+			}
+			// "service NAME" alone is for incoming calls, and is left
+			// alone.
+			if len(f) == 3 {
+				p.OutboundService = f[1]
+			}
+		}
+	}
+	return p, nil
+}
+
+// BuildDialPeerConfig returns the configuration that takes a dial peer
+// from current (nil: it does not exist) to desired; "" when there is
+// nothing to change. A tag in use by the other kind is an error.
+func BuildDialPeerConfig(current *DialPeer, desired DialPeer) (string, error) {
+	create := current == nil
+	if create {
+		current = &DialPeer{Kind: desired.Kind}
+	}
+	if current.Kind != desired.Kind {
+		return "", fmt.Errorf("ios: dial-peer %d is a %s dial peer, not %s; remove it or use another tag", desired.Tag, current.Kind, desired.Kind)
+	}
+	var lines []string
+	// set replaces a setting; args follow the value on its line. A
+	// setting is removed with its value, as Cisco documents it.
+	set := func(keyword, from, to, args string) {
+		if from == to {
+			return
+		}
+		if to == "" {
+			lines = append(lines, "no "+keyword+" "+from+args)
+			return
+		}
+		lines = append(lines, keyword+" "+to+args)
+	}
+	flag := func(line string, from, to bool) {
+		if from != to {
+			if !to {
+				line = "no " + line
+			}
+			lines = append(lines, line)
+		}
+	}
+	set("description", current.Description, desired.Description, "")
+	set("service", current.OutboundService, desired.OutboundService, " out-bound")
+	for _, s := range dialPeerWords {
+		set(s.keyword, *s.value(current), *s.value(&desired), "")
+	}
+	flag("direct-inward-dial", current.DirectInwardDial, desired.DirectInwardDial)
+	flag("vad", !current.NoVAD, !desired.NoVAD)
+	if len(lines) == 0 && !create {
+		return "", nil
+	}
+	header := fmt.Sprintf("dial-peer voice %d %s", desired.Tag, desired.Kind)
+	return strings.Join(append([]string{header}, lines...), "\n"), nil
+}
+
+// BuildDialPeerDelete returns the configuration that removes the dial
+// peer with tag; "" when there is none of that kind. It does not read
+// the settings, so a dial peer a resource cannot read can be removed.
+func BuildDialPeerDelete(cfg Lines, tag int, kind string) (string, error) {
+	l, err := cfg.One("dial-peer voice", strconv.Itoa(tag), kind)
+	if err != nil || l == nil {
+		return "", err
+	}
+	return fmt.Sprintf("no dial-peer voice %d %s", tag, kind), nil
+}
