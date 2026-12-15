@@ -16,7 +16,8 @@ import (
 // its tag, a "dial-peer voice" one.
 //
 // "session target" and "session protocol" are settings of their own, and
-// "vad" is on unless "no vad" is printed.
+// "vad" is on unless "no vad" is printed. "no forward-digits" does not
+// remove the setting but makes it 0, as cme00 does; "default" removes it.
 func emulateBlocks(f *fakeRouter, keyword string) {
 	kw := strings.Fields(keyword)
 	gap := "  "
@@ -24,9 +25,9 @@ func emulateBlocks(f *fakeRouter, keyword string) {
 		gap = " "
 	}
 	enters := func(w []string) bool { return len(w) > len(kw) && slices.Equal(w[:len(kw)], kw) }
-	// setting names what a line sets, without a "no".
+	// setting names what a line sets, without a "no" or "default".
 	setting := func(w []string) string {
-		if w[0] == "no" {
+		if w[0] == "no" || w[0] == "default" {
 			w = w[1:]
 		}
 		if w[0] == "session" {
@@ -94,7 +95,10 @@ func emulateBlocks(f *fakeRouter, keyword string) {
 						break
 					}
 				}
-				if (w[0] != "no") != (name == "vad") {
+				if name == "forward-digits" && w[0] == "no" {
+					w, line = []string{name}, "forward-digits 0"
+				}
+				if w[0] != "default" && (w[0] != "no") != (name == "vad") {
 					lines = slices.Insert(lines, at, " "+line)
 				}
 			}

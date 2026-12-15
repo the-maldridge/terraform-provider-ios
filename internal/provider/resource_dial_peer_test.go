@@ -53,11 +53,14 @@ func TestDialPeerPOTSResource(t *testing.T) {
 	wantAttrs(t, "updated", ts.read(typ, "2150"), map[string]any{
 		"description": nil, "destination_pattern": "215.", "port": "1/0/0", "forward_digits": "2", "direct_inward_dial": true,
 	})
+	state = ts.apply(typ, state, map[string]any{"tag": 2150, "destination_pattern": "215.", "port": "1/0/0", "direct_inward_dial": true})
+	wantAttrs(t, "default digits", ts.read(typ, "2150"), map[string]any{"forward_digits": nil})
 	ts.apply(typ, state, nil)
 	ts.apply(typ, state, nil)
 	if want := []string{
 		"dial-peer voice 2150 pots\ndescription Work shop\ndestination-pattern 2150\nport 1/0/0",
 		"dial-peer voice 2150 pots\nno description Work shop\ndestination-pattern 215.\nforward-digits 2\ndirect-inward-dial",
+		"dial-peer voice 2150 pots\ndefault forward-digits",
 		"no dial-peer voice 2150 pots",
 	}; !slices.Equal(f.config, want) {
 		t.Errorf("sent %q, want %q", f.config, want)

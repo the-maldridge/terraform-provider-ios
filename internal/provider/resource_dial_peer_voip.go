@@ -54,7 +54,7 @@ func (r *dialPeerVoIPResource) Schema(_ context.Context, _ resource.SchemaReques
 			Validators:  []validator.String{stringFunc{desc: "must be one word", check: validateWord}},
 		}
 	}
-	attrs["outbound_service"] = word("The application that handles calls to this dial peer (`service NAME out-bound`): a `service` under `application`. Omit it for none.")
+	attrs["outbound_service"] = word("The application that handles calls to this dial peer (`service NAME out-bound`): a `service` under `application`. The router takes any name, so check the spelling. Omit it for none.")
 	attrs["session_target"] = word("Where calls go, such as `ipv4:192.0.2.10`, `dns:pbx.example.net`, or `loopback:rtp` for an application on the router.")
 	attrs["codec"] = word("The codec, such as `g711ulaw`. Omit it for the router's default, `g729r8`, which must not be given here: the router does not print it.")
 	attrs["session_protocol"] = schema.StringAttribute{

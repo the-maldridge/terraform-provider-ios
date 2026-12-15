@@ -45,7 +45,7 @@ resource "ios_dial_peer_voip" "greeting" {
 - `codec` (String) The codec, such as `g711ulaw`. Omit it for the router's default, `g729r8`, which must not be given here: the router does not print it.
 - `description` (String) A description. Omit it for none.
 - `destination_pattern` (String) The numbers this dial peer takes: digits, with `.` for any digit, `[2-5]` for a choice, and `T` at the end for any more digits. Omit it for a dial peer that only takes incoming calls.
-- `outbound_service` (String) The application that handles calls to this dial peer (`service NAME out-bound`): a `service` under `application`. Omit it for none.
+- `outbound_service` (String) The application that handles calls to this dial peer (`service NAME out-bound`): a `service` under `application`. The router takes any name, so check the spelling. Omit it for none.
 - `session_protocol` (String) `sipv2` for SIP. Omit it for H.323, the router's default.
 - `session_target` (String) Where calls go, such as `ipv4:192.0.2.10`, `dns:pbx.example.net`, or `loopback:rtp` for an application on the router.
 - `vad` (Boolean) Whether voice activity detection stops sending during silence. Defaults to true, as on the router.

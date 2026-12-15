@@ -270,15 +270,21 @@ VERIFY:
    `restart` is enough for that. VERIFY: that a restart is enough for a
    changed number or button; a phone that is not registered, or
    in a call; `all`.
-10. `dial-peer`: `ios_dial_peer_pots` and `ios_dial_peer_voip` written
-    and tested offline; not yet on hardware. Both kinds share one range
-    of tags: a tag of the other kind is an error, never changed or
-    removed. VERIFY on cme00: that `port` and `destination-pattern`
-    replace the old value without a `no` first; that each setting goes
-    with `no` and its whole line, and `no vad` with `vad`; what an
-    unknown `service` answers; that `no dial-peer voice N pots` asks
-    nothing. Later: `preference`, `incoming called-number`,
-    `dtmf-relay`, `service` for incoming calls, `codec ... bytes`.
+10. `dial-peer`: `ios_dial_peer_pots` and `ios_dial_peer_voip`. Both
+    kinds share one range of tags: a tag of the other kind is an error,
+    never changed or removed. Run on cme00 through Terraform on
+    2026-12-15 (adopt four real ones, create, change, strip, destroy):
+    `port`, `destination-pattern`, `session target` and `service`
+    replace the old value; every setting goes with `no` and its whole
+    line but two. `no forward-digits all` leaves `forward-digits 0`, so
+    the default is now set with `default forward-digits` (VERIFY). An
+    unknown `service` is taken without a word. `no dial-peer voice N
+    pots` asks nothing.
+    BROKEN: `no service NAME out-bound` is refused with `% Invalid
+    input`, so `outbound_service` can be set and changed but not
+    removed. VERIFY the right form. Later: `preference`, `incoming
+    called-number`, `dtmf-relay`, `service` for incoming calls, `codec
+    ... bytes`.
 11. `voice-port`: `ios_voice_port` (FXS and PRI ports).
 12. `voice-hardware`: `ios_card_type`, `ios_voice_card`,
     `ios_network_clock`, `ios_isdn_switch_type`.

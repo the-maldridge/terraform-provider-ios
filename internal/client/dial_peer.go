@@ -139,9 +139,15 @@ func BuildDialPeerConfig(current *DialPeer, desired DialPeer) (string, error) {
 	}
 	var lines []string
 	// set replaces a setting; args follow the value on its line. A
-	// setting is removed with its value, as Cisco documents it.
+	// setting is removed with its value, as Cisco documents it, except
+	// that "no forward-digits all" leaves "forward-digits 0", which
+	// sends no digits at all: the default needs "default".
 	set := func(keyword, from, to, args string) {
 		if from == to {
+			return
+		}
+		if to == "" && keyword == "forward-digits" {
+			lines = append(lines, "default "+keyword)
 			return
 		}
 		if to == "" {
