@@ -44,6 +44,11 @@ protocol 6).
   - `collect.go`: `Collect`, the sequence `cmd/collect` records and
     `TestFixtureReplay` replays; the contexts it visited are in the
     recording's header.
+  - `runningconfig.go`: `ParseRunningConfig`, the running config as a
+    tree of `Line`s. Look lines up with `Find`/`One`: keywords first
+    (a line cut short inside them is an error), identifiers as args
+    (compared whole). Read values with `Fields` or `After`, never by
+    column: IOS prints `ephone-dn  1`.
 - `cmd/collect/`: the fixture collector (live hardware; see its
   README). `cmd/scrub/`: replaces secrets in a capture, transcripts
   included.
@@ -155,8 +160,9 @@ Recorded from cme00 (2811, 15.1(4)M12a) unless PLAN.md says VERIFY.
 
 ## Adding a resource or data source
 
-1. Client: parser and `Build*Config` in `internal/client/`, with tests
-   and a half-recognized-line (`halfRead`-style) case.
+1. Client: parser (on `ParseRunningConfig`'s tree) and `Build*Config`
+   in `internal/client/`, with tests and a half-recognized-line case:
+   return `halfRead` for a value that cannot be read.
 2. Provider: `internal/provider/resource_<name>.go` with a computed `id`
    and a `Description` on every attribute; register it in `provider.go`
    and `TestProvider`.
