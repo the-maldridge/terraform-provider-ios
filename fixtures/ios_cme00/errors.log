@@ -1,0 +1,27 @@
+=== unknown_command ===
+             ^
+% Invalid input detected at '^' marker.
+
+
+=== incomplete_command ===
+% Incomplete command.
+
+
+=== ambiguous_command ===
+% Ambiguous command:  "show c"
+
+=== bad_interface ===
+                                  ^
+% Invalid input detected at '^' marker.
+
+
+=== config_unknown_command ===
+                ^
+% Invalid input detected at '^' marker.
+
+
+=== config_unknown_interface ===
+                                    ^
+% Invalid input detected at '^' marker.
+
+

@@ -9,7 +9,8 @@ import (
 	"github.com/the-maldridge/bowden/transcript"
 )
 
-// Every transcript in this file is SYNTHETIC: hand-written from Cisco
+// Every transcript in this file is SYNTHETIC; TestFixtureReplay replays
+// the real recording. They were hand-written from Cisco
 // documentation, not recorded from a router. They pin down what the
 // platform does with the guesses in platform.go, and must be replaced
 // by (or checked against) a real recording; see PLAN.md.
@@ -38,8 +39,8 @@ func cmd(line, out, prompt string) []transcript.Event {
 	return []transcript.Event{w(line + "\n"), r(line + "\r\n" + out + prompt)}
 }
 
-// settle is what onOpen sends once it is in privileged exec.
-func settle() []transcript.Event {
+// terminalSetup is what onOpen sends once it is in privileged exec.
+func terminalSetup() []transcript.Event {
 	return join(
 		cmd("terminal length 0", "", "rtr1#"),
 		cmd("terminal width 511", "", "rtr1#"),
@@ -51,7 +52,7 @@ const banner = "\r\n**************************************\r\n* Authorized acces
 
 // loginPrivileged is a privilege 15 login that lands at "rtr1#".
 func loginPrivileged() []transcript.Event {
-	return append([]transcript.Event{r(banner + "rtr1#")}, settle()...)
+	return append([]transcript.Event{r(banner + "rtr1#")}, terminalSetup()...)
 }
 
 // loginUser is a login that lands at "rtr1>" and enables with a
@@ -64,7 +65,7 @@ func loginUser() []transcript.Event {
 		secret(), // the password and its newline
 		r("\r\nrtr1#"),
 	}
-	return append(ev, settle()...)
+	return append(ev, terminalSetup()...)
 }
 
 func logout() []transcript.Event {

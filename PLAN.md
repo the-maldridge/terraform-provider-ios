@@ -151,16 +151,46 @@ Settled by the config:
   tracks depth by indentation, and builders must re-enter every
   parent context, since `end` leaves them all.
 
+Settled by the recording (`fixtures/ios_cme00/`, 2026-12-15,
+15.1(4)M12a over SSH with a password; the running config was unchanged
+by it, bar its "Last configuration change" comment):
+
+- **Prompts**: `cme00#`, `cme00(config)#`, `(config-if)`,
+  `(config-controller)`, `(config-voiceport)`, `(config-dial-peer)`,
+  `(config-ephone-dn)`, `(config-ephone)`, `(config-telephony)`,
+  `(conf-voi-serv)`, `(conf-serv-sip)`. No trailing space. One `exit`
+  leaves each.
+- **Terminal**: `terminal length 0` and `terminal width 511` are taken
+  silently, and long lines arrive whole.
+- **Failures**: `% Invalid input detected at '^' marker.` (after a line
+  holding the `^`), `% Incomplete command.`, `% Ambiguous command:`.
+- **Shows**: every command in `collectShows` exists. `show
+  running-config` starts with `Building configuration...` and `Current
+  configuration : N bytes`. `show ephone registered` with no phones
+  says `No ephone in specified type/condition.`
+- **T1 defaults** (not printed in the config): framing ESF, line code
+  B8ZS, clock source line.
+
+When recorded, cme00 was on the bench: up 31 minutes, both T1s down
+(loss of signal) and no phone registered. `network-clock-select` names
+T1 0/0/1, not 0/0/0, which has the PRI; with both down it runs on the
+backplane clock.
+
+**Console syslog** (open, for the `serial-console` segment). Console
+login and logout work as written. But IOS prints syslog messages on
+the console as `\r\n` + message, straight after the prompt, without
+drawing the prompt again, and seconds late: the messages from leaving
+configuration mode arrived after `show inventory`. The prompt is then
+not the last line and the command waits for its deadline. `terminal no
+monitor` does not cover the console. Options: `logging synchronous` on
+`line con 0`, which makes IOS redraw the prompt (a change to the
+router's config, the owner's to make); or a normalizer that cuts
+messages out of the stream, which must also cope with an echo or
+output that follows a message without a line break.
+
 VERIFY:
 
-- **Prompts**: `cme00>`, `cme00#`, `cme00(config)#`, and the voice
-  contexts: `(config-ephone)`, `(config-ephone-dn)`, `(config-dial-peer)`,
-  `(config-voiceport)`, `(config-telephony)`, `(conf-voi-serv)`,
-  `(conf-serv-sip)`, `(config-app-param)`. `configPrompt` takes any of
-  them; the recording settles which exist.
-- **Pager / width**: `terminal length 0`, `terminal width 511`.
-- **Failures**: `% Invalid input detected at '^' marker.`,
-  `% Incomplete command.`, `% Ambiguous command`. Collect the CME ones
+- **Failures**: collect the CME ones
   (an ephone-dn that a button still uses, a duplicate MAC, `max-dn`
   exceeded).
 - **Confirmations**: whether `no ephone N`, `no ephone-dn N`,
@@ -173,8 +203,7 @@ VERIFY:
   `ios_ephone_reload` action's job. VERIFY that a restart is enough for
   buttons and names and which changes need a reset, so the action's
   docs can say.
-- **Voice hardware**: the defaults the T1 controller does not print
-  (framing `esf`, linecode `b8zs`, clock source `line`); whether
+- **Voice hardware**: whether
   `no pri-group` is refused while a dial peer uses the voice port;
   what `card type` prints when it needs a reload; whether
   `network-clock-select` takes effect at once.
@@ -191,8 +220,11 @@ VERIFY:
 2. `scaffold-fixups`: done. `legacy_ssh` defaults to true;
    `ssh_agent` and `private_key_file`; `password` optional with either.
    Tested against an in-process SSH server that takes only `ssh-rsa`
-   client signatures; not yet against cme00.
-3. `collector`: `Collect` and `cmd/collect` (read-only, never
+   client signatures. Password login works on cme00; key login is not
+   tried there yet.
+3. `collector`: done over SSH (`Collect`, `cmd/collect`, `cmd/scrub`,
+   `fixtures/ios_cme00/`). The console is not recorded: see "Console
+   syslog" in section 2. `Collect` (read-only, never
    `write memory`). Show commands: `show version`, `show running-config`,
    `show ip interface brief`, `show ip route`, `show ephone registered`,
    `show ephone`, `show voice port summary`, `show dial-peer voice
@@ -201,7 +233,6 @@ VERIFY:
    summary`, `show ntp associations`, `show users`. **Hardware step**,
    with permission: record cme00, review outside the repo, scrub
    (type 7, key hashes, serial number), commit as `fixtures/ios_cme00/`.
-   Replace the synthetic transcripts' guesses with what it shows.
 4. `config-parser`: the shared running-config block parser (depth,
    irregular spacing, the skip list above, a `halfRead` rejection), with
    cme00's config as the test input.

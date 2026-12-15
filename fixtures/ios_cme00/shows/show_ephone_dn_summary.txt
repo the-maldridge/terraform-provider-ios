@@ -1,0 +1,20 @@
+PORT     CH  DN STATE     MWI_STATE    CODEC    VAD VTSP STATE            VPM STATE
+======== ==  ========     =========    =====    === ===========           =========
+50/0/1   1   DOWN         NONE         -          -  -                     EFXS_INIT                
+50/0/2   1   DOWN         NONE         -          -  -                     EFXS_INIT                
+50/0/3   1   DOWN         NONE         -          -  -                     EFXS_INIT                
+50/0/4   1   DOWN         NONE         -          -  -                     EFXS_INIT                
+50/0/5   1   DOWN         NONE         -          -  -                     EFXS_INIT                
+50/0/6   1   DOWN         NONE         -          -  -                     EFXS_INIT                
+50/0/7   1   DOWN         NONE         -          -  -                     EFXS_INIT                
+50/0/8   1   DOWN         NONE         -          -  -                     EFXS_INIT                
+50/0/9   1   DOWN         NONE         -          -  -                     EFXS_INIT                
+50/0/10  1   DOWN         NONE         -          -  -                     EFXS_INIT                
+50/0/11  1   DOWN         NONE         -          -  -                     EFXS_INIT                
+50/0/12  1   DOWN         NONE         -          -  -                     EFXS_INIT                
+50/0/13  1   DOWN         NONE         -          -  -                     EFXS_INIT                
+50/0/14  1   DOWN         NONE         -          -  -                     EFXS_INIT                
+50/0/15  1   DOWN         NONE         -          -  -                     EFXS_INIT                
+50/0/16  1   DOWN         NONE         -          -  -                     EFXS_INIT                
+50/0/19  1   DOWN         NONE         -          -  -                     EFXS_INIT                
+

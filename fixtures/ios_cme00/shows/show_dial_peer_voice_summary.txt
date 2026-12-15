@@ -1,0 +1,40 @@
+dial-peer hunt 0
+             AD                                    PRE PASS                OUT 
+TAG    TYPE  MIN  OPER PREFIX    DEST-PATTERN      FER THRU SESS-TARGET    STAT PORT    KEEPALIVE
+7888   voip  up   up             7888               0  syst loopback:rtp        
+9999   pots  up   up             .T                 0                      down 0/0/0:23
+7830   pots  up   up             7830               0                      up   1/0/0
+7831   pots  up   up             7831               0                      up   1/0/1
+7832   pots  up   up             7832               0                      up   1/0/2
+7833   pots  up   up             7833               0                      up   1/0/3
+7834   pots  up   up             7834               0                      up   1/0/4
+7835   pots  up   up             7835               0                      up   1/0/5
+7836   pots  up   up             7836               0                      up   1/0/6
+7837   pots  up   up             7837               0                      up   1/0/7
+7838   pots  up   up             7838               0                      up   1/0/8
+7839   pots  up   up             7839               0                      up   1/0/9
+7840   pots  up   up             7840               0                      up   1/0/10
+7841   pots  up   up             7841               0                      up   1/0/11
+911    voip  up   up             911                0  syst loopback:rtp        
+7889   voip  up   up             7889               0  syst loopback:rtp        
+7899   voip  up   up             7899               0  syst loopback:rtp        
+7890   voip  up   up             7890               0  syst loopback:rtp        
+7891   voip  up   up             7891               0  syst loopback:rtp        
+7870   voip  up   up             787.               0  syst ipv4:192.0.2.5      
+20001  pots  up   up             7800$              0                           50/0/1
+20002  pots  up   up             7801$              0                           50/0/2
+20003  pots  up   up             7802$              0                           50/0/3
+20004  pots  up   up             7803$              0                           50/0/4
+20005  pots  up   up             7804$              0                           50/0/5
+20006  pots  up   up             7805$              0                           50/0/6
+20007  pots  up   up             7806$              0                           50/0/7
+20008  pots  up   up             7807$              0                           50/0/8
+20009  pots  up   up             7808$              0                           50/0/9
+20010  pots  up   up             7809$              0                           50/0/10
+20011  pots  up   up             7810$              0                           50/0/11
+20012  pots  up   up             7811$              0                           50/0/12
+20013  pots  up   up             7812$              0                           50/0/13
+20014  pots  up   up             7813$              0                           50/0/14
+20015  pots  up   up             7814$              0                           50/0/15
+20016  pots  up   up             7815$              0                           50/0/16
+20017  pots  up   up             7820$              0                           50/0/19

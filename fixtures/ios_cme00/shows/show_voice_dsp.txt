@@ -1,0 +1,55 @@
+ 
+DSP  DSP                DSPWARE CURR  BOOT                         PAK     TX/RX
+TYPE NUM CH CODEC       VERSION STATE STATE   RST AI VOICEPORT TS ABORT  PACK COUNT
+==== === == ======== ========== ===== ======= === == ========= == ===== ============
+edsp 0001 01 g729r8 p  0.1 IDLE  50/0/1.1     
+edsp 0002 01 g729r8 p  0.1 IDLE  50/0/2.1     
+edsp 0003 01 g729r8 p  0.1 IDLE  50/0/3.1     
+edsp 0004 01 g729r8 p  0.1 IDLE  50/0/4.1     
+edsp 0005 01 g729r8 p  0.1 IDLE  50/0/5.1     
+edsp 0006 01 g729r8 p  0.1 IDLE  50/0/6.1     
+edsp 0007 01 g729r8 p  0.1 IDLE  50/0/7.1     
+edsp 0008 01 g729r8 p  0.1 IDLE  50/0/8.1     
+edsp 0009 01 g729r8 p  0.1 IDLE  50/0/9.1     
+edsp 0010 01 g729r8 p  0.1 IDLE  50/0/10.1    
+edsp 0011 01 g729r8 p  0.1 IDLE  50/0/11.1    
+edsp 0012 01 g729r8 p  0.1 IDLE  50/0/12.1    
+edsp 0013 01 g729r8 p  0.1 IDLE  50/0/13.1    
+edsp 0014 01 g729r8 p  0.1 IDLE  50/0/14.1    
+edsp 0015 01 g729r8 p  0.1 IDLE  50/0/15.1    
+edsp 0016 01 g729r8 p  0.1 IDLE  50/0/16.1    
+edsp 0017 01 g729r8 p  0.1 IDLE  50/0/19.1    
+C5421  1 01 {medium}     25.2.0 IDLE  idle      0  0 1/0/8     NA     0          0/0
+C5421  1 02 {medium}     25.2.0 IDLE  idle      0  0 1/0/9     NA     0          0/0
+C5421  1 03 {medium}     25.2.0 IDLE  idle      0  0 1/0/10    NA     0          0/0
+C5421  1 04 {medium}     25.2.0 IDLE  idle      0  0 1/0/11    NA     0          0/0
+C5421  2 01 {medium}     25.2.0 IDLE  idle      0  0 1/0/4     NA     0          0/0
+C5421  2 02 {medium}     25.2.0 IDLE  idle      0  0 1/0/5     NA     0          0/0
+C5421  2 03 {medium}     25.2.0 IDLE  idle      0  0 1/0/6     NA     0          0/0
+C5421  2 04 {medium}     25.2.0 IDLE  idle      0  0 1/0/7     NA     0          0/0
+C5421  3 01 {medium}     25.2.0 IDLE  idle      0  0 none      NA     0          0/0
+C5421  3 02 {medium}     25.2.0 IDLE  idle      0  0 none      NA     0          0/0
+C5421  3 03 {medium}     25.2.0 IDLE  idle      0  0 none      NA     0          0/0
+C5421  3 04 {medium}     25.2.0 IDLE  idle      0  0 none      NA     0          0/0
+C5421  4 01 {medium}     25.2.0 IDLE  idle      0  0 1/0/0     NA     0          0/0
+C5421  4 02 {medium}     25.2.0 IDLE  idle      0  0 1/0/1     NA     0          0/0
+C5421  4 03 {medium}     25.2.0 IDLE  idle      0  0 1/0/2     NA     0          0/0
+C5421  4 04 {medium}     25.2.0 IDLE  idle      0  0 1/0/3     NA     0          0/0
+
+ 
+----------------------------FLEX VOICE CARD 0 -----------------------
+-------
+                           *DSP VOICE CHANNELS*
+
+CURR STATE : (busy)inuse (b-out)busy out (bpend)busyout pending 
+LEGEND     : (bad)bad    (shut)shutdown  (dpend)download pending
+
+DSP    DSP                 DSPWARE CURR  BOOT                         PAK   TX/RX
+TYPE   NUM CH CODEC        VERSION STATE STATE   RST AI VOICEPORT TS ABRT PACK COUNT
+====== === == ========= ========== ===== ======= === == ========= == ==== ============
+                           *DSP SIGNALING CHANNELS*
+DSP    DSP                 DSPWARE CURR  BOOT                         PAK   TX/RX
+TYPE   NUM CH CODEC        VERSION STATE STATE   RST AI VOICEPORT TS ABRT PACK COUNT
+====== === == ========= ========== ===== ======= === == ========= == ==== ============
+------------------------END OF FLEX VOICE CARD 0 ----------------------------
+

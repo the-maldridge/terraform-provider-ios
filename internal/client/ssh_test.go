@@ -31,6 +31,8 @@ type fakeIOS struct {
 	knownHosts string
 	// logins counts accepted logins, by method.
 	logins chan string
+	// shells receives each session's shell when it ends.
+	shells chan *iosShell
 }
 
 // newRSAKey makes a 2048-bit RSA key.
@@ -51,7 +53,7 @@ func startFakeIOS(t *testing.T, allowed ssh.PublicKey, password string) *fakeIOS
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &fakeIOS{logins: make(chan string, 10)}
+	f := &fakeIOS{logins: make(chan string, 10), shells: make(chan *iosShell, 10)}
 	cfg := &ssh.ServerConfig{
 		// IOS 15.1 verifies RSA client keys with ssh-rsa only.
 		PublicKeyAuthAlgorithms: []string{ssh.KeyAlgoRSA},
@@ -94,7 +96,7 @@ func startFakeIOS(t *testing.T, allowed ssh.PublicKey, password string) *fakeIOS
 			if err != nil {
 				return
 			}
-			go serveFakeIOS(c, cfg)
+			go f.serve(c, cfg)
 		}
 	}()
 	return f
@@ -106,9 +108,9 @@ func (refusedError) Error() string { return "refused" }
 
 var errRefused = refusedError{}
 
-// serveFakeIOS runs one connection: a session channel whose shell
-// echoes each line and answers with the prompt, until "exit".
-func serveFakeIOS(c net.Conn, cfg *ssh.ServerConfig) {
+// serve runs one connection: a session channel whose shell is an
+// iosShell, until it logs out.
+func (f *fakeIOS) serve(c net.Conn, cfg *ssh.ServerConfig) {
 	defer c.Close()
 	_, chans, reqs, err := ssh.NewServerConn(c, cfg)
 	if err != nil {
@@ -129,7 +131,8 @@ func serveFakeIOS(c net.Conn, cfg *ssh.ServerConfig) {
 				_ = r.Reply(r.Type == "pty-req" || r.Type == "shell", nil)
 			}
 		}()
-		_, _ = ch.Write([]byte("\r\nrtr1#"))
+		sh := &iosShell{host: "rtr1"}
+		_, _ = ch.Write([]byte("\r\n" + sh.prompt()))
 		in := bufio.NewReader(ch)
 		for {
 			line, err := in.ReadString('\n')
@@ -137,16 +140,96 @@ func serveFakeIOS(c net.Conn, cfg *ssh.ServerConfig) {
 				break
 			}
 			line = strings.TrimRight(line, "\r\n")
-			if line == "exit" {
-				_, _ = ch.Write([]byte("exit\r\n"))
+			out, done := sh.run(line)
+			if done {
+				_, _ = ch.Write([]byte(line + "\r\n"))
 				break
 			}
-			_, _ = ch.Write([]byte(line + "\r\nrtr1#"))
+			_, _ = ch.Write([]byte(line + "\r\n" + out + sh.prompt()))
 		}
+		f.shells <- sh
 		_, _ = ch.SendRequest("exit-status", false, ssh.Marshal(struct{ Status uint32 }{0}))
 		_ = ch.Close()
 		return
 	}
+}
+
+// iosShell is a privilege 15 IOS exec, as far as the collector and
+// the session code need one: configuration mode, contexts entered by
+// their first word and left with "exit" or "end", the usual
+// rejections, and a line of output for any other show. Every command
+// it was given is kept in sent.
+type iosShell struct {
+	host string
+	// stack holds the configuration contexts entered, innermost last;
+	// nil is privileged exec.
+	stack []string
+	sent  []string
+}
+
+func (sh *iosShell) prompt() string {
+	if len(sh.stack) == 0 {
+		return sh.host + "#"
+	}
+	return sh.host + "(" + sh.stack[len(sh.stack)-1] + ")#"
+}
+
+// iosContexts are the contexts a configuration line enters, by its
+// first words.
+var iosContexts = []struct{ prefix, context string }{
+	{"interface ", "config-if"},
+	{"controller ", "config-controller"},
+	{"voice-port ", "config-voiceport"},
+	{"dial-peer voice ", "config-dial-peer"},
+	{"ephone-dn ", "config-ephone-dn"},
+	{"ephone ", "config-ephone"},
+	{"telephony-service", "config-telephony"},
+	{"voice service voip", "conf-voi-serv"},
+	{"sip", "conf-serv-sip"},
+}
+
+const invalidInput = "            ^\r\n% Invalid input detected at '^' marker.\r\n\r\n"
+
+// run answers one line, and reports whether it logged out.
+func (sh *iosShell) run(line string) (string, bool) {
+	sh.sent = append(sh.sent, line)
+	switch {
+	case line == "":
+		return "", false
+	case strings.Contains(line, "badcommand123"), strings.Contains(line, "9/9"):
+		return invalidInput, false
+	}
+	if len(sh.stack) == 0 {
+		switch {
+		case line == "exit":
+			return "", true
+		case line == "configure terminal":
+			sh.stack = []string{"config"}
+			return "Enter configuration commands, one per line.  End with CNTL/Z.\r\n", false
+		case line == "show running-config interface":
+			return "% Incomplete command.\r\n\r\n", false
+		case line == "show c":
+			return "% Ambiguous command:  \"show c\"\r\n", false
+		case strings.HasPrefix(line, "show "):
+			return "output of " + line + "\r\n", false
+		}
+		return "", false
+	}
+	switch line {
+	case "end":
+		sh.stack = nil
+		return "", false
+	case "exit":
+		sh.stack = sh.stack[:len(sh.stack)-1]
+		return "", false
+	}
+	for _, c := range iosContexts {
+		if strings.HasPrefix(line, c.prefix) {
+			sh.stack = append(sh.stack, c.context)
+			break
+		}
+	}
+	return "", false
 }
 
 // writeKeyFile writes k unencrypted in OpenSSH format.

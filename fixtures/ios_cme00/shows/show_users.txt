@@ -1,0 +1,6 @@
+    Line       User       Host(s)              Idle       Location
+*514 vty 0     maldridge  idle                 00:00:00
+                                          admin.example.net
+
+  Interface    User               Mode         Idle     Peer Address
+

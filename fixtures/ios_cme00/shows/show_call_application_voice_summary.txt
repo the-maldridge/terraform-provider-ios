@@ -1,0 +1,66 @@
+
+ SERVICES (standalone applications):
+  name                      type            description
+
+  ipsla-responder           Tcl Script      builtin:app_test_rcvr_script.tcl  
+  coldline                  Tcl Script      flash:/apps/coldline.tcl  
+  CALLIndSs_SErviCe         C Script        builtin:CallIndSs_Service.C  
+  RetrProxy                 C Script        builtin:RetrievalProxy_Service.C  
+  session                   Tcl Script      builtin:app_session_script.tcl  
+  clid_authen_npw           Tcl Script      builtin:app_clid_authen_npw_script.tcl  
+  app-b-acd-aa              Tcl Script      builtin:app_b_acd_aa_script.tcl  
+  clid_authen_collect       Tcl Script      builtin:app_clid_authen_collect_script.tcl  
+  app-b-acd                 Tcl Script      builtin:app_b_acd_script.tcl  
+  clid_col_npw_3            Tcl Script      builtin:app_clid_col_npw_3_script.tcl  
+  clid_authen               Tcl Script      builtin:app_clid_authen_script.tcl  
+  clid_col_npw_npw          Tcl Script      builtin:app_clid_col_npw_npw_script.tcl  
+  anac                      Tcl Script      flash:/apps/anac.tcl  
+  TOLLFRAUD_APP             C Script        builtin:TollFraud_Service.C  
+  frog                      Tcl Script      flash:/apps/frogtips.tcl  
+  clid_authen_col_npw       Tcl Script      builtin:app_clid_authen_col_npw_script.tcl  
+  rickroll                  Tcl Script      flash:/apps/playback.tcl  
+  ipsla-testcall            Tcl Script      builtin:app_test_place_script.tcl  
+  AFW_THIRD_PARTY_CC        C Script        builtin::Third_Party_CC_Service.C  
+  CTAPP                     C Script        builtin:CallTreatment_Service.C  
+  catfacts                  Tcl Script      flash:/apps/catfacts.tcl  
+  fax_hop_on                Tcl Script      builtin:app_fax_hop_on_script.tcl  
+  dsapp                     C Script        builtin:DSESS_Service.C  
+  911                       Tcl Script      flash:/apps/playback.tcl  
+  Default                   C Script        builtin:Session_Service.C  
+  DEFAULT.C.OLD             CCAPI           Obsolete system session application
+  lib_off_app               CCAPI           Libretto Offramp
+  CTIAPP                    CCAPI           CTI Application
+
+ PACKAGES:
+  name                      type            description
+
+  chinese                   C Script        builtin:package_chinese.C  
+  ThirdPartyCC              C Script        builtin:Third_Party_CC.C  
+  deviceControl             C Script        builtin:Dev_ctrlSession.C  
+  vxmlmodule                C Script        builtin:VxmlModule.C  
+  tcl20base                 C Script        builtin:tcl20base_package.C  
+  destination               C Script        builtin:Destination.C  
+  vxmlbase                  C Script        builtin:vxmlbase_package.C  
+  callindss                 C Script        builtin:CallIndSs.C  
+  spanish                   C Script        builtin:package_spanish.C  
+  media                     C Script        builtin:package_media.C  
+  medianeg                  C Script        builtin:MediaNeg.C  
+  appcommon                 C Script        builtin:AppCommon.C  
+  callsetup                 C Script        builtin:CallSetup.C  
+  session_xwork             C Script        builtin:Session_XWork.C  
+  callsnr                   C Script        builtin:CallSnr.C  
+  consult                   C Script        builtin:Consult.C  
+  callfeature               C Script        builtin:CallFeature.C  
+  tclmodule                 C Script        builtin:TclModule.C  
+  CallXfor                  C Script        builtin:CallXfor.C  
+  tclcore                   C Script        builtin:tclcore_package.C  
+  digitcollect              C Script        builtin:DigitCollect.C  
+  english                   C Script        builtin:package_english.C  
+  httpios                   C Script        builtin:package_httpios.C  
+  mpconf                    C Script        builtin:MPConf.C  
+  preempt                   C Script        builtin:Preempt.C  
+  Retrieval                 C Script        builtin:Retrieval.C  
+  MRCPV2Module              C Script        builtin:MRCPV2Module.C  
+  auth                      C Script        builtin:Auth.C  
+  consultresp               C Script        builtin:ConsultResp.C  
+

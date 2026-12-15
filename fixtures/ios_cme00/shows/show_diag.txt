@@ -1,0 +1,142 @@
+Slot 0:
+	C2811 Motherboard with 2FE and integrated VPN Port adapter, 2 ports
+	Port adapter is analyzed 
+	Port adapter insertion time 00:30:57 ago
+	Onboard VPN		: v2.3.3
+	EEPROM contents at hardware discovery:
+	PCB Serial Number        : FOC0000A000
+	Hardware Revision        : 1.0
+	Top Assy. Part Number    : 800-26920-03
+	Board Revision           : A0
+	Deviation Number         : 0
+	Fab Version              : 03
+	RMA Test History         : 00
+	RMA Number               : 0-0-0-0
+	RMA History              : 00
+	Processor type           : 87 
+	Hardware date code       : 20061223
+	Chassis Serial Number    : FTX0000A005
+	Chassis MAC Address      : 001a.a19f.9960
+	MAC Address block size   : 24
+	CLEI Code                : COM7C00ARA
+	Product (FRU) Number     : CISCO2811      
+	Part Number              : 73-10258-04
+	Version Identifier       : V04 
+	EEPROM format version 4
+	EEPROM contents (hex):
+	  0x00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x10: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x20: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x30: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x40: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x50: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x60: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x70: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+
+	PVDM Slot 0:
+	64-channel (G.711) Voice/Fax PVDMII DSP SIMM PVDM daughter card
+	Hardware Revision        : 4.0
+	Part Number              : 73-8541-05
+	Board Revision           : C0
+	Deviation Number         : 0
+	Fab Version              : 04
+	PCB Serial Number        : FOC0000A003
+	RMA Test History         : 00
+	RMA Number               : 0-0-0-0
+	RMA History              : 00
+	Processor type           : 00 
+	Product (FRU) Number     : PVDM2-64
+	Version Identifier       : V01 
+	EEPROM format version 4
+	EEPROM contents (hex):
+	  0x00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x10: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x20: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x30: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x40: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x50: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x60: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x70: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+
+	WIC Slot 0:
+	VWIC2-2MFT-T1/E1 - 2-Port RJ-48 Multiflex Trunk - T1/E1
+	Hardware Revision        : 0.0
+	Top Assy. Part Number    : 800-22629-05
+	Board Revision           : E0
+	Deviation Number         : 0
+	Fab Version              : 04
+	PCB Serial Number        : FOC0000A004
+	RMA Test History         : 00
+	RMA Number               : 0-0-0-0
+	RMA History              : 00
+	Product (FRU) Number     : VWIC2-2MFT-T1/E1
+	Version Identifier       : V01 
+	EEPROM format version 4
+	EEPROM contents (hex):
+	  0x00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x10: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x20: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x30: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x40: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x50: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x60: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x70: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+
+Slot 1:
+	High Density Analog Voice PM Port adapter
+	Port adapter is analyzed 
+	Port adapter insertion time 00:30:52 ago
+	EEPROM contents at hardware discovery:
+	Hardware Revision        : 5.1
+	Top Assy. Part Number    : 800-07867-04
+	Board Revision           : C0
+	Deviation Number         : 0-0
+	Fab Version              : 04
+	PCB Serial Number        : FOC0000A001
+	RMA Test History         : 00
+	RMA Number               : 0-0-0-0
+	RMA History              : 00
+	Product (FRU) Number     : NM-HDA-4FXS
+	Version Identifier       : V01 
+	EEPROM format version 4
+	EEPROM contents (hex):
+	  0x00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x10: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x20: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x30: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x40: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x50: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x60: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x70: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+
+	EM Slot 0:
+	HDA FXS Voice Expansion Module (8 port)
+	WIC module not supported/disabled in this slot
+	Hardware Revision        : 1.0
+	Top Assy. Part Number    : 800-07868-03
+	Board Revision           : A0
+	Deviation Number         : 0-0
+	Fab Version              : 03
+	PCB Serial Number        : FOC0000A002
+	RMA Test History         : 00
+	RMA Number               : 0-0-0-0
+	RMA History              : 00
+	Product (FRU) Number     : EM-HDA-8FXS
+	Version Identifier       : V01 
+	EEPROM format version 4
+	EEPROM contents (hex):
+	  0x00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x10: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x20: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x30: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x40: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x50: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x60: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+	  0x70: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+
+	EM slot 1: None
+
+	EM slot 2: None
+
+
+

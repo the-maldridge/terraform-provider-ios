@@ -1,0 +1,40 @@
+                                           IN       OUT
+PORT            CH   SIG-TYPE   ADMIN OPER STATUS   STATUS   EC
+=============== == ============ ===== ==== ======== ======== ==
+0/0/0:23        01  isdn-voice  up    down none     none     y 
+0/0/0:23        02  isdn-voice  up    down none     none     y 
+0/0/0:23        03  isdn-voice  up    down none     none     y 
+0/0/0:23        04  isdn-voice  up    down none     none     y 
+1/0/0           --  fxs-ls      up    dorm on-hook  idle     y 
+1/0/1           --  fxs-ls      up    dorm on-hook  idle     y 
+1/0/2           --  fxs-ls      up    dorm on-hook  idle     y 
+1/0/3           --  fxs-ls      up    dorm on-hook  idle     y 
+1/0/4           --  fxs-ls      up    dorm on-hook  idle     y 
+1/0/5           --  fxs-ls      up    dorm on-hook  idle     y 
+1/0/6           --  fxs-ls      up    dorm on-hook  idle     y 
+1/0/7           --  fxs-ls      up    dorm on-hook  idle     y 
+1/0/8           --  fxs-ls      up    dorm on-hook  idle     y 
+1/0/9           --  fxs-ls      up    dorm on-hook  idle     y 
+1/0/10          --  fxs-ls      up    dorm on-hook  idle     y 
+1/0/11          --  fxs-ls      up    dorm on-hook  idle     y 
+50/0/1          1      efxs     up    up   on-hook  idle     y 
+50/0/2          1      efxs     up    up   on-hook  idle     y 
+50/0/3          1      efxs     up    up   on-hook  idle     y 
+50/0/4          1      efxs     up    up   on-hook  idle     y 
+50/0/5          1      efxs     up    up   on-hook  idle     y 
+50/0/6          1      efxs     up    up   on-hook  idle     y 
+50/0/7          1      efxs     up    up   on-hook  idle     y 
+50/0/8          1      efxs     up    up   on-hook  idle     y 
+50/0/9          1      efxs     up    up   on-hook  idle     y 
+50/0/10         1      efxs     up    up   on-hook  idle     y 
+50/0/11         1      efxs     up    up   on-hook  idle     y 
+50/0/12         1      efxs     up    up   on-hook  idle     y 
+50/0/13         1      efxs     up    up   on-hook  idle     y 
+50/0/14         1      efxs     up    up   on-hook  idle     y 
+50/0/15         1      efxs     up    up   on-hook  idle     y 
+50/0/16         1      efxs     up    up   on-hook  idle     y 
+50/0/19         1      efxs     up    up   on-hook  idle     y 
+ 
+PWR FAILOVER PORT        PSTN FAILOVER PORT
+=================        ==================
+

@@ -1,0 +1,81 @@
+
+hairpin_block:
+ephone-1[0] Mac:FCFB.FB10.B69B TCP socket:[-1] activeLine:0 whisperLine:0 UNREGISTERED
+mediaActive:0 whisper_mediaActive:0 startMedia:0 offhook:0 ringing:0 reset:0 reset_sent:0 debug:0  primary_dn: 1*
+IP:0.0.0.0* Unknown 0  keepalive 0   music 0  
+
+ephone-2[1] Mac:D057.4CF6.4F5A TCP socket:[-1] activeLine:0 whisperLine:0 UNREGISTERED
+mediaActive:0 whisper_mediaActive:0 startMedia:0 offhook:0 ringing:0 reset:0 reset_sent:0 debug:0  primary_dn: 2*
+IP:0.0.0.0* Unknown 0  keepalive 0   music 0  
+
+ephone-3[2] Mac:D057.4C6B.81EE TCP socket:[-1] activeLine:0 whisperLine:0 UNREGISTERED
+mediaActive:0 whisper_mediaActive:0 startMedia:0 offhook:0 ringing:0 reset:0 reset_sent:0 debug:0  primary_dn: 3*
+IP:0.0.0.0* Unknown 0  keepalive 0   music 0  
+
+ephone-4[3] Mac:FCFB.FB10.A903 TCP socket:[-1] activeLine:0 whisperLine:0 UNREGISTERED
+mediaActive:0 whisper_mediaActive:0 startMedia:0 offhook:0 ringing:0 reset:0 reset_sent:0 debug:0  primary_dn: 4*
+IP:0.0.0.0* Unknown 0  keepalive 0   music 0  
+
+ephone-5[4] Mac:D057.4CF7.05EB TCP socket:[-1] activeLine:0 whisperLine:0 UNREGISTERED
+mediaActive:0 whisper_mediaActive:0 startMedia:0 offhook:0 ringing:0 reset:0 reset_sent:0 debug:0  primary_dn: 5*
+IP:0.0.0.0* Unknown 0  keepalive 0   music 0  
+
+ephone-6[5] Mac:FCFB.FB10.B8B9 TCP socket:[-1] activeLine:0 whisperLine:0 UNREGISTERED
+mediaActive:0 whisper_mediaActive:0 startMedia:0 offhook:0 ringing:0 reset:0 reset_sent:0 debug:0  primary_dn: 6*
+IP:0.0.0.0* Unknown 0  keepalive 0   music 0  
+
+ephone-7[6] Mac:FCFB.FB10.BEC9 TCP socket:[-1] activeLine:0 whisperLine:0 UNREGISTERED
+mediaActive:0 whisper_mediaActive:0 startMedia:0 offhook:0 ringing:0 reset:0 reset_sent:0 debug:0  primary_dn: 7*
+IP:0.0.0.0* Unknown 0  keepalive 0   music 0  
+
+ephone-8[7] Mac:FCFB.FB10.A9EA TCP socket:[-1] activeLine:0 whisperLine:0 UNREGISTERED
+mediaActive:0 whisper_mediaActive:0 startMedia:0 offhook:0 ringing:0 reset:0 reset_sent:0 debug:0  primary_dn: 8*
+IP:0.0.0.0* Unknown 0  keepalive 0   music 0  
+
+ephone-9[8] Mac:D057.4CF7.06DF TCP socket:[-1] activeLine:0 whisperLine:0 UNREGISTERED
+mediaActive:0 whisper_mediaActive:0 startMedia:0 offhook:0 ringing:0 reset:0 reset_sent:0 debug:0  primary_dn: 9*
+IP:0.0.0.0* Unknown 0  keepalive 0   music 0  
+
+ephone-10[9] Mac:D057.4CF6.4F41 TCP socket:[-1] activeLine:0 whisperLine:0 UNREGISTERED
+mediaActive:0 whisper_mediaActive:0 startMedia:0 offhook:0 ringing:0 reset:0 reset_sent:0 debug:0  primary_dn: 10*
+IP:0.0.0.0* Unknown 0  keepalive 0   music 0  
+
+ephone-11[10] Mac:44D3.CA7B.8369 TCP socket:[-1] activeLine:0 whisperLine:0 UNREGISTERED
+mediaActive:0 whisper_mediaActive:0 startMedia:0 offhook:0 ringing:0 reset:0 reset_sent:0 debug:0  primary_dn: 11*
+IP:0.0.0.0* Unknown 0  keepalive 0   music 0  
+
+ephone-12[11] Mac:84B8.026B.5AC3 TCP socket:[-1] activeLine:0 whisperLine:0 UNREGISTERED
+mediaActive:0 whisper_mediaActive:0 startMedia:0 offhook:0 ringing:0 reset:0 reset_sent:0 debug:0  primary_dn: 12*
+IP:0.0.0.0* Unknown 0  keepalive 0   music 0  
+
+ephone-13[12] Mac:58AC.788D.C837 TCP socket:[-1] activeLine:0 whisperLine:0 UNREGISTERED
+mediaActive:0 whisper_mediaActive:0 startMedia:0 offhook:0 ringing:0 reset:0 reset_sent:0 debug:0  primary_dn: 13*
+IP:0.0.0.0* Unknown 0  keepalive 0   music 0  
+
+ephone-14[13] Mac:7426.AC65.DC10 TCP socket:[-1] activeLine:0 whisperLine:0 UNREGISTERED
+mediaActive:0 whisper_mediaActive:0 startMedia:0 offhook:0 ringing:0 reset:0 reset_sent:0 debug:0  primary_dn: 14*
+IP:0.0.0.0* Unknown 0  keepalive 0   music 0  
+
+ephone-15[14] Mac:7426.AC65.308E TCP socket:[-1] activeLine:0 whisperLine:0 UNREGISTERED
+mediaActive:0 whisper_mediaActive:0 startMedia:0 offhook:0 ringing:0 reset:0 reset_sent:0 debug:0  primary_dn: 15*
+IP:0.0.0.0* Unknown 0  keepalive 0   music 0  
+
+ephone-16[15] Mac:F4CF.E2AA.E48C TCP socket:[-1] activeLine:0 whisperLine:0 UNREGISTERED
+mediaActive:0 whisper_mediaActive:0 startMedia:0 offhook:0 ringing:0 reset:0 reset_sent:0 debug:0  primary_dn: 16*
+IP:0.0.0.0* Unknown 0  keepalive 0   music 0  
+
+ephone-19[18] Mac:0004.F2F2.0AB3 TCP socket:[-1] activeLine:0 whisperLine:0 UNREGISTERED
+mediaActive:0 whisper_mediaActive:0 startMedia:0 offhook:0 ringing:0 reset:0 reset_sent:0 debug:0  primary_dn: 19*
+IP:0.0.0.0* Unknown 0  keepalive 0   music 0  
+
+Max 42, Registered 0, Unregistered 17, Deceased 0 High Water Mark 43, Sockets 0
+ephone_send_packet process switched 0
+
+
+Max Conferences 8 with 0 active (4 allowed)
+
+-------------------------------------
+Skinny Music On Hold Status - group 0
+ Active MOH clients 0 (max 320), Media Clients 0, B-ACD Clients 0
+ No MOH file loaded
+

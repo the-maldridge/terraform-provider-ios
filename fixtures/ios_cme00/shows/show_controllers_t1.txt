@@ -1,0 +1,39 @@
+T1 0/0/0 is down.
+  Applique type is Channelized T1
+  Cablelength is short 110
+  Description: T1 Tie to TDM Core
+  Transmitter is sending remote alarm.
+  Receiver has loss of signal.
+  alarm-trigger is not set
+  Soaking time: 3, Clearance time: 10
+  AIS State:Clear  LOS State:Failure LOF State:Failure
+  Version info Firmware: 20100222, FPGA: 13, spm_count = 0
+  Framing is ESF, Line Code is B8ZS, Clock Source is Line.
+  CRC Threshold is 320. Reported from firmware  is 320.
+  Data in current interval (23 seconds elapsed):
+     0 Line Code Violations, 0 Path Code Violations
+     0 Slip Secs, 0 Fr Loss Secs, 0 Line Err Secs, 0 Degraded Mins
+     0 Errored Secs, 0 Bursty Err Secs, 0 Severely Err Secs, 23 Unavail Secs
+  Total Data (last 2 15 minute intervals):
+     0 Line Code Violations, 0 Path Code Violations,
+     0 Slip Secs, 0 Fr Loss Secs, 0 Line Err Secs, 0 Degraded Mins,
+     0 Errored Secs, 0 Bursty Err Secs, 0 Severely Err Secs, 1800 Unavail Secs
+T1 0/0/1 is down.
+  Applique type is Channelized T1
+  Cablelength is short 110
+  Transmitter is sending remote alarm.
+  Receiver has loss of signal.
+  alarm-trigger is not set
+  Soaking time: 3, Clearance time: 10
+  AIS State:Clear  LOS State:Failure LOF State:Failure
+  Version info Firmware: 20100222, FPGA: 13, spm_count = 0
+  Framing is ESF, Line Code is B8ZS, Clock Source is Line.
+  CRC Threshold is 320. Reported from firmware  is 320.
+  Data in current interval (23 seconds elapsed):
+     0 Line Code Violations, 0 Path Code Violations
+     0 Slip Secs, 0 Fr Loss Secs, 0 Line Err Secs, 0 Degraded Mins
+     0 Errored Secs, 0 Bursty Err Secs, 0 Severely Err Secs, 23 Unavail Secs
+  Total Data (last 2 15 minute intervals):
+     4 Line Code Violations, 0 Path Code Violations,
+     0 Slip Secs, 0 Fr Loss Secs, 0 Line Err Secs, 0 Degraded Mins,
+     0 Errored Secs, 0 Bursty Err Secs, 0 Severely Err Secs, 1800 Unavail Secs

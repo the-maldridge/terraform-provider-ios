@@ -1,0 +1,31 @@
+collector run summary
+=====================
+status: ok
+
+files captured:
+  session.transcript
+  errors.log
+  prompts.log
+  running_config.cfg
+  show_version.txt
+  shows/show_call_application_voice_summary.txt
+  shows/show_clock.txt
+  shows/show_controllers_t1.txt
+  shows/show_diag.txt
+  shows/show_dial_peer_voice_summary.txt
+  shows/show_ephone_dn_summary.txt
+  shows/show_ephone_registered.txt
+  shows/show_ephone_summary.txt
+  shows/show_interfaces.txt
+  shows/show_inventory.txt
+  shows/show_ip_interface_brief.txt
+  shows/show_ip_route.txt
+  shows/show_ip_ssh.txt
+  shows/show_isdn_status.txt
+  shows/show_network_clocks.txt
+  shows/show_ntp_associations.txt
+  shows/show_telephony_service.txt
+  shows/show_telephony_service_tftp_bindings.txt
+  shows/show_users.txt
+  shows/show_voice_dsp.txt
+  shows/show_voice_port_summary.txt

@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"time"
@@ -9,11 +10,14 @@ import (
 	"github.com/the-maldridge/bowden"
 	"github.com/the-maldridge/bowden/channel"
 	"github.com/the-maldridge/bowden/term"
+	"github.com/the-maldridge/bowden/transport"
 )
 
-// Everything in this file is taken from Cisco documentation and common
-// IOS behaviour, not from a recording of the target router: each such
-// guess is marked VERIFY until cmd/collect records one (see PLAN.md).
+// The prompts, the terminal setup, the console login and the first
+// three failure strings are as recorded from cme00, a Cisco 2811 on IOS
+// 15.1(4)M12a (fixtures/ios_cme00). What cme00 does not show (it never
+// asks for an enable password) is from Cisco documentation and common
+// IOS behaviour, and marked VERIFY.
 
 // Modes of an IOS session.
 const (
@@ -36,8 +40,8 @@ const (
 // taken too, and the prompt shows only the part before the first one),
 // so it holds no space, "(" or ")": the privileged prompt cannot match
 // a configuration prompt, and an output line with a space in it is
-// never taken for a prompt. VERIFY the exact prompts, and whether a
-// long hostname is cut short in them.
+// never taken for a prompt. VERIFY whether a long hostname is cut
+// short in them.
 var (
 	userPrompt       = regexp.MustCompile(`[\w.\-]{0,62}\w>`)
 	privilegedPrompt = regexp.MustCompile(`[\w.\-]{0,62}\w#`)
@@ -48,7 +52,8 @@ var (
 // IOS starts its complaints with "% " (with the space; syslog messages
 // such as "%SYS-5-CONFIG_I" have none) but also uses that prefix for
 // warnings and notes that change nothing, so only known rejections are
-// listed. VERIFY each against the router, and add the ones it shows.
+// listed. "% Invalid input", "% Incomplete
+// command." and "% Ambiguous command" were recorded; VERIFY the rest.
 var failures = []string{
 	// "% Invalid input detected at '^' marker.", and argument errors
 	// such as "% Invalid IP address" or "% Invalid interface type".
@@ -125,6 +130,12 @@ func onOpen(ctx context.Context, s *bowden.Session) error {
 	if _, err := s.WaitPrompt(ctx); err != nil {
 		return fmt.Errorf("waiting for the first prompt: %w", err)
 	}
+	return settle(ctx, s)
+}
+
+// settle takes a session whose mode is known to privileged exec, and
+// sets up the terminal; see onOpen.
+func settle(ctx context.Context, s *bowden.Session) error {
 	if err := s.Enter(ctx, ModePrivileged); err != nil {
 		return err
 	}
@@ -134,7 +145,7 @@ func onOpen(ctx context.Context, s *bowden.Session) error {
 	}
 	// IOS wraps long output lines at the terminal width; 511 is the
 	// widest some releases take (the range is 0-512, and 0 is not
-	// "unlimited" everywhere). VERIFY.
+	// "unlimited" everywhere). cme00 takes it without a word.
 	if _, err := s.Send(ctx, ModePrivileged, "terminal width 511"); err != nil {
 		return fmt.Errorf("turning line wrapping off: %w", err)
 	}
@@ -163,3 +174,139 @@ func onClose(ctx context.Context, s *bowden.Session) error {
 	_, _ = s.Channel().WaitClosed(ctx)
 	return nil
 }
+
+// consoleNewline ends a line on the console, as a terminal's Enter key
+// does.
+const consoleNewline = "\r"
+
+// Console texts. A console nobody is logged in to says "cme00 con0 is
+// now available" and "Press RETURN to get started."; after Enter come
+// any banners, then "User Access Verification", "Username: " and
+// "Password: ", all seen on cme00. A refused login says "% Login
+// invalid" and asks "Username: " again (VERIFY, as is the pager). The
+// prompts are the same as over SSH.
+var (
+	consolePressReturn = channel.Contains(`Press RETURN to get started`)
+	consoleUsername    = channel.Contains(`Username:`)
+	consolePassword    = channel.Contains(`Password:`)
+	// consoleMore is the pager of a session someone left mid-output:
+	// " --More-- ". Any key but Space and Return quits it.
+	consoleMore = channel.Contains(`--More--`)
+)
+
+// consoleLoginAttempts bounds how many times the console may ask for a
+// username after one was given: asking again means the login was
+// refused, and trying again would only count against the router's
+// limits.
+const consoleLoginAttempts = 1
+
+// consoleOnOpen logs in on the console. A console is a line that stays
+// up between sessions, so it may show anything: nothing until a key is
+// pressed, "Press RETURN to get started", a login prompt, a pager, or
+// the prompt of a session someone left logged in (possibly in a
+// configuration context). It presses Enter, answers what it is asked,
+// probes the prompt so the session knows its mode, and then goes on as
+// onOpen does over SSH.
+//
+// KNOWN PROBLEM: IOS prints syslog messages on the console as they
+// happen, as "\r\n" and the message, and does not draw the prompt again.
+// A prompt followed by one is no longer the last line, and the command
+// waits for its deadline. Leaving configuration mode always logs one
+// (%SYS-5-CONFIG_I), seconds later, so every change is exposed. See
+// PLAN.md, "Console syslog"; the provider must not offer the console
+// before it is solved.
+func consoleOnOpen(username, password string) func(context.Context, *bowden.Session) error {
+	anyPrompt := channel.PromptFunc(func(line string) bool {
+		for _, re := range []*regexp.Regexp{userPrompt, privilegedPrompt, configPrompt} {
+			if m := re.FindStringIndex(line); m != nil && m[0] == 0 && m[1] == len(line) {
+				return true
+			}
+		}
+		return false
+	})
+	return func(ctx context.Context, s *bowden.Session) error {
+		ch := s.Channel()
+		if err := ch.Write(ctx, []byte(consoleNewline)); err != nil {
+			return fmt.Errorf("waking the console: %w", err)
+		}
+		logins := 0
+	login:
+		for {
+			m, err := ch.Expect(ctx, anyPrompt, consolePressReturn, consoleUsername, consolePassword, consoleMore)
+			if err != nil {
+				return fmt.Errorf("logging in on the console: %w", err)
+			}
+			switch m.Index {
+			case 0:
+				break login
+			case 1:
+				err = ch.Write(ctx, []byte(consoleNewline))
+			case 2:
+				if logins++; logins > consoleLoginAttempts {
+					return errors.New("logging in on the console: the login was refused")
+				}
+				err = ch.SendLine(ctx, username)
+			case 3:
+				err = ch.WriteSecret(ctx, []byte(password+consoleNewline))
+			case 4:
+				// Quit the pager rather than page through the rest.
+				err = ch.Write(ctx, []byte("q"))
+			}
+			if err != nil {
+				return fmt.Errorf("logging in on the console: %w", err)
+			}
+		}
+		if _, err := s.Probe(ctx); err != nil {
+			return fmt.Errorf("reading the console prompt: %w", err)
+		}
+		return settle(ctx, s)
+	}
+}
+
+// consoleOnClose logs out of the console. The line stays up, so instead
+// of waiting for a hang-up it waits for the "Press RETURN to get
+// started" IOS prints after a logout, for at most logoutWait.
+func consoleOnClose(ctx context.Context, s *bowden.Session) error {
+	ctx, cancel := context.WithTimeout(ctx, logoutWait)
+	defer cancel()
+	if s.Mode() == ModeConfig {
+		_ = s.Enter(ctx, ModePrivileged)
+	}
+	if err := s.Channel().Write(ctx, []byte("exit"+consoleNewline)); err != nil {
+		return err
+	}
+	_, _ = s.Channel().Expect(ctx, consolePressReturn)
+	return nil
+}
+
+// consoleAbandon logs out of a console whose session has failed, from
+// wherever it stopped: Ctrl-U drops a half-typed line, Ctrl-Z leaves
+// configuration mode from any depth (and is an empty line in exec),
+// and "exit" logs out.
+const consoleAbandon = "\x15\x1aexit" + consoleNewline
+
+// abandonConsole writes consoleAbandon to conn, best effort and for at
+// most logoutWait: the session is already an error, and there is no
+// prompt matching left to check the answer with.
+func abandonConsole(ctx context.Context, conn transport.Conn) {
+	// The failure is often ctx running out, which must not stop the
+	// logout.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), logoutWait)
+	defer cancel()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = conn.Write([]byte(consoleAbandon))
+	}()
+	select {
+	case <-done:
+		// The write returns once the bytes are queued; closing the port
+		// at once could drop them.
+		time.Sleep(consoleDrain)
+	case <-ctx.Done():
+	}
+}
+
+// consoleDrain is how long the port stays open after consoleAbandon:
+// its few bytes take under 10 ms at 9600 baud.
+const consoleDrain = 100 * time.Millisecond

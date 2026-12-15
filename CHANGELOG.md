@@ -2,6 +2,6 @@
 
 ## Unreleased
 
-- Provider scaffold: connection, session handling and the IOS platform (unverified against hardware).
+- Provider scaffold: connection, session handling and the IOS platform, recorded on a Cisco 2811 running 15.1(4)M12a.
 - Log in with an SSH key: `private_key_file` and `ssh_agent`; `password` is optional with either.
 - `legacy_ssh` defaults to true, for IOS 15.

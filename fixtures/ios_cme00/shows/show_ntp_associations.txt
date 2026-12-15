@@ -1,0 +1,4 @@
+
+  address         ref clock       st   when   poll reach  delay  offset   disp
+*~45.41.204.203   163.237.218.18   2     46    128   377 25.949   0.416  2.437
+ * sys.peer, # selected, + candidate, - outlyer, x falseticker, ~ configured

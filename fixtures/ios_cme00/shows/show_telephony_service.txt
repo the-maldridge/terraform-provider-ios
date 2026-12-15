@@ -1,0 +1,70 @@
+CONFIG (Version=8.6)
+=====================
+Version 8.6
+Max phoneload sccp version 17
+Max dspfarm sccp version 18
+Cisco Unified Communications Manager Express
+For on-line documentation please see:
+http://www.cisco.com/en/US/products/sw/voicesw/ps4625/tsd_products_support_series_home.html
+
+protocol mode default
+ip source-address 172.16.34.5 port 2000
+ip qos dscp:
+ ef (the MS 6 bits, 46, in ToS, 0xB8) for media
+ cs3 (the MS 6 bits, 24, in ToS, 0x60) for signal
+ af41 (the MS 6 bits, 34, in ToS, 0x88) for video
+ default (the MS 6 bits, 0, in ToS, 0x0) for serviceservice directed-pickup
+max-ephones 42
+max-dn 42
+max-conferences 4 gain -6
+dspfarm units 0
+dspfarm transcode sessions 0
+conference software
+privacy
+no privacy-on-hold
+hunt-group report delay 1 hours
+hunt-group logout DND
+max-redirect 10
+cnf-file location: flash:
+cnf-file option: PER-PHONE
+network-locale[0] US   (This is the default network locale for this box)
+network-locale[1] US
+network-locale[2] US
+network-locale[3] US
+network-locale[4] US
+user-locale[0] US    (This is the default user locale for this box)
+user-locale[1] US 
+user-locale[2] US 
+user-locale[3] US 
+user-locale[4] US 
+srst mode auto-provision is OFF
+srst ephone template is 0
+srst dn template is 0
+srst dn line-mode single
+time-format 12
+date-format mm-dd-yy
+timezone 8 Central Standard/Daylight Time
+no transfer-pattern is configured, transfer is restricted to local SCCP phones only.
+keepalive 30 auxiliary 30
+timeout interdigit 10
+timeout busy 10
+timeout ringing 180
+timeout transfer-recall 0
+timeout ringin-callerid 8
+timeout night-service-bell 12
+caller-id name-only: enable
+system message Welcome to VCFMW
+web admin system name Admin 
+web admin customer name Customer 
+edit DN through Web:  disabled.
+edit TIME through web:  disabled.
+background save interval 10 minutes
+Log (table parameters):
+     max-size: 150
+     retain-timer: 15
+create cnf-files version-stamp Jan 01 2002 00:00:00
+transfer-system full-consult 
+transfer-digit-collect new-call
+local directory service: enabled.
+Extension-assigner tag-type ephone-tag.
+

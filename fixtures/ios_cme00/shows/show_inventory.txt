@@ -1,0 +1,16 @@
+NAME: "2811 chassis", DESCR: "2811 chassis"
+PID: CISCO2811         , VID: V04 , SN: FTX0000A005
+
+NAME: "VWIC2-2MFT-T1/E1 - 2-Port RJ-48 Multiflex Trunk - T1/E1 on Slot 0 SubSlot 0", DESCR: "VWIC2-2MFT-T1/E1 - 2-Port RJ-48 Multiflex Trunk - T1/E1"
+PID: VWIC2-2MFT-T1/E1  , VID: V01 , SN: FOC0000A004
+
+NAME: "PVDMII DSP SIMM with four DSPs on Slot 0 SubSlot 4", DESCR: "PVDMII DSP SIMM with four DSPs"
+PID: PVDM2-64          , VID: V01 , SN: FOC0000A003
+
+NAME: "High Density Analog Voice Module on Slot 1", DESCR: "High Density Analog Voice Module"
+PID: NM-HDA-4FXS       , VID: V01 , SN: FOC0000A001
+
+NAME: "Eight port FXS voice interface daughtercard on Slot 1 SubSlot 0", DESCR: "Eight port FXS voice interface daughtercard"
+PID: EM-HDA-8FXS       , VID: V01 , SN: FOC0000A002
+
+

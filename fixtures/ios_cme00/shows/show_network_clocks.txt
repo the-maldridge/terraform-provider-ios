@@ -1,0 +1,14 @@
+  Network Clock Configuration 
+  --------------------------- 
+  Priority      Clock Source    Clock State     Clock Type 
+
+     8          T1 0/0/1        LINK DOWN       T1          
+    10          Backplane       GOOD            PLL         
+
+  Current Primary Clock Source 
+  --------------------------- 
+  Priority      Clock Source    Clock State     Clock Type 
+
+    10          Backplane       GOOD            PLL         
+
+
