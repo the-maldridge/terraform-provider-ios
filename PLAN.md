@@ -380,7 +380,17 @@ VERIFY:
     sources were read from cme00 through Terraform on 2026-12-14, with
     ephone 7 (a 7911) registered and then unplugged (`DECEASED`).
 19. `interface`, `static-route`, `ntp`, `domain-name`: the generic
-    resources.
+    resources. Run on cme00 through Terraform on 2026-12-15: the existing
+    settings adopted; a route added, given a distance and a name, put
+    back and removed (a line for the same network and next hop replaces
+    the one before, name included); an NTP server added and removed; the
+    description, address, speed and duplex of FastEthernet0/1 set and,
+    by a destroy, cleared, all while it was shut down.
+    `ios_interface` refuses to remove, change or shut down the address
+    the provider connects to. That is tested offline only, on purpose.
+    VERIFY: `no shutdown`, setting a domain name, an NTP server by name,
+    speed and duplex on a port with a link, `none` and the destroy on an
+    interface with secondary addresses.
 20. `user`, `management-services`.
 21. `release-prep`: README, examples, `make docs`, CHANGELOG `v0.1.0`.
 
