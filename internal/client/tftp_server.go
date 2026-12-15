@@ -111,7 +111,7 @@ func BuildTFTPServerFileConfig(cfg Lines, desired TFTPServerFile) (string, error
 		if files[i] == desired {
 			return "", nil
 		}
-		return "no " + files[i].line() + "\n" + desired.line(), nil
+		return replaceTFTPServerFile(files, i, &desired)
 	}
 	for _, f := range files {
 		if f.File == desired.File && (f.Alias == "") != (desired.Alias == "") {
@@ -132,9 +132,38 @@ func BuildTFTPServerFileDelete(cfg Lines, file, alias string) (string, error) {
 	if i < 0 {
 		return "", nil
 	}
-	if first := slices.IndexFunc(files, func(f TFTPServerFile) bool { return f.File == file }); alias == "" && first < i {
-		// "no" without an alias takes the first line for the file.
-		return "", fmt.Errorf("ios: removing %q would remove %q instead; remove that first", files[i].line(), files[first].line())
+	return replaceTFTPServerFile(files, i, nil)
+}
+
+// replaceTFTPServerFile returns the configuration that takes files[i]
+// away and, unless it is nil, adds with.
+//
+// "no tftp-server FILE" removes the first line for the file, whatever
+// alias it names. So the lines before files[i] go first, in order, and
+// come back afterwards.
+func replaceTFTPServerFile(files []TFTPServerFile, i int, with *TFTPServerFile) (string, error) {
+	var remove, add []string
+	plain, aliased := false, false // among the lines that stay
+	for j, f := range files {
+		if f.File != files[i].File {
+			continue
+		}
+		if j <= i {
+			remove = append(remove, "no "+f.line())
+		}
+		if j < i {
+			add = append(add, f.line())
+		}
+		if j != i || with != nil {
+			plain, aliased = plain || f.Alias == "", aliased || f.Alias != ""
+		}
 	}
-	return "no " + files[i].line(), nil
+	if with != nil {
+		add = append(add, with.line())
+	}
+	if len(add) > 0 && plain && aliased {
+		// Adding them back would replace one with another.
+		return "", fmt.Errorf("ios: the router serves %s both with and without an alias, and cannot change one without the other; remove the line without the alias by hand", files[i].File)
+	}
+	return strings.Join(append(remove, add...), "\n"), nil
 }

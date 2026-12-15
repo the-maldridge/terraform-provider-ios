@@ -346,14 +346,15 @@ VERIFY:
 15. `tftp-server`: `ios_tftp_server_file`. Tried on cme00 on 2026-12-15
     with files that do not exist:
     - A line without an alias matches the first line for the file,
-      whatever its alias. Adding one replaces the other, and `no
-      tftp-server FILE` may take one with an alias, all without a word.
-      The provider refuses to mix them. Different aliases get along, and
+      whatever its alias: adding one replaces the other, without a
+      word. The provider refuses to mix them. Different aliases get along, and
       the file's own name will do as an alias.
     - One alias for two files is refused ("already being used").
     - A missing file is taken with a warning, which the provider passes
       on. `flash:a` and `flash:/a` are two files.
-    - `no` works without the access list.
+    - `no tftp-server FILE alias X` removes the first line for the file,
+      whatever alias it names. To remove another, the provider removes
+      the lines before it as well and puts them back.
 16. `telephony-service`: `ios_telephony_service`.
 17. `voice-service-voip`: `ios_voice_service_voip`.
 18. `data-voice-ports`: done, `ios_voice_ports`. `data-ephones`:
