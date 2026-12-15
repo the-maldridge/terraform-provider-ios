@@ -5,6 +5,7 @@ A Terraform provider for Cisco IOS routers, driven over SSH with
 
 Resources:
 
+- `ios_application_service`: a script that handles calls, and its parameters.
 - `ios_card_type`: whether a T1/E1 card runs as T1 or E1.
 - `ios_controller_t1`: a T1 controller and the PRI on it.
 - `ios_dial_peer_pots`: a dial peer to a voice port, such as an analog phone or a PRI.

@@ -48,7 +48,7 @@ because they are small and prove the stack.
 | `ephone  N` + `mac-address`, `type`, `button  1:N`, `max-calls-per-button`, `device-security-mode` | `ios_ephone` | `ephone_tag`, `mac_address` (normalized to `xxxx.xxxx.xxxx`), `type`, `buttons` (list of `{button, dn_tag}`; references `ios_ephone_dn`), `max_calls_per_button`, `device_security_mode`. Changes only the config: a phone picks it up when reloaded by the `ios_ephone_reload` action (see below), never as a side effect of the resource. |
 | `dial-peer voice N pots` + `destination-pattern`, `port`, `forward-digits`, `direct-inward-dial` | `ios_dial_peer_pots` | Distinct from the VoIP resource (owner's choice, 2026-12-14). `tag` is the identity (RequiresReplace). `port` names a voice port: an FXS port (`1/0/N`) or the PRI's (`0/0/0:23`). |
 | `dial-peer voice N voip` + `destination-pattern`, `session target`, `session protocol`, `codec`, `vad`, `service ... out-bound`, `description` | `ios_dial_peer_voip` | Includes the IVR peers (`session target loopback:rtp` + `service`) and the SIP paging peer. |
-| `application` / `service NAME URL` + `param`, `paramspace` | `ios_application_service` | `name`, `url`, `params` map, `paramspaces` (language -> index/location). The TCL scripts and audio themselves are files on flash: out of scope (`ip scp server` is how they get there). |
+| `application` / `service NAME URL` + `param`, `paramspace` | `ios_application_service` | `name`, `url`, `params` map, `paramspaces` (map of maps: language -> index/location). The TCL scripts and audio themselves are files on flash: out of scope (`ip scp server` is how they get there). |
 | `voice-port 1/0/N` + `connection plar N` | `ios_voice_port` | Adopts a hardware port (like `fastiron_interface`): `connection_plar`, `description`, later `shutdown`, `caller-id`. Destroy clears them. |
 | `tftp-server flash:FILE [alias NAME]` | `ios_tftp_server_file` | One per file: `path`, `alias`. Phone firmware and the desktops list depend on these. |
 | `telephony-service` | `ios_telephony_service` | Singleton: `max_ephones`, `max_dn`, `ip_source_address`/`port`, `system_message`, `cnf_file_location`, `cnf_file_perphone`, `time_zone`, `max_conferences`/`gain`, `transfer_system`. The `create cnf-files version-stamp` line is written by the router: ignore it. |
@@ -330,7 +330,11 @@ VERIFY:
     calls pass with `clock source internal`. Later: `channel-group`,
     `isdn protocol-emulate`, `isdn send-alerting`, `clock source line
     primary`.
-14. `application`: `ios_application_service`.
+14. `application`: `ios_application_service` written and tested
+    offline; not yet on hardware. VERIFY on cme00: that `no param`, `no
+    paramspace` and `no service` take the whole line; whether a new URL
+    replaces the old one and keeps the parameters; what a missing script
+    answers; and what removing a service a dial peer uses does.
 15. `tftp-server`: `ios_tftp_server_file`.
 16. `telephony-service`: `ios_telephony_service`.
 17. `voice-service-voip`: `ios_voice_service_voip`.

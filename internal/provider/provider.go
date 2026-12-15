@@ -244,6 +244,7 @@ func (p *iosProvider) Configure(ctx context.Context, req provider.ConfigureReque
 
 func (p *iosProvider) Resources(context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
+		NewApplicationServiceResource,
 		NewCardTypeResource,
 		NewControllerT1Resource,
 		NewDialPeerPOTSResource,

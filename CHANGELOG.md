@@ -16,3 +16,4 @@
 - `ios_voice_port` resource.
 - `ios_card_type`, `ios_network_clock` and `ios_isdn_switch_type` resources.
 - `ios_controller_t1` and `ios_isdn_interface` resources.
+- `ios_application_service` resource.
