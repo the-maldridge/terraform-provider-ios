@@ -377,12 +377,35 @@ func (cl *Client) SendConfig(ctx context.Context, input string) error {
 	if len(lines) == 0 {
 		return errors.New("ios: sending config: empty input")
 	}
-	_, err := cl.s.SendLines(ctx, ModeConfig, lines)
+	results, err := cl.s.SendLines(ctx, ModeConfig, lines)
 	if err != nil {
-		return fmt.Errorf("ios: sending config: %w", err)
+		var rejected *bowden.RejectedError
+		if errors.As(err, &rejected) && len(results) > 0 {
+			// The last result is the rejected line's; err quotes it.
+			results = results[:len(results)-1]
+		}
+		return fmt.Errorf("ios: sending config: %w%s", err, earlierOutput(results))
 	}
 	_ = cl.s.Enter(ctx, ModePrivileged)
 	return nil
+}
+
+// earlierOutput is what the router said to the lines before the one that
+// failed, for the error message. A line that enters a context can be
+// refused in words that are not in failures; the next line then fails
+// in the wrong context, and only the earlier answer says why. The
+// lines themselves are not quoted: they may hold secrets.
+func earlierOutput(results []*bowden.Result) string {
+	var said []string
+	for _, r := range results {
+		if out := strings.Join(strings.Fields(r.Output), " "); out != "" {
+			said = append(said, out)
+		}
+	}
+	if len(said) == 0 {
+		return ""
+	}
+	return fmt.Sprintf(" (before that, the router said: %s)", strings.Join(said, "; "))
 }
 
 // execOptions are the ssh -o settings for cfg. ssh uses the agent and

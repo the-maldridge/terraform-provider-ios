@@ -212,6 +212,26 @@ func TestSendConfigRejected(t *testing.T) {
 	})
 }
 
+// A refused context line in words the platform does not know: the error
+// on the next line must pass them on. Every line's text stays out.
+func TestSendConfigRejectedContext(t *testing.T) {
+	synthetic(t, "", join(
+		loginPrivileged(),
+		cmd("configure terminal", "Enter configuration commands, one per line.  End with CNTL/Z.\r\n", "rtr1(config)#"),
+		cmd("widget 43", "widget tag is too high\r\n", "rtr1(config)#"),
+		cmd("number 1", "    ^\r\n% Invalid input detected at '^' marker.\r\n\r\n", "rtr1(config)#"),
+	), func(t *testing.T, ctx context.Context, cl *Client) {
+		err := cl.SendConfig(ctx, "widget 43\nnumber 1")
+		const want = "(before that, the router said: widget tag is too high)"
+		if err == nil || !strings.HasSuffix(err.Error(), want) || !strings.Contains(err.Error(), `rejected "number 1"`) {
+			t.Fatalf("SendConfig = %v, want it to end in %s", err, want)
+		}
+		if strings.Contains(err.Error(), "widget 43") {
+			t.Errorf("SendConfig = %v quotes an earlier line", err)
+		}
+	})
+}
+
 func TestSendConfigEmpty(t *testing.T) {
 	synthetic(t, "", loginPrivileged(), func(t *testing.T, ctx context.Context, cl *Client) {
 		if err := cl.SendConfig(ctx, " \n"); err == nil {
