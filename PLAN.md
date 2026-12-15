@@ -246,10 +246,14 @@ VERIFY:
    hostname` leaves a `hostname Router` line or none (both are handled);
    SSH after a rename, a save and a reload; how a long name is cut short
    in the prompts.
-7. `ephone-dn`: `ios_ephone_dn` written and tested offline; not yet on
-   hardware. VERIFY on cme00: that `no ephone-dn N` asks nothing; what
-   a tag over `max-dn` answers; how a name with spaces is printed; that
-   `number X` replaces a number; what removing a DN a button uses does.
+7. `ephone-dn`: `ios_ephone_dn` done. Run on cme00 through Terraform on
+   2026-12-14 (adopt, create, renumber, remove the name, destroy):
+   `number X` replaces a number, a name with spaces is printed
+   unquoted, and `no ephone-dn N` asks nothing. A tag over `max-dn`
+   creates nothing and stays at `(config)#`, so the next line is the one
+   rejected; SendConfig's error now passes on what the router said
+   before. VERIFY: those words, to add to `failures`; what removing a DN
+   a button uses does.
 8. `ephone`: `ios_ephone`, referencing DNs.
 9. `action-ephone-reload`: the `ios_ephone_reload` action, and the
    provider's `ProviderWithActions` plumbing.
