@@ -74,7 +74,7 @@ Serial0/0/0:23` and `voice-port 0/0/0:23` -> `ios_dial_peer_pots`
 | `network-clock-participate wic 0`, `network-clock-select 8 T1 0/0/1` | `ios_network_clock` | Singleton: `participate` set (`wic 0`, later `slot N`), `select` list of `{priority, controller}`. Clocking the PRI from the wrong source slips frames, so plan output must show both. |
 | `voice-card 0`, `voice-card 1` | `ios_voice_card` | Per card: adopts the DSP card (the line exists only while the hardware does). Settings such as `dspfarm` and `codec complexity` later; for now it exists so the cards are owned and their sub-settings have a home. Destroy clears settings, never the card. |
 | `isdn switch-type primary-ni` (global) | `ios_isdn_switch_type` | Singleton: `switch_type`. |
-| `controller T1 0/0/0`, `0/0/1` + `cablelength`, `pri-group timeslots`, `description`, later `framing`, `linecode`, `clock source` | `ios_controller_t1` | Adopts a controller that `card type` made: `controller`, `description`, `cablelength` (`short 110`, `long 0db`, ...), `pri_group_timeslots` (`1-4,24`), plus framing/linecode/clock source when the router shows their defaults. Adding `pri-group` creates `Serial0/0/0:23` and `voice-port 0/0/0:23`; removing it destroys both, so it fails while a dial peer or serial setting still uses them (VERIFY the message). |
+| `controller T1 0/0/0`, `0/0/1` + `cablelength`, `pri-group timeslots`, `description`, later `framing`, `linecode`, `clock source` | `ios_controller_t1` | Adopts a controller that `card type` made: `controller`, `description`, `cablelength` (`short 110`, `long 0db`, ...), `pri_group_timeslots` (`1-4,24`), plus framing/linecode/clock source when the router shows their defaults. Adding `pri-group` creates `Serial0/0/0:23` and `voice-port 0/0/0:23`; removing it destroys both, so it is an error while a dial peer uses the voice port (segment 13). |
 | `interface Serial0/0/0:23` + `isdn switch-type`, `isdn incoming-voice voice`, `encapsulation hdlc`, `no ip address`, `no cdp enable` | `ios_isdn_interface` | Adopts the D-channel interface: `switch_type`, `incoming_voice`, `cdp`, later `isdn protocol-emulate`, `isdn send-alerting`. Depends on the controller's `pri_group_timeslots`. |
 | `voice-port 0/0/0:23` | `ios_voice_port` | The same resource as the FXS ports. |
 
@@ -201,7 +201,6 @@ VERIFY:
   `ios_ephone_reload` action's job. Which changes need a reset is still to VERIFY; see
   segment 9.
 - **Voice hardware**: whether
-  `no pri-group` is refused while a dial peer uses the voice port;
   what `card type` prints when it needs a reload; whether
   `network-clock-select` takes effect at once.
 - **Ordering**: a DN a button uses must be freed before it is removed.
@@ -309,8 +308,28 @@ VERIFY:
     take full effect upon reload". VERIFY, only with a reload allowed,
     what `card type` and `no card type` answer, when the running config
     shows them, and whether either asks `[confirm]`.
-13. `t1`: `ios_controller_t1` and `ios_isdn_interface`. Hardware
-    tests at a quiet time: they drop the trunk.
+13. `t1`: `ios_controller_t1` and `ios_isdn_interface`. Run on cme00
+    through Terraform on 2026-12-15: 0/0/0 and its PRI adopted, and a
+    trunk with its voice port and a dial peer made, changed and
+    destroyed on 0/0/1. What the router does:
+    - `framing esf`, `linecode b8zs` and `clock source line` are the
+      defaults and not printed; `framing sf` is printed `SF`. `no
+      cablelength` leaves `cablelength long 0db`.
+    - `pri-group timeslots 1-2` makes `Serial0/0/1:23` (with the global
+      switch type) and `voice-port 0/0/1:23`. Timeslot 24 is added by
+      itself, and `5-3` is taken as `3,5`.
+    - A second `pri-group` is refused: remove the first one first.
+    - `no pri-group` is refused until `shutdown` in the voice port, dial
+      peers or not. It then takes `port 0/0/1:23` off the dial peers
+      without a word. The provider refuses to remove a PRI in use, and
+      gives dial peers their port back when only the timeslots change.
+    - Settings of the interface and the voice port do not survive that;
+      the next apply restores them.
+    - `no isdn switch-type X` in the interface returns the global one.
+    Nothing asks for confirmation. VERIFY with a line that is up: that
+    calls pass with `clock source internal`. Later: `channel-group`,
+    `isdn protocol-emulate`, `isdn send-alerting`, `clock source line
+    primary`.
 14. `application`: `ios_application_service`.
 15. `tftp-server`: `ios_tftp_server_file`.
 16. `telephony-service`: `ios_telephony_service`.
