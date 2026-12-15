@@ -279,7 +279,7 @@ VERIFY:
     line but two. `no forward-digits all` leaves `forward-digits 0`, so
     the default is set with `default forward-digits`. The service goes
     with `no service out-bound`, without its name (from the router's
-    own help; VERIFY through Terraform); `no service` is for the one for
+    own help); `no service` is for the one for
     incoming calls. An
     unknown `service` is taken without a word. `no dial-peer voice N
     pots` asks nothing.
