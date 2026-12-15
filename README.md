@@ -17,6 +17,7 @@ Resources:
 - `ios_interface`: the address, state and description of an interface.
 - `ios_isdn_interface`: the ISDN settings of a PRI.
 - `ios_isdn_switch_type`: the default ISDN switch type.
+- `ios_logging`: where the router's messages go, and filters for them.
 - `ios_management_services`: SSH settings, and the SCP and web servers.
 - `ios_network_clock`: where the voice hardware takes its clock from.
 - `ios_ntp`: the router's time servers.

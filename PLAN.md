@@ -407,10 +407,18 @@ VERIFY:
     management settings and the defaults of the SSH ones. Removing a user
     may take its `ip ssh pubkey-chain` keys along.
 21. `release-prep`: README, examples, `make docs`, CHANGELOG `v0.1.0`.
+22. `logging`: `ios_logging`, one resource so that a discriminator is made
+    before what uses it and removed after. Reads cme00's settings; no
+    change has been sent to a router yet.
+    VERIFY: whether changing a discriminator in use, or sending one
+    again, replaces it or adds to it; whether `logging buffered N` keeps
+    an earlier discriminator (the provider sends the `no` first);
+    `no logging persistent` without arguments; what a default `logging
+    buffered` prints. Later: `logging host`, `logging trap`,
+    `service timestamps`.
 
 Later, each with permission and over the console where it can cut
-access: the serial console transport, `ios_ssh_pubkey`, AAA and lines,
-logging.
+access: the serial console transport, `ios_ssh_pubkey`, AAA and lines.
 
 ## 4. Hardware requests
 
