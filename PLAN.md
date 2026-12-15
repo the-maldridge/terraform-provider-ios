@@ -1,0 +1,236 @@
+# Implementation plan: terraform-provider-ios
+
+A Terraform provider (`registry.terraform.io/the-maldridge/ios`, resource
+prefix `ios_`) for Cisco IOS routers, a sibling of
+`terraform-provider-aoss` and `terraform-provider-fastiron`. This plan
+records only what differs from them; `AGENTS.md` covers the shared
+architecture.
+
+## Status
+
+Scaffold done: provider configuration, session handling (lock, show
+cache, kept-open session, `save_config`), the IOS bowden platform and
+synthetic replay tests. No resources.
+
+The target is `cme00`: a Cisco 2811 on IOS 15.1 running Communications
+Manager Express (CME), a voice router with a T1 PRI, twelve FXS ports
+and about fifteen SCCP phones. Its running config was supplied as
+`~/tftp/cme00-confg` (2026-12-14). It holds a type 7 password
+(reversible), SSH key hashes and the chassis serial number, so it is
+**never committed**; fixtures made from it must scrub them.
+
+## 1. What is in cme00, and where it goes
+
+Most of this router is telephony, and that is what changes day to day
+(phones, extensions, dial plan, IVR apps), so the CME resources are the
+point of the provider. The generic IOS resources come first only
+because they are small and prove the stack.
+
+### Generic IOS
+
+| Config | Resource / data source | Notes |
+|---|---|---|
+| `version 15.1` | data source `ios_version` | `show version`: release, model (CISCO2811), uptime. |
+| `hostname cme00` | `ios_hostname` | Singleton. Changes the prompt mid-session: the platform must take the new prompt (VERIFY). |
+| `ip domain name ...` | `ios_domain_name` | Singleton. Also needed by `crypto key generate`; never remove it from under SSH. |
+| `interface FastEthernet0/0` / `0/1` | `ios_interface` | Adopts an existing interface: `description`, `ipv4_address` (CIDR, written as address + mask), `shutdown`, `duplex`, `speed`. Destroy resets to defaults. `Serial0/0/0:23` is created by the PRI and is out of scope. |
+| `ip route 0.0.0.0 0.0.0.0 172.16.34.1` | `ios_static_route` | One per route: prefix, next hop, optional distance/name. |
+| `ntp server pool.ntp.org` | `ios_ntp` | Singleton: `servers` set. Add `clock timezone`/`summer-time` when needed. |
+| `username NAME privilege 15 password 7 ...` | `ios_user` | `name`, `privilege`, sensitive `secret_hash`. Write `username X privilege N secret 5 <md5-crypt>` (15.1 takes type 5; 8/9 came in 15.3, VERIFY). Never write `password`: with `service password-encryption` it shows as type 7, which is reversible. Refuse to remove the provider's own user. |
+| `ip ssh time-out`, `authentication-retries`, `version 2`, `ip scp server enable`, `no ip http server`, `no ip http secure-server` | `ios_management_services` | Singleton, as in fastiron. Never sends anything that turns SSH off. |
+| `ip ssh pubkey-chain` / `username` / `key-hash` | `ios_ssh_pubkey` (later) | Per user, per key. Wrong keys lock the owner out of key login, not password login. |
+
+### CME / voice
+
+| Config | Resource / data source | Notes |
+|---|---|---|
+| `ephone-dn  N` + `number`, `name` | `ios_ephone_dn` | `dn_tag`, `number`, `name`, later `label`, `call-forward`, `dual-line`. Note the **two spaces** after `ephone-dn`: parse by fields, never by fixed text. |
+| `ephone  N` + `mac-address`, `type`, `button  1:N`, `max-calls-per-button`, `device-security-mode` | `ios_ephone` | `ephone_tag`, `mac_address` (normalized to `xxxx.xxxx.xxxx`), `type`, `buttons` (list of `{button, dn_tag}`; references `ios_ephone_dn`), `max_calls_per_button`, `device_security_mode`. Changes only the config: a phone picks it up when reloaded by the `ios_ephone_reload` action (see below), never as a side effect of the resource. |
+| `dial-peer voice N pots` + `destination-pattern`, `port`, `forward-digits`, `direct-inward-dial` | `ios_dial_peer_pots` | Distinct from the VoIP resource (owner's choice, 2026-12-14). `tag` is the identity (RequiresReplace). `port` names a voice port: an FXS port (`1/0/N`) or the PRI's (`0/0/0:23`). |
+| `dial-peer voice N voip` + `destination-pattern`, `session target`, `session protocol`, `codec`, `vad`, `service ... out-bound`, `description` | `ios_dial_peer_voip` | Includes the IVR peers (`session target loopback:rtp` + `service`) and the SIP paging peer. |
+| `application` / `service NAME URL` + `param`, `paramspace` | `ios_application_service` | `name`, `url`, `params` map, `paramspaces` (language -> index/location). The TCL scripts and audio themselves are files on flash: out of scope (`ip scp server` is how they get there). |
+| `voice-port 1/0/N` + `connection plar N` | `ios_voice_port` | Adopts a hardware port (like `fastiron_interface`): `connection_plar`, `description`, later `shutdown`, `caller-id`. Destroy clears them. |
+| `tftp-server flash:FILE [alias NAME]` | `ios_tftp_server_file` | One per file: `path`, `alias`. Phone firmware and the desktops list depend on these. |
+| `telephony-service` | `ios_telephony_service` | Singleton: `max_ephones`, `max_dn`, `ip_source_address`/`port`, `system_message`, `cnf_file_location`, `cnf_file_perphone`, `time_zone`, `max_conferences`/`gain`, `transfer_system`. The `create cnf-files version-stamp` line is written by the router: ignore it. |
+| `voice service voip` | `ios_voice_service_voip` | Singleton: `trusted_ipv4` set, `allow_connections` set (`sip to sip`, ...), SIP `bind_control_interface`, `bind_media_interface`. |
+| | data source `ios_ephones` | `show ephone registered`/`show ephone`: tag, MAC, IP, registration state, so configurations can check phones. |
+| | data source `ios_voice_ports` | `show voice port summary`: port, type (FXS/PRI), state. |
+
+### Voice hardware, controllers and trunks
+
+These are managed, not skipped (owner's decision, 2026-12-14): without
+them the T1 controllers, the PRI and its voice port do not exist or do
+not clock, so a router rebuilt from Terraform would have no trunk. They
+form a dependency chain, which the resources express by reference so
+Terraform orders them:
+`card type` -> `controller T1` -> `pri-group` -> `interface
+Serial0/0/0:23` and `voice-port 0/0/0:23` -> `ios_dial_peer_pots`
+`port`. `network-clock-select` refers to a controller, and the global
+`isdn switch-type` is the default for the D channel.
+
+| Config | Resource | Notes |
+|---|---|---|
+| `card type t1 0 0` | `ios_card_type` | Per slot/subslot: `type` (`t1`/`e1`), `slot`, `subslot`. **Takes effect only after a reload**, and changing it removes the controllers: warn on create and change, RequiresReplace on slot. Destroy is `no card type ...`, also needing a reload. |
+| `network-clock-participate wic 0`, `network-clock-select 8 T1 0/0/1` | `ios_network_clock` | Singleton: `participate` set (`wic 0`, later `slot N`), `select` list of `{priority, controller}`. Clocking the PRI from the wrong source slips frames, so plan output must show both. |
+| `voice-card 0`, `voice-card 1` | `ios_voice_card` | Per card: adopts the DSP card (the line exists only while the hardware does). Settings such as `dspfarm` and `codec complexity` later; for now it exists so the cards are owned and their sub-settings have a home. Destroy clears settings, never the card. |
+| `isdn switch-type primary-ni` (global) | `ios_isdn_switch_type` | Singleton: `switch_type`. |
+| `controller T1 0/0/0`, `0/0/1` + `cablelength`, `pri-group timeslots`, `description`, later `framing`, `linecode`, `clock source` | `ios_controller_t1` | Adopts a controller that `card type` made: `controller`, `description`, `cablelength` (`short 110`, `long 0db`, ...), `pri_group_timeslots` (`1-4,24`), plus framing/linecode/clock source when the router shows their defaults. Adding `pri-group` creates `Serial0/0/0:23` and `voice-port 0/0/0:23`; removing it destroys both, so it fails while a dial peer or serial setting still uses them (VERIFY the message). |
+| `interface Serial0/0/0:23` + `isdn switch-type`, `isdn incoming-voice voice`, `encapsulation hdlc`, `no ip address`, `no cdp enable` | `ios_isdn_interface` | Adopts the D-channel interface: `switch_type`, `incoming_voice`, `cdp`, later `isdn protocol-emulate`, `isdn send-alerting`. Depends on the controller's `pri_group_timeslots`. |
+| `voice-port 0/0/0:23` | `ios_voice_port` | The same resource as the FXS ports. |
+
+Changing any of these drops calls on the trunk; changing `card type`
+needs a reload. Hardware tests are done at a quiet time, with the
+owner's permission. A reload is never sent by the provider.
+
+### Recognised and left alone
+
+Parsers must recognise these and skip them, not reject them:
+`service timestamps`, `service password-encryption`, `boot-*-marker`,
+`dot11 syslog`, `ip source-route`, `ip cef`, `no ipv6 cef`,
+`multilink bundle-name`, `crypto pki token`, `license udi`,
+`redundancy`, `ip forward-protocol nd`, `control-plane`,
+`mgcp profile default`, `sip-ua`, `gatekeeper`, `scheduler allocate`,
+`aaa session-id common`, the `logging` lines and the `!` comment
+header (which changes with every save: `! Last configuration change at
+...`, `! No configuration change since last restart`). Any of these may
+become a resource later; skipping one must never hide a line the
+provider manages.
+
+### Deferred: lockout risk
+
+`aaa new-model`, `aaa authentication`/`authorization`, `line con 0`,
+`line vty 0 4` (`privilege level 15`, `transport input ssh`). A mistake
+there cuts off the provider's own access, so these need the serial
+console transport back first (fastiron's, with the IOS console login
+`Username:`/`Password:` and `Press RETURN to get started`), and are
+done over the console.
+
+### Actions
+
+Operations that are not configuration are Terraform actions
+(`terraform-plugin-framework` `action` package; Terraform 1.14+), never
+side effects of a resource (owner's decision, 2026-12-14):
+
+| Action | Sends | Notes |
+|---|---|---|
+| `ios_ephone_reload` | `create cnf-files` in `telephony-service`, then `restart` (or `reset`) in each `ephone` | `ephones` (set of tags; empty means all, via `reset all`/`restart all` in `telephony-service`), `mode` (`restart`/`reset`), `create_cnf_files` (default true). Triggered by `action_trigger` in the lifecycle of `ios_ephone`/`ios_ephone_dn`, or run with `terraform apply -invoke`. Holds the router lock like any operation. |
+
+Later candidates: `ios_save_config` (`write memory` on demand) and
+clearing a stuck ISDN call. Never a reload.
+
+## 2. IOS differences that shape the code
+
+What cme00's config settles, then what remains to **VERIFY** against
+the router (with permission).
+
+Settled by the config:
+
+- **SSH**: IOS 15.1 on a 2811 offers SHA-1 key exchange and `ssh-rsa`
+  host keys only. `legacy_ssh` must be on for it: change the default to
+  true, as fastiron does, since the IOS routers this provider targets
+  are this old.
+- **Login lands at `#`**: `line vty 0 4` has `privilege level 15` and
+  there is no `enable secret`, so `enable` is never sent to cme00. The
+  enable path stays, tested by synthetic transcripts only.
+- **Key login**: the owner's user has `ip ssh pubkey-chain` keys.
+  bowden's SSH transport takes signers and the SSH agent, so add
+  provider settings `ssh_agent` (bool) and `private_key_file`, and make
+  `password` optional when one is set. VERIFY that x/crypto picks
+  `ssh-rsa` signatures against 15.1, which does not advertise
+  `server-sig-algs`.
+- **`service password-encryption`**: every `password` argument prints
+  as type 7. Resources write `secret` hashes only.
+- **Irregular spacing**: `ephone-dn  1`, `button  1:1`, `sip-ua `,
+  `aaa authorization exec default local none `. Parse by whitespace
+  fields; trim trailing spaces.
+- **Nesting is two levels deep** (`voice service voip` > `sip` >
+  `bind ...`; `application` > `service` > `param`;
+  `ip ssh pubkey-chain` > `username` > `key-hash`). The block parser
+  tracks depth by indentation, and builders must re-enter every
+  parent context, since `end` leaves them all.
+
+VERIFY:
+
+- **Prompts**: `cme00>`, `cme00#`, `cme00(config)#`, and the voice
+  contexts: `(config-ephone)`, `(config-ephone-dn)`, `(config-dial-peer)`,
+  `(config-voiceport)`, `(config-telephony)`, `(conf-voi-serv)`,
+  `(conf-serv-sip)`, `(config-app-param)`. `configPrompt` takes any of
+  them; the recording settles which exist.
+- **Pager / width**: `terminal length 0`, `terminal width 511`.
+- **Failures**: `% Invalid input detected at '^' marker.`,
+  `% Incomplete command.`, `% Ambiguous command`. Collect the CME ones
+  (an ephone-dn that a button still uses, a duplicate MAC, `max-dn`
+  exceeded).
+- **Confirmations**: whether `no ephone N`, `no ephone-dn N`,
+  `no dial-peer voice N` or `no voice-port`-style commands ask
+  `[confirm]`. Any that do need a bowden `Dialog` step.
+- **Making phone changes take effect**: changing an `ephone` or
+  `ephone-dn` does nothing until the phone reloads its config:
+  `create cnf-files` in `telephony-service` (with `cnf-file perphone`),
+  then `restart` (soft) or `reset` (hard) in the `ephone`. That is the
+  `ios_ephone_reload` action's job. VERIFY that a restart is enough for
+  buttons and names and which changes need a reset, so the action's
+  docs can say.
+- **Voice hardware**: the defaults the T1 controller does not print
+  (framing `esf`, linecode `b8zs`, clock source `line`); whether
+  `no pri-group` is refused while a dial peer uses the voice port;
+  what `card type` prints when it needs a reload; whether
+  `network-clock-select` takes effect at once.
+- **Ordering**: a DN a button uses must be freed before it is removed.
+  Terraform updates or destroys the ephone before destroying the DN it
+  depends on; check this with a plan that moves a button and deletes
+  the old DN in one apply.
+- **Save**: `write memory` on 15.1.
+
+## 3. Segments (one feature branch each)
+
+0. `scaffold`: done.
+1. `plan`: this section 1 (done).
+2. `scaffold-fixups`: `legacy_ssh` defaults to true; `ssh_agent` and
+   `private_key_file`; `password` optional with either.
+3. `collector`: `Collect` and `cmd/collect` (read-only, never
+   `write memory`). Show commands: `show version`, `show running-config`,
+   `show ip interface brief`, `show ip route`, `show ephone registered`,
+   `show ephone`, `show voice port summary`, `show dial-peer voice
+   summary`, `show controllers T1`, `show isdn status`,
+   `show network-clocks`, `show voice dsp`, `show diag` (card types), `show telephony-service`, `show call application voice
+   summary`, `show ntp associations`, `show users`. **Hardware step**,
+   with permission: record cme00, review outside the repo, scrub
+   (type 7, key hashes, serial number), commit as `fixtures/ios_cme00/`.
+   Replace the synthetic transcripts' guesses with what it shows.
+4. `config-parser`: the shared running-config block parser (depth,
+   irregular spacing, the skip list above, a `halfRead` rejection), with
+   cme00's config as the test input.
+5. `data-version`: `ios_version`.
+6. `hostname`: `ios_hostname`, the first full resource.
+7. `ephone-dn`: `ios_ephone_dn`.
+8. `ephone`: `ios_ephone`, referencing DNs.
+9. `action-ephone-reload`: the `ios_ephone_reload` action, and the
+   provider's `ProviderWithActions` plumbing.
+10. `dial-peer`: `ios_dial_peer_pots` and `ios_dial_peer_voip`.
+11. `voice-port`: `ios_voice_port` (FXS and PRI ports).
+12. `voice-hardware`: `ios_card_type`, `ios_voice_card`,
+    `ios_network_clock`, `ios_isdn_switch_type`.
+13. `t1`: `ios_controller_t1` and `ios_isdn_interface`. Hardware
+    tests at a quiet time: they drop the trunk.
+14. `application`: `ios_application_service`.
+15. `tftp-server`: `ios_tftp_server_file`.
+16. `telephony-service`: `ios_telephony_service`.
+17. `voice-service-voip`: `ios_voice_service_voip`.
+18. `data-ephones`, `data-voice-ports`: the two data sources.
+19. `interface`, `static-route`, `ntp`, `domain-name`: the generic
+    resources.
+20. `user`, `management-services`.
+21. `release-prep`: README, examples, `make docs`, CHANGELOG `v0.1.0`.
+
+Later, each with permission and over the console where it can cut
+access: the serial console transport, `ios_ssh_pubkey`, AAA and lines,
+logging.
+
+## 4. Hardware requests
+
+Each is a request to the owner, never run unprompted:
+
+1. Record an SSH session: login, `enable`, pager, prompts (read-only).
+2. Run the collector's show commands (read-only).
+3. Anything that changes config, stating the exact commands first.
