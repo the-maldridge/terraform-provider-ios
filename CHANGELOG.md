@@ -10,3 +10,4 @@
 - `ios_ephones` data source.
 - `ios_hostname` resource.
 - `ios_ephone_dn` resource.
+- `ios_ephone` resource.

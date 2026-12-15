@@ -243,6 +243,7 @@ func (p *iosProvider) Configure(ctx context.Context, req provider.ConfigureReque
 func (p *iosProvider) Resources(context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		NewEphoneDNResource,
+		NewEphoneResource,
 		NewHostnameResource,
 	}
 }

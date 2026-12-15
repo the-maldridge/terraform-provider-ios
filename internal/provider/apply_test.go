@@ -149,6 +149,17 @@ func (ts *testServer) tryRead(typ, id string) (map[string]tftypes.Value, []*tfpr
 	return ts.attrs(ot, resp.NewState), resp.Diagnostics
 }
 
+// refresh reads a whole state again, as a plan does.
+func (ts *testServer) refresh(typ string, state *tfprotov6.DynamicValue) map[string]tftypes.Value {
+	ts.t.Helper()
+	resp, err := ts.server.ReadResource(context.Background(), &tfprotov6.ReadResourceRequest{TypeName: typ, CurrentState: state})
+	if err != nil {
+		ts.t.Fatal(err)
+	}
+	failOnDiags(ts.t, "refresh "+typ, resp.Diagnostics)
+	return ts.attrs(ts.resourceType(typ), resp.NewState)
+}
+
 // read is tryRead for a refresh that must succeed.
 func (ts *testServer) read(typ, id string) map[string]tftypes.Value {
 	ts.t.Helper()

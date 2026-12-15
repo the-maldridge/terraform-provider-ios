@@ -254,7 +254,13 @@ VERIFY:
    rejected; SendConfig's error now passes on what the router said
    before. VERIFY: those words, to add to `failures`; what removing a DN
    a button uses does.
-8. `ephone`: `ios_ephone`, referencing DNs.
+8. `ephone`: `ios_ephone` written and tested offline; not yet on
+   hardware. Buttons are a set of `{button, dn_tag}`, ordinary lines
+   only. VERIFY on cme00: that `no button N:M` and several buttons on
+   one line are taken; whether `button` with a missing DN, or
+   `mac-address` on a phone that has one, is refused and how; that
+   `no ephone N` asks nothing; what `device-security-mode` a new phone
+   gets; the answer to `ephone-dn 43`; removing a DN a button uses.
 9. `action-ephone-reload`: the `ios_ephone_reload` action, and the
    provider's `ProviderWithActions` plumbing.
 10. `dial-peer`: `ios_dial_peer_pots` and `ios_dial_peer_voip`.
