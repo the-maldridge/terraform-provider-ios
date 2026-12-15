@@ -31,7 +31,7 @@ because they are small and prove the stack.
 | Config | Resource / data source | Notes |
 |---|---|---|
 | `version 15.1` | data source `ios_version` | `show version`: release, model (CISCO2811), uptime. |
-| `hostname cme00` | `ios_hostname` | Singleton. Changes the prompt mid-session: prompts are matched by shape, so the platform takes the new one (VERIFY on hardware). |
+| `hostname cme00` | `ios_hostname` | Singleton. Changes the prompt mid-session: prompts are matched by shape, so the platform takes the new one. |
 | `ip domain name ...` | `ios_domain_name` | Singleton. Also needed by `crypto key generate`; never remove it from under SSH. |
 | `interface FastEthernet0/0` / `0/1` | `ios_interface` | Adopts an existing interface: `description`, `ipv4_address` (CIDR, written as address + mask), `shutdown`, `duplex`, `speed`. Destroy resets to defaults. `Serial0/0/0:23` is created by the PRI and is out of scope. |
 | `ip route 0.0.0.0 0.0.0.0 172.16.34.1` | `ios_static_route` | One per route: prefix, next hop, optional distance/name. |
@@ -239,12 +239,13 @@ VERIFY:
    holds the managed and left-alone lists and fails on a line in
    neither. Banners are handled but cme00 has none (VERIFY).
 5. `data-version`: done, `ios_version`.
-6. `hostname`: `ios_hostname` written and tested offline; not yet on
-   hardware. VERIFY on cme00: the prompt right after `hostname X`; that
-   a new SSH login still works after a rename (the RSA key pair is
-   named after the old hostname and domain) and shows the same host
-   key; that `no hostname` gives `hostname Router`; how a long name is
-   cut short in the prompts. Keep the console at hand.
+6. `hostname`: `ios_hostname` done. Run on cme00 through Terraform on
+   2026-12-14 (adopt, rename, destroy, restore): the session follows the
+   new prompt, and new SSH logins keep working with the same host key
+   under the new name and after `no hostname`. VERIFY: whether `no
+   hostname` leaves a `hostname Router` line or none (both are handled);
+   SSH after a rename, a save and a reload; how a long name is cut short
+   in the prompts.
 7. `ephone-dn`: `ios_ephone_dn`.
 8. `ephone`: `ios_ephone`, referencing DNs.
 9. `action-ephone-reload`: the `ios_ephone_reload` action, and the

@@ -3,12 +3,12 @@
 page_title: "ios_hostname Resource - terraform-provider-ios"
 subcategory: ""
 description: |-
-  Manages the router's hostname. There is one per router, so declare this resource once. Destroying it returns the router to its default name, Router. The name is part of the default name of the router's RSA keys, which SSH uses: keep another way in, such as the console, when renaming a router you reach only over SSH.
+  Manages the router's hostname. There is one per router, so declare this resource once. Destroying it returns the router to its default name, Router. The name is part of the default name of the router's RSA keys, which SSH uses. On IOS 15.1 SSH keeps working after a rename, but that has not been tested across a reload: keep another way in, such as the console, when renaming a router you reach only over SSH.
 ---
 
 # ios_hostname (Resource)
 
-Manages the router's hostname. There is one per router, so declare this resource once. Destroying it returns the router to its default name, `Router`. The name is part of the default name of the router's RSA keys, which SSH uses: keep another way in, such as the console, when renaming a router you reach only over SSH.
+Manages the router's hostname. There is one per router, so declare this resource once. Destroying it returns the router to its default name, `Router`. The name is part of the default name of the router's RSA keys, which SSH uses. On IOS 15.1 SSH keeps working after a rename, but that has not been tested across a reload: keep another way in, such as the console, when renaming a router you reach only over SSH.
 
 ## Example Usage
 

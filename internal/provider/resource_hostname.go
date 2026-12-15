@@ -42,7 +42,8 @@ func (r *hostnameResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 	resp.Schema = schema.Schema{
 		Description: "Manages the router's hostname. There is one per router, so declare this resource once. " +
 			"Destroying it returns the router to its default name, `" + client.DefaultHostname + "`. " +
-			"The name is part of the default name of the router's RSA keys, which SSH uses: " +
+			"The name is part of the default name of the router's RSA keys, which SSH uses. " +
+			"On IOS 15.1 SSH keeps working after a rename, but that has not been tested across a reload: " +
 			"keep another way in, such as the console, when renaming a router you reach only over SSH.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
