@@ -1,7 +1,8 @@
 resource "ios_ephone_dn" "lobby" {
   dn_tag = 20
   number = "2100"
-  name   = "Lobby"
+  label  = "Lobby"
+  name   = "Lobby phone"
 }
 
 # A block of extensions, from tag 30 up.

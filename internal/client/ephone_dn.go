@@ -11,6 +11,9 @@ type EphoneDN struct {
 	Tag int
 	// Number is the extension's number; "" for none.
 	Number string
+	// Label is what a phone shows beside the button instead of the
+	// number; "" for none.
+	Label string
 	// Name is the caller ID name; "" for none.
 	Name string
 
@@ -21,7 +24,7 @@ type EphoneDN struct {
 }
 
 // RunningEphoneDN returns the ephone-dn with tag, or nil when there is
-// none. Settings other than the number and name are not read.
+// none. Settings other than the number, label and name are not read.
 func RunningEphoneDN(cfg Lines, tag int) (*EphoneDN, error) {
 	l, err := cfg.One("ephone-dn", strconv.Itoa(tag))
 	if err != nil || l == nil {
@@ -44,13 +47,15 @@ func RunningEphoneDN(cfg Lines, tag int) (*EphoneDN, error) {
 			return nil, fmt.Errorf("ios: ephone-dn %d has %q; only a plain number is supported", tag, number.Text)
 		}
 	}
-	name, err := l.Children.One("name")
-	if err != nil {
-		return nil, err
-	}
-	if name != nil {
-		if dn.Name = name.After(1); dn.Name == "" {
-			return nil, halfRead(name.Text)
+	for keyword, value := range map[string]*string{"label": &dn.Label, "name": &dn.Name} {
+		text, err := l.Children.One(keyword)
+		if err != nil {
+			return nil, err
+		}
+		if text != nil {
+			if *value = text.After(1); *value == "" {
+				return nil, halfRead(text.Text)
+			}
 		}
 	}
 	return dn, nil
@@ -65,7 +70,7 @@ func BuildEphoneDNConfig(current *EphoneDN, desired EphoneDN) string {
 	if current == nil {
 		current = &EphoneDN{}
 		lines = append(lines, header)
-	} else if current.Number != desired.Number || current.Name != desired.Name {
+	} else if current.Number != desired.Number || current.Label != desired.Label || current.Name != desired.Name {
 		if current.header != "" {
 			header = current.header
 		}
@@ -81,6 +86,7 @@ func BuildEphoneDNConfig(current *EphoneDN, desired EphoneDN) string {
 		}
 	}
 	set("number", current.Number, desired.Number)
+	set("label", current.Label, desired.Label)
 	set("name", current.Name, desired.Name)
 	return strings.Join(lines, "\n")
 }

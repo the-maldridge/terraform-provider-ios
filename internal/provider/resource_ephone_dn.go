@@ -33,6 +33,7 @@ type ephoneDNModel struct {
 	ID     types.String `tfsdk:"id"`
 	Tag    types.Int64  `tfsdk:"dn_tag"`
 	Number types.String `tfsdk:"number"`
+	Label  types.String `tfsdk:"label"`
 	Name   types.String `tfsdk:"name"`
 }
 
@@ -51,7 +52,7 @@ func (r *ephoneDNResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			"Creating one that already exists adopts it and changes only what differs. " +
 			"Settings this resource does not have, such as `call-forward`, are left as they are, but destroying it removes the whole ephone-dn. " +
 			"The router also takes a removed ephone-dn off the buttons of any phone that has it. " +
-			"A phone may need a reload, with the `ios_ephone_reload` action, before its own screen shows a changed number.",
+			"A phone may need a reload, with the `ios_ephone_reload` action, before its own screen shows a changed number or label.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
@@ -72,9 +73,16 @@ func (r *ephoneDNResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 					stringFunc{desc: "must be a phone number", check: validateDNNumber},
 				},
 			},
+			"label": schema.StringAttribute{
+				Optional:    true,
+				Description: "The text a phone shows beside the line button instead of the number. Omit it for none.",
+				Validators: []validator.String{
+					stringFunc{desc: "must be plain text", check: validateText},
+				},
+			},
 			"name": schema.StringAttribute{
 				Optional:    true,
-				Description: "The name other phones show as the caller ID. The phone itself shows the number on its own screen, not this name. Omit it for none.",
+				Description: "The name other phones show as the caller ID. The phone itself shows the number, or the label, on its own screen. Omit it for none.",
 				Validators: []validator.String{
 					stringFunc{desc: "must be plain text", check: validateText},
 				},
@@ -138,7 +146,7 @@ func (r *ephoneDNResource) write(ctx context.Context, plan tfsdkGetter, state tf
 	if diags.HasError() {
 		return diags
 	}
-	desired := client.EphoneDN{Tag: int(m.Tag.ValueInt64()), Number: m.Number.ValueString(), Name: m.Name.ValueString()}
+	desired := client.EphoneDN{Tag: int(m.Tag.ValueInt64()), Number: m.Number.ValueString(), Label: m.Label.ValueString(), Name: m.Name.ValueString()}
 	err := useRouter(ctx, r.cfg, func(cl *session) error {
 		return cl.converge(ctx, fmt.Sprintf("ephone-dn %d", desired.Tag), func(cfg client.Lines) (string, error) {
 			current, err := client.RunningEphoneDN(cfg, desired.Tag)
@@ -195,6 +203,7 @@ func (r *ephoneDNResource) Read(ctx context.Context, req resource.ReadRequest, r
 		ID:     types.StringValue(strconv.Itoa(tag)),
 		Tag:    types.Int64Value(int64(tag)),
 		Number: stringOrNull(dn.Number),
+		Label:  stringOrNull(dn.Label),
 		Name:   stringOrNull(dn.Name),
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)

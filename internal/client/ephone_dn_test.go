@@ -33,12 +33,13 @@ func TestRunningEphoneDNForms(t *testing.T) {
 	}{
 		"dual-line, spaces in the name, other settings": {
 			block: "ephone-dn  5  dual-line\n number 7804\n label Front\n name Front  Desk\n call-forward busy 7900\n",
-			want:  EphoneDN{Tag: 5, Number: "7804", Name: "Front  Desk", header: "ephone-dn 5 dual-line"},
+			want:  EphoneDN{Tag: 5, Number: "7804", Label: "Front", Name: "Front  Desk", header: "ephone-dn 5 dual-line"},
 		},
 		"empty":          {block: "ephone-dn  5\n", want: EphoneDN{Tag: 5, header: "ephone-dn 5"}},
 		"number cut":     {block: "ephone-dn  5\n num\n", err: `"num"`},
 		"number missing": {block: "ephone-dn  5\n number\n", err: `"number"`},
 		"name missing":   {block: "ephone-dn  5\n number 7804\n name\n", err: `"name"`},
+		"label missing":  {block: "ephone-dn  5\n number 7804\n label\n", err: `"label"`},
 		"secondary":      {block: "ephone-dn  5\n number 7804 secondary 7904\n", err: "only a plain number"},
 		"header cut":     {block: "ephone-d\n", err: `"ephone-d"`},
 	} {
@@ -77,6 +78,8 @@ func TestBuildEphoneDNConfig(t *testing.T) {
 		"remove the name":   {plain, EphoneDN{Tag: 5, Number: "7804"}, "ephone-dn 5\nno name"},
 		"keeps the mode":    {dual, EphoneDN{Tag: 5, Number: "7805"}, "ephone-dn 5 dual-line\nnumber 7805"},
 		"mode, no change":   {dual, EphoneDN{Tag: 5, Number: "7804"}, ""},
+		"label":             {plain, EphoneDN{Tag: 5, Number: "7804", Label: "Front Desk", Name: "Front"}, "ephone-dn 5\nlabel Front Desk"},
+		"remove the label":  {&EphoneDN{Tag: 5, Number: "7804", Label: "x"}, EphoneDN{Tag: 5, Number: "7804"}, "ephone-dn 5\nno label"},
 		"remove the number": {plain, EphoneDN{Tag: 5, Name: "Front"}, "ephone-dn 5\nno number"},
 	} {
 		if got := BuildEphoneDNConfig(tc.current, tc.desired); got != tc.want {

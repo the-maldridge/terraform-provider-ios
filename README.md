@@ -6,7 +6,7 @@ A Terraform provider for Cisco IOS routers, driven over SSH with
 Resources:
 
 - `ios_ephone`: a phone, its MAC address, model and buttons.
-- `ios_ephone_dn`: an extension of CME, its number and name.
+- `ios_ephone_dn`: an extension of CME, its number, label and name.
 - `ios_hostname`: the router's hostname.
 
 Actions (Terraform 1.14 or later):

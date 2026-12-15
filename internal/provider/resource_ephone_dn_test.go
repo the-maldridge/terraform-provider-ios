@@ -59,6 +59,8 @@ func TestEphoneDNResource(t *testing.T) {
 	state = ts.apply(typ, state, map[string]any{"dn_tag": 20, "number": "7822", "name": "Front Desk"})
 	state = ts.apply(typ, state, map[string]any{"dn_tag": 20, "number": "7822"})
 	wantAttrs(t, "updated", ts.read(typ, "20"), map[string]any{"number": "7822", "name": nil})
+	state = ts.apply(typ, state, map[string]any{"dn_tag": 20, "number": "7822", "label": "Front"})
+	wantAttrs(t, "labelled", ts.read(typ, "20"), map[string]any{"label": "Front", "name": nil})
 	ts.apply(typ, state, nil)
 	// Destroying again finds it gone and sends nothing.
 	ts.apply(typ, state, nil)
@@ -67,6 +69,7 @@ func TestEphoneDNResource(t *testing.T) {
 		"ephone-dn 20\nnumber 7821\nname Front Desk",
 		"ephone-dn 20\nnumber 7822",
 		"ephone-dn 20\nno name",
+		"ephone-dn 20\nlabel Front",
 		"no ephone-dn 20",
 	}; !slices.Equal(f.config, want) {
 		t.Errorf("sent %q, want %q", f.config, want)
