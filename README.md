@@ -6,11 +6,13 @@ A Terraform provider for Cisco IOS routers, driven over SSH with
 Resources:
 
 - `ios_card_type`: whether a T1/E1 card runs as T1 or E1.
+- `ios_controller_t1`: a T1 controller and the PRI on it.
 - `ios_dial_peer_pots`: a dial peer to a voice port, such as an analog phone or a PRI.
 - `ios_dial_peer_voip`: a dial peer to another system over IP, or to an application.
 - `ios_ephone`: a phone, its MAC address, model and buttons.
 - `ios_ephone_dn`: an extension of CME, its number, label and name.
 - `ios_hostname`: the router's hostname.
+- `ios_isdn_interface`: the ISDN settings of a PRI.
 - `ios_isdn_switch_type`: the default ISDN switch type.
 - `ios_network_clock`: where the voice hardware takes its clock from.
 - `ios_voice_port`: the description and automatic number of an analog or PRI port.

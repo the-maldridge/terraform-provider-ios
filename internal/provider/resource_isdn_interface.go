@@ -1,0 +1,223 @@
+package provider
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	"github.com/the-maldridge/terraform-provider-ios/internal/client"
+)
+
+var (
+	_ resource.ResourceWithConfigure   = (*isdnInterfaceResource)(nil)
+	_ resource.ResourceWithImportState = (*isdnInterfaceResource)(nil)
+)
+
+type isdnInterfaceResource struct {
+	cfg *Config
+}
+
+type isdnInterfaceModel struct {
+	ID            types.String `tfsdk:"id"`
+	Interface     types.String `tfsdk:"interface"`
+	SwitchType    types.String `tfsdk:"switch_type"`
+	IncomingVoice types.String `tfsdk:"incoming_voice"`
+	CDP           types.Bool   `tfsdk:"cdp"`
+}
+
+// NewISDNInterfaceResource returns the ios_isdn_interface resource.
+func NewISDNInterfaceResource() resource.Resource {
+	return &isdnInterfaceResource{}
+}
+
+func (r *isdnInterfaceResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = req.ProviderTypeName + "_isdn_interface"
+}
+
+func (r *isdnInterfaceResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	resp.Schema = schema.Schema{
+		Description: "Manages the ISDN settings of a PRI's interface, such as `Serial0/0/0:23`. " +
+			"The `pri_group_timeslots` of an `ios_controller_t1` makes the interface, so creating this resource takes over one that must already be there, " +
+			"and destroying it returns the settings below to what a new PRI has. Settings this resource does not have are left as they are.",
+		Attributes: map[string]schema.Attribute{
+			"id": schema.StringAttribute{
+				Computed:      true,
+				Description:   "The interface.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"interface": schema.StringAttribute{
+				Required:      true,
+				Description:   "The interface: `Serial`, the controller and `:23`, as in `Serial0/0/0:23`. Changing it clears the old interface and takes over the new one.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				Validators:    []validator.String{stringFunc{desc: "must be a PRI's interface", check: validateISDNInterface}},
+			},
+			"switch_type": schema.StringAttribute{
+				Optional: true,
+				Computed: true,
+				Description: "The switch type, such as `primary-ni`. A new PRI starts with the one of `ios_isdn_switch_type`, but does not follow it later. " +
+					"When omitted, it stays as the router has it.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+				Validators:    []validator.String{stringFunc{desc: "must be an ISDN switch type", check: validateSwitchType}},
+			},
+			"incoming_voice": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Default:     stringdefault.StaticString(client.DefaultIncomingVoice),
+				Description: "How incoming voice calls are handled: `voice`, or `modem` to send them to the modems. Defaults to `voice`.",
+				Validators: []validator.String{stringFunc{desc: "must be voice or modem", check: func(s string) error {
+					if s != "voice" && s != "modem" {
+						return fmt.Errorf("%q must be voice or modem", s)
+					}
+					return nil
+				}}},
+			},
+			"cdp": schema.BoolAttribute{
+				Optional:    true,
+				Computed:    true,
+				Default:     booldefault.StaticBool(false),
+				Description: "Whether CDP runs on the interface. Defaults to false.",
+			},
+		},
+	}
+}
+
+func (r *isdnInterfaceResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
+	r.cfg = providerConfig(req.ProviderData, &resp.Diagnostics)
+}
+
+func (r *isdnInterfaceResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+}
+
+func (r *isdnInterfaceResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	resp.Diagnostics.Append(r.write(ctx, req.Plan, &resp.State)...)
+}
+
+func (r *isdnInterfaceResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	resp.Diagnostics.Append(r.write(ctx, req.Plan, &resp.State)...)
+}
+
+var isdnInterfaceRe = regexp.MustCompile(`^Serial\d+(/\d+){1,2}:(23|15)$`)
+
+func validateISDNInterface(s string) error {
+	if !isdnInterfaceRe.MatchString(s) {
+		return fmt.Errorf("%q must be a PRI's interface, such as Serial0/0/0:23", s)
+	}
+	return nil
+}
+
+func isdnInterfaceState(i client.ISDNInterface) isdnInterfaceModel {
+	return isdnInterfaceModel{
+		ID:            types.StringValue(i.Interface),
+		Interface:     types.StringValue(i.Interface),
+		SwitchType:    stringOrNull(i.SwitchType),
+		IncomingVoice: stringOrNull(i.IncomingVoice),
+		CDP:           types.BoolValue(i.CDP),
+	}
+}
+
+// write is Create and Update.
+func (r *isdnInterfaceResource) write(ctx context.Context, plan tfsdkGetter, state tfsdkSetter) (diags diag.Diagnostics) {
+	var m isdnInterfaceModel
+	diags.Append(plan.Get(ctx, &m)...)
+	if diags.HasError() {
+		return diags
+	}
+	desired := client.ISDNInterface{
+		Interface:     m.Interface.ValueString(),
+		SwitchType:    m.SwitchType.ValueString(),
+		IncomingVoice: m.IncomingVoice.ValueString(),
+		CDP:           m.CDP.ValueBool(),
+	}
+	err := useRouter(ctx, r.cfg, func(cl *session) error {
+		return cl.converge(ctx, "interface "+desired.Interface, func(cfg client.Lines) (string, error) {
+			current, err := client.RunningISDNInterface(cfg, desired.Interface)
+			if err != nil {
+				return "", err
+			}
+			if current == nil {
+				return "", fmt.Errorf("ios: the router has no interface %s; the pri-group of its T1 controller makes it", desired.Interface)
+			}
+			return client.BuildISDNInterfaceConfig(*current, desired), nil
+		})
+	})
+	if err != nil {
+		diags.AddError("Error writing ISDN interface", err.Error())
+		return diags
+	}
+	// The switch type may be one the configuration left to the router.
+	now, err := r.read(ctx, desired.Interface)
+	if err != nil || now == nil {
+		diags.AddError("Error reading ISDN interface", fmt.Sprintf("after the change: %v", err))
+		return diags
+	}
+	m = isdnInterfaceState(*now)
+	diags.Append(state.Set(ctx, &m)...)
+	return diags
+}
+
+// read returns nil when there is none.
+func (r *isdnInterfaceResource) read(ctx context.Context, name string) (x *client.ISDNInterface, err error) {
+	err = useRouter(ctx, r.cfg, func(cl *session) error {
+		cfg, err := cl.runningConfig(ctx)
+		if err != nil {
+			return err
+		}
+		x, err = client.RunningISDNInterface(cfg, name)
+		return err
+	})
+	return x, err
+}
+
+func (r *isdnInterfaceResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var id types.String
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &id)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	// An import takes the id as the user typed it.
+	err := validateISDNInterface(id.ValueString())
+	var x *client.ISDNInterface
+	if err == nil {
+		x, err = r.read(ctx, id.ValueString())
+	}
+	if err != nil {
+		resp.Diagnostics.AddError("Error reading ISDN interface", err.Error())
+		return
+	}
+	if x == nil {
+		resp.State.RemoveResource(ctx)
+		return
+	}
+	m := isdnInterfaceState(*x)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
+}
+
+// Delete clears the settings. One that is gone has none left.
+func (r *isdnInterfaceResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var id types.String
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &id)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	name := id.ValueString()
+	err := useRouter(ctx, r.cfg, func(cl *session) error {
+		return cl.converge(ctx, "interface "+name, func(cfg client.Lines) (string, error) {
+			return client.BuildISDNInterfaceClear(cfg, name)
+		})
+	})
+	if err != nil {
+		resp.Diagnostics.AddError("Error clearing ISDN interface", err.Error())
+	}
+}

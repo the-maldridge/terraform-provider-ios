@@ -1,0 +1,139 @@
+package client
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestTimeslots(t *testing.T) {
+	for s, want := range map[string]string{
+		"1-4,24": "1-4,24", "24": "24", "1-24": "1-24", "3,2,1,24": "1-3,24", "1-3,2-5,24": "1-5,24", "1-23,24": "1-24",
+		"": "", "0-4": "", "1-25": "", "5-3": "", "1,,2": "", "1-": "", "a": "", "1 2": "", "1-2-3": "",
+	} {
+		got, err := Timeslots(s)
+		if got != want || (err == nil) != (want != "") {
+			t.Errorf("%q: %q, %v, want %q", s, got, err, want)
+		}
+	}
+}
+
+func TestRunningControllerT1(t *testing.T) {
+	cfg := cme00Config(t)
+	for name, want := range map[string]*ControllerT1{
+		"0/0/0": {Controller: "0/0/0", Description: "T1 Tie to TDM Core", CableLength: "short 110", Framing: "esf", LineCode: "b8zs", ClockSource: "line", PRITimeslots: "1-4,24"},
+		"0/0/1": {Controller: "0/0/1", CableLength: "short 110", Framing: "esf", LineCode: "b8zs", ClockSource: "line"},
+		"0/0/2": nil,
+	} {
+		got, err := RunningControllerT1(cfg, name)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+		} else if (got == nil) != (want == nil) || got != nil && *got != *want {
+			t.Errorf("%s: got %+v, want %+v", name, got, want)
+		}
+	}
+}
+
+// The configs here are SYNTHETIC; "framing SF" is how cme00 prints it.
+func TestRunningControllerT1Forms(t *testing.T) {
+	for block, want := range map[string]string{
+		" framing SF\n clock source internal\n linecode ami\n cablelength long 0db\n channel-group 0 timeslots 1\n": "",
+		" clock source line primary\n":             "more than this provider supports",
+		" pri-group timeslots 1-24 service mgcp\n": "more than this provider supports",
+		" pri-group timeslots 1-99\n":              "cannot parse",
+		" pri-group timeslots\n":                   "cannot parse",
+		" pri-group\n":                             "cannot parse",
+		" clock\n":                                 "cannot parse",
+		" framing\n":                               "cannot parse",
+		" cablelength\n":                           "cannot parse",
+		" description\n":                           "cannot parse",
+	} {
+		cfg, err := ParseRunningConfig("controller T1 1/0\n" + block + "!\nend\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := RunningControllerT1(cfg, "1/0")
+		if want != "" {
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("%q: error = %v, want one with %q", block, err, want)
+			}
+			continue
+		}
+		if err != nil || *got != (ControllerT1{Controller: "1/0", CableLength: "long 0db", Framing: "sf", LineCode: "ami", ClockSource: "internal"}) {
+			t.Errorf("%q: got %+v, %v", block, got, err)
+		}
+	}
+}
+
+func TestBuildControllerT1Config(t *testing.T) {
+	cfg := cme00Config(t)
+	pri := ControllerT1{Controller: "0/0/0", Description: "T1 Tie to TDM Core", CableLength: "short 110", Framing: "esf", LineCode: "b8zs", ClockSource: "line", PRITimeslots: "1-4,24"}
+	with := func(f func(*ControllerT1)) ControllerT1 { c := pri; f(&c); return c }
+	for name, tc := range map[string]struct {
+		desired   ControllerT1
+		want, err string
+	}{
+		"unchanged":          {desired: pri},
+		"cablelength kept":   {desired: with(func(c *ControllerT1) { c.CableLength = "" })},
+		"settings":           {desired: with(func(c *ControllerT1) { c.Description, c.CableLength, c.ClockSource = "", "long 0db", "internal" }), want: "controller T1 0/0/0\nno description\ncablelength long 0db\nclock source internal"},
+		"line":               {desired: with(func(c *ControllerT1) { c.Description, c.Framing, c.LineCode = "New", "sf", "ami" }), want: "controller T1 0/0/0\ndescription New\nframing sf\nlinecode ami"},
+		"timeslots":          {desired: with(func(c *ControllerT1) { c.PRITimeslots = "1-8,24" }), want: "controller T1 0/0/0\nvoice-port 0/0/0:23\nshutdown\ncontroller T1 0/0/0\nno pri-group timeslots 1-4,24\npri-group timeslots 1-8,24\ndial-peer voice 9999 pots\nport 0/0/0:23"},
+		"no PRI, in use":     {desired: with(func(c *ControllerT1) { c.PRITimeslots = "" }), err: "dial-peer voice 9999 pots still uses voice port 0/0/0:23"},
+		"new PRI":            {desired: ControllerT1{Controller: "0/0/1", Framing: "esf", LineCode: "b8zs", ClockSource: "line", PRITimeslots: "1-2,24"}, want: "controller T1 0/0/1\npri-group timeslots 1-2,24"},
+		"no such controller": {desired: ControllerT1{Controller: "0/0/2"}, err: "has no controller T1 0/0/2"},
+	} {
+		got, err := BuildControllerT1Config(cfg, tc.desired)
+		if tc.err != "" {
+			if err == nil || !strings.Contains(err.Error(), tc.err) {
+				t.Errorf("%s: error = %v, want one with %q", name, err, tc.err)
+			}
+		} else if err != nil || got != tc.want {
+			t.Errorf("%s: got %q, %v, want %q", name, got, err, tc.want)
+		}
+	}
+	if _, err := BuildControllerT1Clear(cfg, "0/0/0"); err == nil || !strings.Contains(err.Error(), "9999") {
+		t.Errorf("clearing a PRI in use: %v", err)
+	}
+	for _, name := range []string{"0/0/1", "0/0/2"} {
+		if got, err := BuildControllerT1Clear(cfg, name); err != nil || got != "" {
+			t.Errorf("clearing %s: %q, %v", name, got, err)
+		}
+	}
+}
+
+// The configs here are SYNTHETIC.
+func TestISDNInterface(t *testing.T) {
+	got, err := RunningISDNInterface(cme00Config(t), "Serial0/0/0:23")
+	if want := (ISDNInterface{Interface: "Serial0/0/0:23", SwitchType: "primary-ni", IncomingVoice: "voice"}); err != nil || got == nil || *got != want {
+		t.Errorf("cme00: %+v, %v, want %+v", got, err, want)
+	}
+	const name = "Serial1/0:23"
+	for block, want := range map[string]string{
+		" isdn switch-type primary-5ess\n isdn incoming-voice modem\n":               "interface Serial1/0:23\nisdn switch-type primary-ni\nisdn incoming-voice voice\nno cdp enable",
+		" isdn switch-type primary-ni\n no cdp enable\n":                             "interface Serial1/0:23\nisdn incoming-voice voice",
+		" isdn switch-type primary-ni\n isdn incoming-voice voice\n no cdp enable\n": "",
+		" isdn incoming-voice\n":          "error",
+		" isdn incoming-voice modem 56\n": "error",
+		" isdn switch-type\n":             "error",
+		" isdn\n":                         "error",
+		" no cdp\n":                       "error",
+	} {
+		cfg, err := ParseRunningConfig("isdn switch-type primary-ni\n!\ninterface " + name + "\n" + block + "!\nend\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := BuildISDNInterfaceClear(cfg, name)
+		if want == "error" {
+			if err == nil {
+				t.Errorf("%q was read: %q", block, got)
+			}
+		} else if err != nil || got != want {
+			t.Errorf("%q: got %q, %v, want %q", block, got, err, want)
+		}
+		if got, err := BuildISDNInterfaceClear(cfg, "Serial1/1:23"); err != nil || got != "" {
+			t.Errorf("missing interface: %q, %v", got, err)
+		}
+	}
+	if got := BuildISDNInterfaceConfig(ISDNInterface{IncomingVoice: "voice"}, ISDNInterface{Interface: name, CDP: true}); got != "interface Serial1/0:23\nno isdn incoming-voice voice\ncdp enable" {
+		t.Errorf("got %q", got)
+	}
+}
