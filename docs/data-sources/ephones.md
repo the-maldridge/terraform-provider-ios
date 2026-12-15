@@ -34,7 +34,7 @@ output "phones_missing" {
 Read-Only:
 
 - `ephone_tag` (Number) The phone's tag, the number in `ephone 1`.
-- `ip_address` (String) The phone's IP address; null when the router knows none.
+- `ip_address` (String) The phone's last known IP address, which a `DECEASED` phone keeps; null when the router knows none.
 - `mac_address` (String) The phone's MAC address as the router prints it, such as `0011.2233.AABB`.
 - `primary_dn_tag` (Number) The tag of the phone's first ephone-dn; null for none.
 - `registered` (Boolean) Whether the phone is registered.

@@ -15,8 +15,8 @@ type EphoneStatus struct {
 	MAC string
 	// State is "REGISTERED", "UNREGISTERED" or "DECEASED".
 	State string
-	// IP is the phone's address; "" when the router has none for it,
-	// where IOS prints 0.0.0.0.
+	// IP is the phone's last known address; "" when the router has none
+	// for it, where IOS prints 0.0.0.0.
 	IP string
 	// PrimaryDN is the tag of the phone's first ephone-dn; 0 for none.
 	PrimaryDN int
@@ -31,8 +31,8 @@ type EphoneStatus struct {
 //
 //	IP:192.0.2.18 * 7911  keepalive 3   music 0  1:7
 //
-// Both are as cme00 prints them. VERIFY: DECEASED is from Cisco
-// documentation.
+// A DECEASED phone, one whose connection was lost, still shows the
+// address it had. All are as cme00 prints them.
 var (
 	ephoneHeadRe  = regexp.MustCompile(`^ephone-(\d+)\[\d+\] Mac:([0-9A-Fa-f]{4}(?:\.[0-9A-Fa-f]{4}){2}) .*\b(REGISTERED|UNREGISTERED|DECEASED)\b`)
 	ephoneDNRe    = regexp.MustCompile(`\bprimary_dn:\s*(\d+)`)

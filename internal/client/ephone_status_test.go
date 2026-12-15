@@ -38,6 +38,17 @@ func TestParseShowEphoneSummaryStates(t *testing.T) {
 	if want := (EphoneStatus{7, "FCFB.FB10.BEC9", "REGISTERED", "172.16.34.18", 7}); len(phones) != 1 || phones[0] != want {
 		t.Errorf("got %+v, want %+v", phones, want)
 	}
+	// The same phone a few minutes after it was unplugged.
+	phones, err = ParseShowEphoneSummary(
+		"ephone-7[6] Mac:FCFB.FB10.BEC9 TCP socket:[-1] activeLine:0 whisperLine:0 DECEASED\n" + media +
+			"IP:172.16.34.18 * 7911  keepalive 87   music 0  1:7 \n\n" +
+			"Max 42, Registered 0, Unregistered 16, Deceased 1 High Water Mark 43, Sockets 0\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (EphoneStatus{7, "FCFB.FB10.BEC9", "DECEASED", "172.16.34.18", 7}); len(phones) != 1 || phones[0] != want {
+		t.Errorf("unplugged: got %+v, want %+v", phones, want)
+	}
 	if phones, err = ParseShowEphoneSummary(total); err != nil || phones == nil || len(phones) != 0 {
 		t.Errorf("no phones: %+v, %v", phones, err)
 	}

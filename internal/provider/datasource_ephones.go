@@ -57,7 +57,7 @@ func (d *ephonesDataSource) Schema(_ context.Context, _ datasource.SchemaRequest
 					"mac_address":    str("The phone's MAC address as the router prints it, such as `0011.2233.AABB`."),
 					"state":          str("The registration state as the router prints it: `REGISTERED`, `UNREGISTERED` or `DECEASED` (its connection was lost)."),
 					"registered":     schema.BoolAttribute{Computed: true, Description: "Whether the phone is registered."},
-					"ip_address":     str("The phone's IP address; null when the router knows none."),
+					"ip_address":     str("The phone's last known IP address, which a `DECEASED` phone keeps; null when the router knows none."),
 					"primary_dn_tag": schema.Int64Attribute{Computed: true, Description: "The tag of the phone's first ephone-dn; null for none."},
 				}},
 			},

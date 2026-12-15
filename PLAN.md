@@ -257,7 +257,7 @@ VERIFY:
 18. `data-voice-ports`: done, `ios_voice_ports`. `data-ephones`:
     done, `ios_ephones`, from `show ephone summary`. All three data
     sources were read from cme00 through Terraform on 2026-12-14, with
-    ephone 7 (a 7911) registered. VERIFY a `DECEASED` phone.
+    ephone 7 (a 7911) registered and then unplugged (`DECEASED`).
 19. `interface`, `static-route`, `ntp`, `domain-name`: the generic
     resources.
 20. `user`, `management-services`.
