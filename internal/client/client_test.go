@@ -212,6 +212,22 @@ func TestSendConfigRejected(t *testing.T) {
 	})
 }
 
+// The answer is as cme00 gave it.
+func TestSendConfigOverMaxDN(t *testing.T) {
+	synthetic(t, "", join(
+		loginPrivileged(),
+		cmd("configure terminal", "Enter configuration commands, one per line.  End with CNTL/Z.\r\n", "rtr1(config)#"),
+		cmd("ephone-dn 43", "dn 43 exceeds max-dn 42\r\n", "rtr1(config)#"),
+	), func(t *testing.T, ctx context.Context, cl *Client) {
+		_, err := cl.SendConfig(ctx, "ephone-dn 43\nnumber 7860")
+		if err == nil || !strings.Contains(err.Error(), `rejected "ephone-dn 43": dn 43 exceeds max-dn 42`) {
+			t.Fatalf("SendConfig = %v, want the router's rejection", err)
+		}
+		// Nothing was sent after the refused line.
+		used(t, cl)
+	})
+}
+
 // A refused context line in words the platform does not know: the error
 // on the next line must pass them on. Every line's text stays out.
 func TestSendConfigRejectedContext(t *testing.T) {

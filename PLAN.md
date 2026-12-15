@@ -190,11 +190,9 @@ output that follows a message without a line break.
 
 VERIFY:
 
-- **Failures**: collect the CME ones
-  (an ephone-dn that a button still uses, a duplicate MAC, `max-dn`
-  exceeded).
-- **Confirmations**: whether `no ephone N`, `no ephone-dn N`,
-  `no dial-peer voice N` or `no voice-port`-style commands ask
+- **Failures**: collect the other CME ones (a duplicate MAC,
+  `max-ephones` exceeded).
+- **Confirmations**: whether `no dial-peer voice N` or `no voice-port`-style commands ask
   `[confirm]`. Any that do need a bowden `Dialog` step.
 - **Making phone changes take effect**: changing an `ephone` or
   `ephone-dn` does nothing until the phone reloads its config:
@@ -251,16 +249,17 @@ VERIFY:
    `number X` replaces a number, a name with spaces is printed
    unquoted, and `no ephone-dn N` asks nothing. A tag over `max-dn`
    creates nothing and stays at `(config)#`, so the next line is the one
-   rejected; SendConfig's error now passes on what the router said
-   before. VERIFY: those words, to add to `failures`; what removing a DN
-   a button uses does.
-8. `ephone`: `ios_ephone` written and tested offline; not yet on
-   hardware. Buttons are a set of `{button, dn_tag}`, ordinary lines
-   only. VERIFY on cme00: that `no button N:M` and several buttons on
-   one line are taken; whether `button` with a missing DN, or
-   `mac-address` on a phone that has one, is refused and how; that
-   `no ephone N` asks nothing; what `device-security-mode` a new phone
-   gets; the answer to `ephone-dn 43`; removing a DN a button uses.
+   rejected; the router says `dn 43 exceeds max-dn 42`, now in
+   `failures`. Removing a DN a button uses is silent and takes it off
+   the button; the next plan of the phone shows that.
+8. `ephone`: `ios_ephone` done. Buttons are a set of `{button,
+   dn_tag}`, ordinary lines only. Run on cme00 through Terraform on
+   2026-12-14 with a made-up phone (create, add and swap buttons, new
+   MAC address, destroy): `no button 1:20 2:21` and several buttons on
+   one line are taken, `mac-address` replaces the old one, a new phone
+   gets `device-security-mode none`, and `no ephone N` asks nothing.
+   `button 3:41` without that DN is ignored with `dn 41 does not
+   exist`, which the read-back turns into an error.
 9. `action-ephone-reload`: the `ios_ephone_reload` action, and the
    provider's `ProviderWithActions` plumbing.
 10. `dial-peer`: `ios_dial_peer_pots` and `ios_dial_peer_voip`.

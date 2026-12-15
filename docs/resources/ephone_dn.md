@@ -3,12 +3,12 @@
 page_title: "ios_ephone_dn Resource - terraform-provider-ios"
 subcategory: ""
 description: |-
-  Manages an extension of CME (ephone-dn). Creating one that already exists adopts it and changes only what differs. Settings this resource does not have, such as call-forward, are left as they are, but destroying it removes the whole ephone-dn. Phones show a changed number or name only after they are reloaded.
+  Manages an extension of CME (ephone-dn). Creating one that already exists adopts it and changes only what differs. Settings this resource does not have, such as call-forward, are left as they are, but destroying it removes the whole ephone-dn. The router also takes a removed ephone-dn off the buttons of any phone that has it. Phones show a changed number or name only after they are reloaded.
 ---
 
 # ios_ephone_dn (Resource)
 
-Manages an extension of CME (`ephone-dn`). Creating one that already exists adopts it and changes only what differs. Settings this resource does not have, such as `call-forward`, are left as they are, but destroying it removes the whole ephone-dn. Phones show a changed number or name only after they are reloaded.
+Manages an extension of CME (`ephone-dn`). Creating one that already exists adopts it and changes only what differs. Settings this resource does not have, such as `call-forward`, are left as they are, but destroying it removes the whole ephone-dn. The router also takes a removed ephone-dn off the buttons of any phone that has it. Phones show a changed number or name only after they are reloaded.
 
 ## Example Usage
 

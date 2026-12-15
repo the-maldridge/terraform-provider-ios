@@ -75,6 +75,10 @@ var failures = []string{
 	// secret at all: it refuses rather than letting the user through.
 	"% No password set",
 	"% Access denied",
+	// "dn 43 exceeds max-dn 42", without a "%", to "ephone-dn 43". The
+	// session stays at "(config)#", where the lines meant for the
+	// ephone-dn must not be sent.
+	" exceeds max-dn ",
 }
 
 // enablePasswordPrompt is what "enable" asks when the router has an

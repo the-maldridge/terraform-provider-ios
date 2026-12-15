@@ -50,6 +50,7 @@ func (r *ephoneDNResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 		Description: "Manages an extension of CME (`ephone-dn`). " +
 			"Creating one that already exists adopts it and changes only what differs. " +
 			"Settings this resource does not have, such as `call-forward`, are left as they are, but destroying it removes the whole ephone-dn. " +
+			"The router also takes a removed ephone-dn off the buttons of any phone that has it. " +
 			"Phones show a changed number or name only after they are reloaded.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
