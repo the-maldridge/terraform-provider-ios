@@ -113,7 +113,7 @@ side effects of a resource (owner's decision, 2026-12-14):
 
 | Action | Sends | Notes |
 |---|---|---|
-| `ios_ephone_reload` | `create cnf-files` in `telephony-service`, then `restart` (or `reset`) in each `ephone` | `ephones` (set of tags; empty means all, via `reset all`/`restart all` in `telephony-service`), `mode` (`restart`/`reset`), `create_cnf_files` (default true). Triggered by `action_trigger` in the lifecycle of `ios_ephone`/`ios_ephone_dn`, or run with `terraform apply -invoke`. Holds the router lock like any operation. |
+| `ios_ephone_reload` | `create cnf-files` in `telephony-service`, then `restart` (or `reset`) in each `ephone` | `ephones` (set of tags) or `all = true`, which goes through every ephone of the running config, `mode` (`restart`/`reset`), `create_cnf_files` (default true). Triggered by `action_trigger` in the lifecycle of `ios_ephone`/`ios_ephone_dn`, or run with `terraform apply -invoke`. Holds the router lock like any operation. |
 
 Later candidates: `ios_save_config` (`write memory` on demand) and
 clearing a stuck ISDN call. Never a reload.

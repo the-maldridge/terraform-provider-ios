@@ -9,6 +9,10 @@ Resources:
 - `ios_ephone_dn`: an extension of CME, its number and name.
 - `ios_hostname`: the router's hostname.
 
+Actions (Terraform 1.14 or later):
+
+- `ios_ephone_reload`: restart or reset phones so they pick up changes.
+
 Data sources:
 
 - `ios_ephones`: phones, their addresses and whether they are registered.

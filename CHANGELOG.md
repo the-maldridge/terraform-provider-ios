@@ -11,3 +11,4 @@
 - `ios_hostname` resource.
 - `ios_ephone_dn` resource.
 - `ios_ephone` resource.
+- `ios_ephone_reload` action.

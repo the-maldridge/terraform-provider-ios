@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/hashicorp/terraform-plugin-framework/action"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
@@ -54,7 +55,7 @@ type Config struct {
 	dial func(context.Context, *Config) (routerClient, error)
 }
 
-var _ provider.Provider = (*iosProvider)(nil)
+var _ provider.ProviderWithActions = (*iosProvider)(nil)
 
 type iosProvider struct {
 	version string
@@ -238,6 +239,7 @@ func (p *iosProvider) Configure(ctx context.Context, req provider.ConfigureReque
 	}
 	resp.ResourceData = cfg
 	resp.DataSourceData = cfg
+	resp.ActionData = cfg
 }
 
 func (p *iosProvider) Resources(context.Context) []func() resource.Resource {
@@ -245,6 +247,12 @@ func (p *iosProvider) Resources(context.Context) []func() resource.Resource {
 		NewEphoneDNResource,
 		NewEphoneResource,
 		NewHostnameResource,
+	}
+}
+
+func (p *iosProvider) Actions(context.Context) []func() action.Action {
+	return []func() action.Action{
+		NewEphoneReloadAction,
 	}
 }
 
