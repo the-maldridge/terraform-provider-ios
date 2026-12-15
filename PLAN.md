@@ -208,7 +208,8 @@ VERIFY:
   Terraform updates or destroys the ephone before destroying the DN it
   depends on; check this with a plan that moves a button and deletes
   the old DN in one apply.
-- **Save**: `write memory` on 15.1.
+- **Save**: `write memory` works on cme00 (2026-12-15, through
+  `client.Save`); VERIFY `save_config` through Terraform.
 
 ## 3. Segments (one feature branch each)
 
@@ -302,10 +303,12 @@ VERIFY:
     asks nothing. The owner wanted that kept (the line was left from
     testing a reference clock), so cme00 now differs from the fixture
     there. Setting a source and changing `participate` were not run.
-    VERIFY on cme00: the switch type's change
-    and removal; and, only with a reload allowed, what `card type` and
-    `no card type` answer, when the running config shows them, and
-    whether either asks `[confirm]`.
+    `ios_isdn_switch_type` ran there the same day (adopt, change,
+    destroy): a new type replaces the old one, the PRI's own setting on
+    its interface stays, and `no isdn switch-type` warns that it "will
+    take full effect upon reload". VERIFY, only with a reload allowed,
+    what `card type` and `no card type` answer, when the running config
+    shows them, and whether either asks `[confirm]`.
 13. `t1`: `ios_controller_t1` and `ios_isdn_interface`. Hardware
     tests at a quiet time: they drop the trunk.
 14. `application`: `ios_application_service`.

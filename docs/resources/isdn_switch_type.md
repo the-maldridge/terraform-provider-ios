@@ -3,12 +3,12 @@
 page_title: "ios_isdn_switch_type Resource - terraform-provider-ios"
 subcategory: ""
 description: |-
-  Manages the router's default ISDN switch type (isdn switch-type), which a new PRI starts with. There is one per router, so declare this resource once. A PRI that is already there has its own setting on its interface, which this does not manage. Destroying it leaves the router without a default.
+  Manages the router's default ISDN switch type (isdn switch-type), which a new PRI starts with. There is one per router, so declare this resource once. A PRI that is already there has its own setting on its interface, which this does not manage. Destroying it leaves the router without a default, which the router says takes full effect only after a reload.
 ---
 
 # ios_isdn_switch_type (Resource)
 
-Manages the router's default ISDN switch type (`isdn switch-type`), which a new PRI starts with. There is one per router, so declare this resource once. A PRI that is already there has its own setting on its interface, which this does not manage. Destroying it leaves the router without a default.
+Manages the router's default ISDN switch type (`isdn switch-type`), which a new PRI starts with. There is one per router, so declare this resource once. A PRI that is already there has its own setting on its interface, which this does not manage. Destroying it leaves the router without a default, which the router says takes full effect only after a reload.
 
 ## Example Usage
 

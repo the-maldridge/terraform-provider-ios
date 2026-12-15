@@ -43,7 +43,7 @@ func (r *isdnSwitchTypeResource) Schema(_ context.Context, _ resource.SchemaRequ
 		Description: "Manages the router's default ISDN switch type (`isdn switch-type`), which a new PRI starts with. " +
 			"There is one per router, so declare this resource once. " +
 			"A PRI that is already there has its own setting on its interface, which this does not manage. " +
-			"Destroying it leaves the router without a default.",
+			"Destroying it leaves the router without a default, which the router says takes full effect only after a reload.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:    true,
