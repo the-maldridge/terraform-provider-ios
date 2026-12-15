@@ -10,6 +10,7 @@ Resources:
 - `ios_ephone`: a phone, its MAC address, model and buttons.
 - `ios_ephone_dn`: an extension of CME, its number, label and name.
 - `ios_hostname`: the router's hostname.
+- `ios_voice_port`: the description and automatic number of an analog or PRI port.
 
 Actions (Terraform 1.14 or later):
 

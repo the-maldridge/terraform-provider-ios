@@ -1,0 +1,80 @@
+package client
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestRunningVoicePort(t *testing.T) {
+	cfg := cme00Config(t)
+	for port, want := range map[string]*VoicePort{
+		"1/0/1":    {Port: "1/0/1"},
+		"1/0/11":   {Port: "1/0/11", ConnectionPLAR: "7891"},
+		"0/0/0:23": {Port: "0/0/0:23"},
+		"0/0/0":    nil,
+		"1/0/12":   nil,
+	} {
+		got, err := RunningVoicePort(cfg, port)
+		if err != nil {
+			t.Errorf("%s: %v", port, err)
+		} else if (got == nil) != (want == nil) || got != nil && *got != *want {
+			t.Errorf("%s: got %+v, want %+v", port, got, want)
+		}
+	}
+}
+
+// The configs here are SYNTHETIC.
+func TestRunningVoicePortForms(t *testing.T) {
+	for name, tc := range map[string]struct {
+		block string
+		want  VoicePort
+		err   string
+	}{
+		"all": {
+			block: "voice-port 1/0/1\n cptone GB\n description Front  door\n connection plar 25\n shutdown\n",
+			want:  VoicePort{Port: "1/0/1", Description: "Front  door", ConnectionPLAR: "25"},
+		},
+		"header cut":      {block: "voice-po\n", err: `"voice-po"`},
+		"description cut": {block: "voice-port 1/0/1\n description\n", err: `"description"`},
+		"connection cut":  {block: "voice-port 1/0/1\n connection\n", err: `"connection"`},
+		"plar cut":        {block: "voice-port 1/0/1\n connection plar\n", err: `"connection plar"`},
+		"trunk":           {block: "voice-port 1/0/1\n connection trunk 25\n", err: "only"},
+		"opx":             {block: "voice-port 1/0/1\n connection plar opx 25\n", err: "only"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg, err := ParseRunningConfig("voice-port 1/0/10\n connection plar 99\n" + tc.block + "end\n")
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := RunningVoicePort(cfg, "1/0/1")
+			if tc.err != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.err) {
+					t.Fatalf("error = %v, want one with %s", err, tc.err)
+				}
+				return
+			}
+			if err != nil || got == nil || *got != tc.want {
+				t.Fatalf("got %+v, %v, want %+v", got, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestBuildVoicePortConfig(t *testing.T) {
+	bare := VoicePort{Port: "1/0/1"}
+	full := VoicePort{Port: "1/0/1", Description: "Front door", ConnectionPLAR: "25"}
+	for name, tc := range map[string]struct {
+		current, desired VoicePort
+		want             string
+	}{
+		"nothing":   {bare, bare, ""},
+		"unchanged": {full, full, ""},
+		"set":       {bare, full, "voice-port 1/0/1\ndescription Front door\nconnection plar 25"},
+		"change":    {full, VoicePort{Port: "1/0/1", Description: "Front door", ConnectionPLAR: "26"}, "voice-port 1/0/1\nconnection plar 26"},
+		"clear":     {full, bare, "voice-port 1/0/1\nno description\nno connection plar 25"},
+	} {
+		if got := BuildVoicePortConfig(tc.current, tc.desired); got != tc.want {
+			t.Errorf("%s: got %q, want %q", name, got, tc.want)
+		}
+	}
+}

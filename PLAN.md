@@ -192,8 +192,8 @@ VERIFY:
 
 - **Failures**: collect the other CME ones (a duplicate MAC,
   `max-ephones` exceeded).
-- **Confirmations**: whether `no dial-peer voice N` or `no voice-port`-style commands ask
-  `[confirm]`. Any that do need a bowden `Dialog` step.
+- **Confirmations**: whether any command the provider sends asks
+  `[confirm]`; none has so far. Any that do need a bowden `Dialog` step.
 - **Making phone changes take effect**: changing an `ephone` or
   `ephone-dn` does nothing until the phone reloads its config:
   `create cnf-files` in `telephony-service` (with `cnf-file perphone`),
@@ -278,15 +278,18 @@ VERIFY:
     replace the old value; every setting goes with `no` and its whole
     line but two. `no forward-digits all` leaves `forward-digits 0`, so
     the default is set with `default forward-digits`. The service goes
-    with `no service out-bound`, without its name (from the router's
-    own help); `no service` is for the one for
-    incoming calls. An
-    unknown `service` is taken without a word. `no dial-peer voice N
-    pots` asks nothing.
-    Later: `preference`, `incoming
-    called-number`, `dtmf-relay`, `service` for incoming calls, `codec
-    ... bytes`.
-11. `voice-port`: `ios_voice_port` (FXS and PRI ports).
+    with `no service out-bound`, without its name; `no service` is for
+    the one for incoming calls. An unknown `service` is taken without a
+    word. `no dial-peer voice N pots` asks nothing.
+    Later: `preference`, `incoming called-number`, `dtmf-relay`,
+    `service` for incoming calls, `codec ... bytes`.
+11. `voice-port`: `ios_voice_port` (FXS and PRI ports) written and
+    tested offline; not yet on hardware. A port that is not there is an
+    error before anything is sent. VERIFY on cme00: that `description`
+    and `connection plar` replace the old value; that `no description`
+    and `no connection plar N` remove them; and whether a new PLAR
+    number works at once or needs `shutdown` and `no shutdown` (`show
+    voice port 1/0/N`). Later: `shutdown`, `caller-id`, `cptone`.
 12. `voice-hardware`: `ios_card_type`, `ios_voice_card`,
     `ios_network_clock`, `ios_isdn_switch_type`.
 13. `t1`: `ios_controller_t1` and `ios_isdn_interface`. Hardware

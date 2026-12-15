@@ -1,0 +1,75 @@
+package provider
+
+import (
+	"slices"
+	"testing"
+)
+
+func TestValidatePLARNumber(t *testing.T) {
+	for _, s := range []string{"25", "+15555550100", "*9#", "A1"} {
+		if err := validatePLARNumber(s); err != nil {
+			t.Errorf("%q: %v", s, err)
+		}
+	}
+	for _, s := range []string{"", "2.", "2 5", "opx", "2?", "25\nend", "123456789012345678901234567890123"} {
+		if validatePLARNumber(s) == nil {
+			t.Errorf("%q was accepted", s)
+		}
+	}
+}
+
+func TestVoicePortResource(t *testing.T) {
+	const typ = "ios_voice_port"
+	f := cme00Router(t)
+	emulateBlocks(f, "voice-port")
+	before := f.shows["show running-config"]
+	ts := newTestServer(t, f)
+
+	wantAttrs(t, "imported", ts.read(typ, "1/0/11"), map[string]any{
+		"id": "1/0/11", "port": "1/0/11", "description": nil, "connection_plar": "7891",
+	})
+	wantAttrs(t, "imported PRI", ts.read(typ, "0/0/0:23"), map[string]any{"port": "0/0/0:23", "connection_plar": nil})
+	if got := ts.read(typ, "1/0/12"); got != nil {
+		t.Errorf("voice-port 1/0/12 = %v, want none", got)
+	}
+	_, diags := ts.tryRead(typ, "lobby")
+	wantError(t, "import of a bad id", diags, "must be a voice port")
+
+	ts.apply(typ, nil, map[string]any{"port": "1/0/11", "connection_plar": "7891"})
+	if len(f.config) != 0 {
+		t.Errorf("adopting sent %q", f.config)
+	}
+
+	state := ts.apply(typ, nil, map[string]any{"port": "1/0/1", "description": "Front door", "connection_plar": "25"})
+	state = ts.apply(typ, state, map[string]any{"port": "1/0/1", "description": "Back door", "connection_plar": "26"})
+	state = ts.apply(typ, state, map[string]any{"port": "1/0/1", "connection_plar": "26"})
+	wantAttrs(t, "updated", ts.read(typ, "1/0/1"), map[string]any{"description": nil, "connection_plar": "26"})
+	ts.apply(typ, state, nil)
+	ts.apply(typ, state, nil)
+	if want := []string{
+		"voice-port 1/0/1\ndescription Front door\nconnection plar 25",
+		"voice-port 1/0/1\ndescription Back door\nconnection plar 26",
+		"voice-port 1/0/1\nno description",
+		"voice-port 1/0/1\nno connection plar 26",
+	}; !slices.Equal(f.config, want) {
+		t.Errorf("sent %q, want %q", f.config, want)
+	}
+	if f.shows["show running-config"] != before {
+		t.Error("the rest of the running config changed")
+	}
+}
+
+// A port the hardware does not have is never entered, and one that went
+// away can be destroyed.
+func TestVoicePortMissing(t *testing.T) {
+	const typ = "ios_voice_port"
+	f := cme00Router(t)
+	emulateBlocks(f, "voice-port")
+	ts := newTestServer(t, f)
+	_, diags := ts.tryApply(typ, nil, map[string]any{"port": "1/0/12", "connection_plar": "25"})
+	wantError(t, "create", diags, "has no voice-port 1/0/12")
+	ts.apply(typ, ts.object(ts.resourceType(typ), map[string]any{"id": "1/0/12", "port": "1/0/12"}), nil)
+	if len(f.config) != 0 {
+		t.Errorf("sent %q", f.config)
+	}
+}

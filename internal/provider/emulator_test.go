@@ -13,7 +13,7 @@ import (
 // first word, and "no" removes a setting or, at the top, a block. A
 // "button" line is merged with the buttons the block has.
 // Blocks are printed as IOS prints them: an ephone has two spaces before
-// its tag, a "dial-peer voice" one.
+// its tag, a "dial-peer voice" and a "voice-port" one.
 //
 // "session target" and "session protocol" are settings of their own, and
 // "vad" is on unless "no vad" is printed. "no forward-digits" does not
@@ -23,7 +23,7 @@ import (
 func emulateBlocks(f *fakeRouter, keyword string) {
 	kw := strings.Fields(keyword)
 	gap := "  "
-	if len(kw) > 1 {
+	if len(kw) > 1 || keyword == "voice-port" {
 		gap = " "
 	}
 	enters := func(w []string) bool { return len(w) > len(kw) && slices.Equal(w[:len(kw)], kw) }

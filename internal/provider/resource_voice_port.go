@@ -1,0 +1,192 @@
+package provider
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	"github.com/the-maldridge/terraform-provider-ios/internal/client"
+)
+
+var (
+	_ resource.ResourceWithConfigure   = (*voicePortResource)(nil)
+	_ resource.ResourceWithImportState = (*voicePortResource)(nil)
+)
+
+type voicePortResource struct {
+	cfg *Config
+}
+
+type voicePortModel struct {
+	ID             types.String `tfsdk:"id"`
+	Port           types.String `tfsdk:"port"`
+	Description    types.String `tfsdk:"description"`
+	ConnectionPLAR types.String `tfsdk:"connection_plar"`
+}
+
+// NewVoicePortResource returns the ios_voice_port resource.
+func NewVoicePortResource() resource.Resource {
+	return &voicePortResource{}
+}
+
+func (r *voicePortResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = req.ProviderTypeName + "_voice_port"
+}
+
+func (r *voicePortResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	resp.Schema = schema.Schema{
+		Description: "Manages the settings of a voice port (`voice-port`): an analog port, or the one a PRI has. " +
+			"The hardware makes the ports, so creating this resource takes over a port that must already be there, and destroying it clears the settings below. " +
+			"Settings this resource does not have, such as `cptone`, are left as they are. " +
+			"The number that rings an analog phone is not set here but with `ios_dial_peer_pots`.",
+		Attributes: map[string]schema.Attribute{
+			"id": schema.StringAttribute{
+				Computed:      true,
+				Description:   "The port.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"port": schema.StringAttribute{
+				Required: true,
+				Description: "The port, such as `1/0/0` for an analog port or `0/0/0:23` for a PRI. The `ios_voice_ports` data source lists them. " +
+					"Changing it clears the old port and takes over the new one.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				Validators:    []validator.String{stringFunc{desc: "must be a voice port", check: validateVoicePort}},
+			},
+			"description": schema.StringAttribute{
+				Optional:    true,
+				Description: "A description. Omit it for none.",
+				Validators:  []validator.String{stringFunc{desc: "must be plain text", check: validateText}},
+			},
+			"connection_plar": schema.StringAttribute{
+				Optional: true,
+				Description: "The number called as soon as the phone is lifted, without a dial tone (`connection plar`). Omit it for none. " +
+					"A port with another kind of `connection`, such as `trunk`, is an error.",
+				Validators: []validator.String{stringFunc{desc: "must be a phone number", check: validatePLARNumber}},
+			},
+		},
+	}
+}
+
+func (r *voicePortResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
+	r.cfg = providerConfig(req.ProviderData, &resp.Diagnostics)
+}
+
+func (r *voicePortResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+}
+
+// plarNumberRe is like dnNumberRe without ".": a PLAR number is dialled,
+// not matched.
+var plarNumberRe = regexp.MustCompile(`^\+?[0-9A-D*#]{1,32}$`)
+
+func validatePLARNumber(s string) error {
+	if !plarNumberRe.MatchString(s) {
+		return fmt.Errorf("%q must be 1 to 32 digits, A-D, * or #, with an optional + first", s)
+	}
+	return nil
+}
+
+// write is Create and Update.
+func (r *voicePortResource) write(ctx context.Context, plan tfsdkGetter, state tfsdkSetter) (diags diag.Diagnostics) {
+	var m voicePortModel
+	diags.Append(plan.Get(ctx, &m)...)
+	if diags.HasError() {
+		return diags
+	}
+	desired := client.VoicePort{Port: m.Port.ValueString(), Description: m.Description.ValueString(), ConnectionPLAR: m.ConnectionPLAR.ValueString()}
+	err := useRouter(ctx, r.cfg, func(cl *session) error {
+		return cl.converge(ctx, "voice-port "+desired.Port, func(cfg client.Lines) (string, error) {
+			current, err := client.RunningVoicePort(cfg, desired.Port)
+			if err != nil {
+				return "", err
+			}
+			if current == nil {
+				return "", fmt.Errorf("ios: the router has no voice-port %s; ports come with the hardware, and a PRI's with the pri-group of its controller", desired.Port)
+			}
+			return client.BuildVoicePortConfig(*current, desired), nil
+		})
+	})
+	if err != nil {
+		diags.AddError("Error writing voice port", err.Error())
+		return diags
+	}
+	m.ID = m.Port
+	diags.Append(state.Set(ctx, &m)...)
+	return diags
+}
+
+func (r *voicePortResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	resp.Diagnostics.Append(r.write(ctx, req.Plan, &resp.State)...)
+}
+
+func (r *voicePortResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	resp.Diagnostics.Append(r.write(ctx, req.Plan, &resp.State)...)
+}
+
+func (r *voicePortResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var id types.String
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &id)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	var p *client.VoicePort
+	// An import takes the id as the user typed it.
+	err := validateVoicePort(id.ValueString())
+	if err == nil {
+		err = useRouter(ctx, r.cfg, func(cl *session) error {
+			cfg, err := cl.runningConfig(ctx)
+			if err != nil {
+				return err
+			}
+			p, err = client.RunningVoicePort(cfg, id.ValueString())
+			return err
+		})
+	}
+	if err != nil {
+		resp.Diagnostics.AddError("Error reading voice port", err.Error())
+		return
+	}
+	if p == nil {
+		resp.State.RemoveResource(ctx)
+		return
+	}
+	m := voicePortModel{
+		ID:             types.StringValue(p.Port),
+		Port:           types.StringValue(p.Port),
+		Description:    stringOrNull(p.Description),
+		ConnectionPLAR: stringOrNull(p.ConnectionPLAR),
+	}
+	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
+}
+
+// Delete clears the settings. A port that is gone, with its card or its
+// pri-group, has none left.
+func (r *voicePortResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var id types.String
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &id)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	port := id.ValueString()
+	err := useRouter(ctx, r.cfg, func(cl *session) error {
+		return cl.converge(ctx, "voice-port "+port, func(cfg client.Lines) (string, error) {
+			current, err := client.RunningVoicePort(cfg, port)
+			if err != nil || current == nil {
+				return "", err
+			}
+			return client.BuildVoicePortConfig(*current, client.VoicePort{Port: port}), nil
+		})
+	})
+	if err != nil {
+		resp.Diagnostics.AddError("Error clearing voice port", err.Error())
+	}
+}

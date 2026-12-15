@@ -249,6 +249,7 @@ func (p *iosProvider) Resources(context.Context) []func() resource.Resource {
 		NewEphoneDNResource,
 		NewEphoneResource,
 		NewHostnameResource,
+		NewVoicePortResource,
 	}
 }
 
