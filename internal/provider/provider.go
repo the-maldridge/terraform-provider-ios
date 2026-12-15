@@ -258,6 +258,7 @@ func (p *iosProvider) Resources(context.Context) []func() resource.Resource {
 		NewTelephonyServiceResource,
 		NewTFTPServerFileResource,
 		NewVoicePortResource,
+		NewVoiceServiceVoIPResource,
 	}
 }
 

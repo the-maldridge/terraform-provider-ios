@@ -19,6 +19,7 @@ Resources:
 - `ios_telephony_service`: the settings of CME, the phone system.
 - `ios_tftp_server_file`: a file the router serves over TFTP.
 - `ios_voice_port`: the description and automatic number of an analog or PRI port.
+- `ios_voice_service_voip`: who may place VoIP calls, which calls connect, and the interfaces SIP uses.
 
 Actions (Terraform 1.14 or later):
 

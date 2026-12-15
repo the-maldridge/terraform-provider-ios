@@ -52,7 +52,7 @@ because they are small and prove the stack.
 | `voice-port 1/0/N` + `connection plar N` | `ios_voice_port` | Adopts a hardware port (like `fastiron_interface`): `connection_plar`, `description`, later `shutdown`, `caller-id`. Destroy clears them. |
 | `tftp-server flash:FILE [alias NAME]` | `ios_tftp_server_file` | One per file and alias: `file`, `alias`, `access_list`. Phone firmware and the desktops list depend on these. |
 | `telephony-service` | `ios_telephony_service` | Singleton: `max_ephones`, `max_dn`, `source_address`/`source_port`, `system_message`, `cnf_file_location`, `cnf_file_type`, `time_zone`, `max_conferences`/`conference_gain`, `transfer_system`. The `create cnf-files version-stamp` line is written by the router: ignore it. |
-| `voice service voip` | `ios_voice_service_voip` | Singleton: `trusted_ipv4` set, `allow_connections` set (`sip to sip`, ...), SIP `bind_control_interface`, `bind_media_interface`. |
+| `voice service voip` | `ios_voice_service_voip` | Singleton: `trusted_addresses` set, `allow_connections` set (`sip to sip`, ...), SIP `bind_control_interface`, `bind_media_interface`. |
 | | data source `ios_ephones` | `show ephone summary`: tag, MAC, IP, registration state, primary DN, so configurations can check phones. |
 | | data source `ios_voice_ports` | `show voice port summary`: port, type (FXS/PRI), state. |
 

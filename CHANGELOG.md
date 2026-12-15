@@ -19,3 +19,4 @@
 - `ios_application_service` resource.
 - `ios_tftp_server_file` resource.
 - `ios_telephony_service` resource.
+- `ios_voice_service_voip` resource.
