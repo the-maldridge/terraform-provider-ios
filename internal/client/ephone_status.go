@@ -23,14 +23,16 @@ type EphoneStatus struct {
 }
 
 // A phone is a header line, then a line with primary_dn and one with
-// the address, which may be followed by a "*":
+// the address. An unregistered phone, then a registered one's address:
 //
 //	ephone-1[0] Mac:0011.2233.4455 TCP socket:[-1] activeLine:0 whisperLine:0 UNREGISTERED
 //	mediaActive:0 ... debug:0  primary_dn: 1*
 //	IP:0.0.0.0* Unknown 0  keepalive 0   music 0
 //
-// VERIFY: cme00 had no phone registered when it was recorded, so the
-// other states, and what may follow them, are from Cisco documentation.
+//	IP:192.0.2.18 * 7911  keepalive 3   music 0  1:7
+//
+// Both are as cme00 prints them. VERIFY: DECEASED is from Cisco
+// documentation.
 var (
 	ephoneHeadRe  = regexp.MustCompile(`^ephone-(\d+)\[\d+\] Mac:([0-9A-Fa-f]{4}(?:\.[0-9A-Fa-f]{4}){2}) .*\b(REGISTERED|UNREGISTERED|DECEASED)\b`)
 	ephoneDNRe    = regexp.MustCompile(`\bprimary_dn:\s*(\d+)`)

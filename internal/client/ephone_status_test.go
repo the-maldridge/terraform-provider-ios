@@ -22,19 +22,20 @@ func TestParseShowEphoneSummary(t *testing.T) {
 	}
 }
 
-// The phones here are SYNTHETIC: no recording has one registered.
+// The registered phone is as cme00 printed it on 2026-12-14, after the
+// fixture was recorded; the broken forms are made from it.
 func TestParseShowEphoneSummaryStates(t *testing.T) {
 	const (
-		head  = "ephone-3[2] Mac:0011.2233.4455 TCP socket:[1] activeLine:0 whisperLine:0 REGISTERED in SCCP ver 11/9\n"
+		head  = "ephone-7[6] Mac:FCFB.FB10.BEC9 TCP socket:[1] activeLine:0 whisperLine:0 REGISTERED\n"
 		media = "mediaActive:0 whisper_mediaActive:0 startMedia:0 offhook:0 ringing:0 reset:0 reset_sent:0 debug:0  primary_dn: 7*\n"
-		ip    = "IP:192.0.2.30 7960  keepalive 28 music 0\n"
-		total = "Max 42, Registered 1, Unregistered 0, Deceased 0 High Water Mark 1, Sockets 1\n"
+		ip    = "IP:172.16.34.18 * 7911  keepalive 3   music 0  1:7 \n"
+		total = "Max 42, Registered 1, Unregistered 16, Deceased 0 High Water Mark 43, Sockets 1\n"
 	)
 	phones, err := ParseShowEphoneSummary("\nhairpin_block:\n" + head + media + ip + "\n" + total)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (EphoneStatus{3, "0011.2233.4455", "REGISTERED", "192.0.2.30", 7}); len(phones) != 1 || phones[0] != want {
+	if want := (EphoneStatus{7, "FCFB.FB10.BEC9", "REGISTERED", "172.16.34.18", 7}); len(phones) != 1 || phones[0] != want {
 		t.Errorf("got %+v, want %+v", phones, want)
 	}
 	if phones, err = ParseShowEphoneSummary(total); err != nil || phones == nil || len(phones) != 0 {
@@ -44,7 +45,7 @@ func TestParseShowEphoneSummaryStates(t *testing.T) {
 		"empty":         "",
 		"error":         "% Invalid input detected at '^' marker.\n",
 		"no totals":     head + media + ip,
-		"header cut":    "ephone-3[2] Mac:0011.2233.4455 TCP sock\n" + total,
+		"header cut":    "ephone-7[6] Mac:FCFB.FB10.BEC9 TCP sock\n" + total,
 		"unknown state": strings.Replace(head, "REGISTERED", "PONDERING", 1) + media + ip + total,
 		"no address":    head + media + head + media + ip + total,
 		"address cut":   head + media + "IP:\n" + total,
