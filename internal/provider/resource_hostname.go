@@ -95,29 +95,15 @@ func readHostname(ctx context.Context, cl *session) (string, error) {
 	return client.RunningHostname(cfg)
 }
 
-// setHostname makes the hostname name ("" for the default) and reads it
-// back: IOS answers some names it does not take with no more than a
-// warning.
+// setHostname makes the hostname name; "" for the default.
 func setHostname(ctx context.Context, cl *session, name string) error {
-	current, err := readHostname(ctx, cl)
-	if err != nil {
-		return err
-	}
-	change := client.BuildHostnameConfig(current, name)
-	if change == "" {
-		return nil
-	}
-	if err := cl.SendConfig(ctx, change); err != nil {
-		return err
-	}
-	got, err := readHostname(ctx, cl)
-	if err != nil {
-		return fmt.Errorf("reading the hostname back: %w", err)
-	}
-	if client.BuildHostnameConfig(got, name) != "" {
-		return fmt.Errorf("ios: the hostname is %q after %q", got, change)
-	}
-	return nil
+	return cl.converge(ctx, "the hostname", func(cfg client.Lines) (string, error) {
+		current, err := client.RunningHostname(cfg)
+		if err != nil {
+			return "", err
+		}
+		return client.BuildHostnameConfig(current, name), nil
+	})
 }
 
 // write is Create and Update.

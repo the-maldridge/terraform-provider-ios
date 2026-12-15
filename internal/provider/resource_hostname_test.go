@@ -66,7 +66,7 @@ func TestHostnameResourceNotApplied(t *testing.T) {
 	prior := ts.apply("ios_hostname", nil, map[string]any{"hostname": "cme00"})
 	for name, config := range map[string]map[string]any{"rename": {"hostname": "cme01"}, "destroy": nil} {
 		_, diags := ts.tryApply("ios_hostname", prior, config)
-		wantError(t, name, diags, `the hostname is "cme00"`)
+		wantError(t, name, diags, "did not take the change to the hostname")
 	}
 }
 

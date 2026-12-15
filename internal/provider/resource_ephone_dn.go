@@ -129,14 +129,6 @@ func tagFromID(id types.String) (int, error) {
 	return tag, nil
 }
 
-func readEphoneDN(ctx context.Context, cl *session, tag int) (*client.EphoneDN, error) {
-	cfg, err := cl.runningConfig(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return client.RunningEphoneDN(cfg, tag)
-}
-
 // write is Create and Update. A create that failed half way leaves an
 // ephone-dn the next apply adopts.
 func (r *ephoneDNResource) write(ctx context.Context, plan tfsdkGetter, state tfsdkSetter) (diags diag.Diagnostics) {
@@ -147,25 +139,13 @@ func (r *ephoneDNResource) write(ctx context.Context, plan tfsdkGetter, state tf
 	}
 	desired := client.EphoneDN{Tag: int(m.Tag.ValueInt64()), Number: m.Number.ValueString(), Name: m.Name.ValueString()}
 	err := useRouter(ctx, r.cfg, func(cl *session) error {
-		current, err := readEphoneDN(ctx, cl, desired.Tag)
-		if err != nil {
-			return err
-		}
-		change := client.BuildEphoneDNConfig(current, desired)
-		if change == "" {
-			return nil
-		}
-		if err := cl.SendConfig(ctx, change); err != nil {
-			return err
-		}
-		got, err := readEphoneDN(ctx, cl, desired.Tag)
-		if err != nil {
-			return fmt.Errorf("reading ephone-dn %d back: %w", desired.Tag, err)
-		}
-		if rest := client.BuildEphoneDNConfig(got, desired); rest != "" {
-			return fmt.Errorf("ios: the router did not take all of ephone-dn %d; still missing: %q", desired.Tag, rest)
-		}
-		return nil
+		return cl.converge(ctx, fmt.Sprintf("ephone-dn %d", desired.Tag), func(cfg client.Lines) (string, error) {
+			current, err := client.RunningEphoneDN(cfg, desired.Tag)
+			if err != nil {
+				return "", err
+			}
+			return client.BuildEphoneDNConfig(current, desired), nil
+		})
 	})
 	if err != nil {
 		diags.AddError("Error writing ephone-dn", err.Error())
@@ -194,7 +174,11 @@ func (r *ephoneDNResource) Read(ctx context.Context, req resource.ReadRequest, r
 	tag, err := tagFromID(m.ID)
 	if err == nil {
 		err = useRouter(ctx, r.cfg, func(cl *session) error {
-			dn, err = readEphoneDN(ctx, cl, tag)
+			cfg, err := cl.runningConfig(ctx)
+			if err != nil {
+				return err
+			}
+			dn, err = client.RunningEphoneDN(cfg, tag)
 			return err
 		})
 	}
@@ -224,20 +208,9 @@ func (r *ephoneDNResource) Delete(ctx context.Context, req resource.DeleteReques
 	tag, err := tagFromID(m.ID)
 	if err == nil {
 		err = useRouter(ctx, r.cfg, func(cl *session) error {
-			dn, err := readEphoneDN(ctx, cl, tag)
-			if err != nil || dn == nil {
-				return err
-			}
-			if err := cl.SendConfig(ctx, client.BuildEphoneDNDelete(tag)); err != nil {
-				return err
-			}
-			if dn, err = readEphoneDN(ctx, cl, tag); err != nil {
-				return fmt.Errorf("checking ephone-dn %d is gone: %w", tag, err)
-			}
-			if dn != nil {
-				return fmt.Errorf("ios: ephone-dn %d is still there after %q", tag, client.BuildEphoneDNDelete(tag))
-			}
-			return nil
+			return cl.converge(ctx, fmt.Sprintf("ephone-dn %d", tag), func(cfg client.Lines) (string, error) {
+				return client.BuildBlockDelete(cfg, "ephone-dn", tag)
+			})
 		})
 	}
 	if err != nil {

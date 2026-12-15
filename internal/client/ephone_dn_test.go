@@ -83,7 +83,4 @@ func TestBuildEphoneDNConfig(t *testing.T) {
 			t.Errorf("%s: got %q, want %q", name, got, tc.want)
 		}
 	}
-	if got := BuildEphoneDNDelete(5); got != "no ephone-dn 5" {
-		t.Errorf("delete: %q", got)
-	}
 }

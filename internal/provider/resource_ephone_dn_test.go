@@ -79,12 +79,14 @@ func TestEphoneDNResource(t *testing.T) {
 
 // A router that takes the commands but does nothing fails the apply.
 func TestEphoneDNResourceNotApplied(t *testing.T) {
-	ts := newTestServer(t, cme00Router(t))
+	f := cme00Router(t)
+	f.reply = "not today"
+	ts := newTestServer(t, f)
 	_, diags := ts.tryApply("ios_ephone_dn", nil, map[string]any{"dn_tag": 20, "number": "7821"})
-	wantError(t, "create", diags, "did not take all of ephone-dn 20")
+	wantError(t, "create", diags, `did not take the change to ephone-dn 20; still to do: "ephone-dn 20\nnumber 7821"; it answered: not today`)
 	prior := ts.apply("ios_ephone_dn", nil, map[string]any{"dn_tag": 7, "number": "7806"})
 	_, diags = ts.tryApply("ios_ephone_dn", prior, nil)
-	wantError(t, "destroy", diags, "still there")
+	wantError(t, "destroy", diags, `still to do: "no ephone-dn 7"`)
 }
 
 // A setting the resource would overwrite is an error, not a change.

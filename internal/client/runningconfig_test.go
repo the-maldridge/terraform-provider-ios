@@ -269,3 +269,12 @@ func TestRunningConfigBanner(t *testing.T) {
 		t.Errorf("got:\n%swant:\n%s", got, want)
 	}
 }
+
+func TestBuildBlockDelete(t *testing.T) {
+	cfg := cme00Config(t)
+	for tag, want := range map[int]string{5: "no ephone-dn 5", 18: ""} {
+		if got, err := BuildBlockDelete(cfg, "ephone-dn", tag); err != nil || got != want {
+			t.Errorf("%d: %q, %v, want %q", tag, got, err, want)
+		}
+	}
+}

@@ -41,7 +41,8 @@ const (
 // so tests can substitute a fake router.
 type routerClient interface {
 	Show(ctx context.Context, command string) (string, error)
-	SendConfig(ctx context.Context, input string) error
+	// SendConfig also returns what the router said to the lines.
+	SendConfig(ctx context.Context, input string) (string, error)
 	// Prompt returns the current prompt; used to check an idle session is
 	// alive and back in privileged exec before reusing it.
 	Prompt(ctx context.Context) (string, error)
@@ -244,16 +245,56 @@ func (s *session) invalidate() {
 	s.st.cache = nil
 }
 
-// SendConfig sends configuration to the router.
-func (s *session) SendConfig(ctx context.Context, input string) error {
+// SendConfig sends configuration to the router, and returns what the
+// router said to it. Resources use converge instead.
+func (s *session) SendConfig(ctx context.Context, input string) (string, error) {
 	s.invalidate()
 	s.st.unsaved = true
 	cl, err := s.conn(ctx)
 	if err != nil {
-		return err
+		return "", err
 	}
 	tflog.Debug(ctx, "ios: sending config", map[string]any{"config": redactConfig(input)})
-	return s.fail(cl.SendConfig(ctx, input))
+	said, err := cl.SendConfig(ctx, input)
+	if err == nil && said != "" {
+		tflog.Info(ctx, "ios: the router answered a change", map[string]any{"answer": said})
+	}
+	return said, s.fail(err)
+}
+
+// converge is how a resource changes the router. build compares the
+// running config with what the resource wants and returns the lines
+// that make up the difference, "" for none. converge sends them, reads
+// the config back and asks build again: anything still missing means
+// the router did not take the change, whatever it answered, and is an
+// error. what names the object for that error.
+func (s *session) converge(ctx context.Context, what string, build func(client.Lines) (string, error)) error {
+	cfg, err := s.runningConfig(ctx)
+	if err != nil {
+		return err
+	}
+	change, err := build(cfg)
+	if err != nil || change == "" {
+		return err
+	}
+	said, err := s.SendConfig(ctx, change)
+	if err != nil {
+		return err
+	}
+	if cfg, err = s.runningConfig(ctx); err != nil {
+		return fmt.Errorf("reading %s back: %w", what, err)
+	}
+	rest, err := build(cfg)
+	if err != nil {
+		return fmt.Errorf("reading %s back: %w", what, err)
+	}
+	if rest == "" {
+		return nil
+	}
+	if said == "" {
+		said = "nothing"
+	}
+	return fmt.Errorf("ios: the router did not take the change to %s; still to do: %q; it answered: %s", what, redactConfig(rest), said)
 }
 
 // secretArg matches a secret argument in a config line, with the

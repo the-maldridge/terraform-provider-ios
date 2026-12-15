@@ -361,12 +361,16 @@ func (cl *Client) Prompt(ctx context.Context) (string, error) {
 // ("interface GigabitEthernet0/1", "router ospf 1") stays in
 // configuration mode, whose prompt covers every context.
 //
+// It returns what the router said to the lines, "" when it took them
+// silently as it usually does: IOS refuses some settings in plain words
+// that are not in failures.
+//
 // Returning to privileged exec is best effort: the change has been
 // applied by then and must not be reported as failed. A session left elsewhere fails the provider's probe and is
 // replaced.
-func (cl *Client) SendConfig(ctx context.Context, input string) error {
+func (cl *Client) SendConfig(ctx context.Context, input string) (string, error) {
 	if cl.s == nil {
-		return errors.New("ios: session is not open")
+		return "", errors.New("ios: session is not open")
 	}
 	var lines []string
 	for _, line := range strings.Split(input, "\n") {
@@ -375,7 +379,7 @@ func (cl *Client) SendConfig(ctx context.Context, input string) error {
 		}
 	}
 	if len(lines) == 0 {
-		return errors.New("ios: sending config: empty input")
+		return "", errors.New("ios: sending config: empty input")
 	}
 	results, err := cl.s.SendLines(ctx, ModeConfig, lines)
 	if err != nil {
@@ -384,28 +388,28 @@ func (cl *Client) SendConfig(ctx context.Context, input string) error {
 			// The last result is the rejected line's; err quotes it.
 			results = results[:len(results)-1]
 		}
-		return fmt.Errorf("ios: sending config: %w%s", err, earlierOutput(results))
+		if said := answers(results); said != "" {
+			// A line that enters a context can be refused in words that
+			// are not in failures; the next line then fails in the wrong
+			// context, and only the earlier answer says why.
+			return said, fmt.Errorf("ios: sending config: %w (before that, the router said: %s)", err, said)
+		}
+		return "", fmt.Errorf("ios: sending config: %w", err)
 	}
 	_ = cl.s.Enter(ctx, ModePrivileged)
-	return nil
+	return answers(results), nil
 }
 
-// earlierOutput is what the router said to the lines before the one that
-// failed, for the error message. A line that enters a context can be
-// refused in words that are not in failures; the next line then fails
-// in the wrong context, and only the earlier answer says why. The
-// lines themselves are not quoted: they may hold secrets.
-func earlierOutput(results []*bowden.Result) string {
+// answers joins what the router said to each line, on one line for a
+// message. The lines themselves are left out: they may hold secrets.
+func answers(results []*bowden.Result) string {
 	var said []string
 	for _, r := range results {
 		if out := strings.Join(strings.Fields(r.Output), " "); out != "" {
 			said = append(said, out)
 		}
 	}
-	if len(said) == 0 {
-		return ""
-	}
-	return fmt.Sprintf(" (before that, the router said: %s)", strings.Join(said, "; "))
+	return strings.Join(said, "; ")
 }
 
 // execOptions are the ssh -o settings for cfg. ssh uses the agent and

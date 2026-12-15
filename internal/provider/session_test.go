@@ -34,6 +34,9 @@ type fakeRouter struct {
 	// returned from SendConfig, like a line the router rejects.
 	onConfigErr func(input string) error
 
+	// reply is what the router says to every config.
+	reply string
+
 	// saveErr, if set, fails every Save.
 	saveErr error
 
@@ -94,25 +97,25 @@ func (c *fakeConn) Show(_ context.Context, command string) (string, error) {
 	return out, nil
 }
 
-func (c *fakeConn) SendConfig(_ context.Context, input string) error {
+func (c *fakeConn) SendConfig(_ context.Context, input string) (string, error) {
 	f := c.sw
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if err := c.use(); err != nil {
-		return err
+		return "", err
 	}
 	if err := f.configErr; err != nil {
 		f.configErr = nil
-		return err
+		return "", err
 	}
 	f.config = append(f.config, input)
 	if f.onConfig != nil {
 		f.onConfig(input)
 	}
 	if f.onConfigErr != nil {
-		return f.onConfigErr(input)
+		return "", f.onConfigErr(input)
 	}
-	return nil
+	return f.reply, nil
 }
 
 func (c *fakeConn) Prompt(context.Context) (string, error) {
@@ -204,7 +207,7 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 
 func sendConfig(cfg *Config, input string) error {
 	ctx := context.Background()
-	return useRouter(ctx, cfg, func(s *session) error { return s.SendConfig(ctx, input) })
+	return useRouter(ctx, cfg, func(s *session) error { _, err := s.SendConfig(ctx, input); return err })
 }
 
 func TestSessionCachesShow(t *testing.T) {
@@ -242,7 +245,7 @@ func TestSessionWriteInvalidatesCache(t *testing.T) {
 			return err
 		}
 		f.shows["show running-config"] = "after"
-		if err := s.SendConfig(ctx, "interface Loopback5"); err != nil {
+		if _, err := s.SendConfig(ctx, "interface Loopback5"); err != nil {
 			return err
 		}
 		// The read-back after a write must reach the router.
@@ -500,7 +503,8 @@ func TestValidateIdleTimeout(t *testing.T) {
 func change(t *testing.T, cfg *Config, line string) error {
 	t.Helper()
 	return useRouter(context.Background(), cfg, func(s *session) error {
-		return s.SendConfig(context.Background(), line)
+		_, err := s.SendConfig(context.Background(), line)
+		return err
 	})
 }
 
@@ -558,7 +562,8 @@ func TestSaveConfigLastOfBurstSaves(t *testing.T) {
 		_ = useRouter(context.Background(), cfg, func(s *session) error {
 			close(holding)
 			<-release
-			return s.SendConfig(context.Background(), "interface Loopback1")
+			_, err := s.SendConfig(context.Background(), "interface Loopback1")
+			return err
 		})
 	}()
 	<-holding

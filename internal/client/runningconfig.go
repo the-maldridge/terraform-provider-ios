@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -192,4 +193,16 @@ func readBanner(l *Line, lines []string) (int, error) {
 		}
 	}
 	return 0, fmt.Errorf("ios: the running config stops inside %q", l.Text)
+}
+
+// BuildBlockDelete returns the configuration that removes the block
+// "keyword tag", such as "ephone-dn 5"; "" when there is none. It does
+// not read the block, so one with settings a resource cannot read can
+// still be removed.
+func BuildBlockDelete(cfg Lines, keyword string, tag int) (string, error) {
+	l, err := cfg.One(keyword, strconv.Itoa(tag))
+	if err != nil || l == nil {
+		return "", err
+	}
+	return fmt.Sprintf("no %s %d", keyword, tag), nil
 }

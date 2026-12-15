@@ -84,9 +84,3 @@ func BuildEphoneDNConfig(current *EphoneDN, desired EphoneDN) string {
 	set("name", current.Name, desired.Name)
 	return strings.Join(lines, "\n")
 }
-
-// BuildEphoneDNDelete returns the configuration that removes an
-// ephone-dn.
-func BuildEphoneDNDelete(tag int) string {
-	return fmt.Sprintf("no ephone-dn %d", tag)
-}

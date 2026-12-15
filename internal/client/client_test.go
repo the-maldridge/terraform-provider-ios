@@ -192,8 +192,8 @@ func TestSendConfig(t *testing.T) {
 		cmd("end", "", "rtr1#"),
 		logout(),
 	), func(t *testing.T, ctx context.Context, cl *Client) {
-		if err := cl.SendConfig(ctx, "interface GigabitEthernet0/1\n description uplink\n"); err != nil {
-			t.Fatalf("SendConfig: %v", err)
+		if said, err := cl.SendConfig(ctx, "interface GigabitEthernet0/1\n description uplink\n"); err != nil || said != "" {
+			t.Fatalf("SendConfig = %q, %v", said, err)
 		}
 		closeUsed(t, ctx, cl)
 	})
@@ -205,7 +205,7 @@ func TestSendConfigRejected(t *testing.T) {
 		cmd("configure terminal", "Enter configuration commands, one per line.  End with CNTL/Z.\r\n", "rtr1(config)#"),
 		cmd("interface Bogus0/1", "                    ^\r\n% Invalid input detected at '^' marker.\r\n\r\n", "rtr1(config)#"),
 	), func(t *testing.T, ctx context.Context, cl *Client) {
-		err := cl.SendConfig(ctx, "interface Bogus0/1")
+		_, err := cl.SendConfig(ctx, "interface Bogus0/1")
 		if err == nil || !strings.Contains(err.Error(), "Invalid input") {
 			t.Fatalf("SendConfig = %v, want the router's rejection", err)
 		}
@@ -221,7 +221,7 @@ func TestSendConfigRejectedContext(t *testing.T) {
 		cmd("widget 43", "widget tag is too high\r\n", "rtr1(config)#"),
 		cmd("number 1", "    ^\r\n% Invalid input detected at '^' marker.\r\n\r\n", "rtr1(config)#"),
 	), func(t *testing.T, ctx context.Context, cl *Client) {
-		err := cl.SendConfig(ctx, "widget 43\nnumber 1")
+		_, err := cl.SendConfig(ctx, "widget 43\nnumber 1")
 		const want = "(before that, the router said: widget tag is too high)"
 		if err == nil || !strings.HasSuffix(err.Error(), want) || !strings.Contains(err.Error(), `rejected "number 1"`) {
 			t.Fatalf("SendConfig = %v, want it to end in %s", err, want)
@@ -234,7 +234,7 @@ func TestSendConfigRejectedContext(t *testing.T) {
 
 func TestSendConfigEmpty(t *testing.T) {
 	synthetic(t, "", loginPrivileged(), func(t *testing.T, ctx context.Context, cl *Client) {
-		if err := cl.SendConfig(ctx, " \n"); err == nil {
+		if _, err := cl.SendConfig(ctx, " \n"); err == nil {
 			t.Fatal("SendConfig of nothing succeeded")
 		}
 	})

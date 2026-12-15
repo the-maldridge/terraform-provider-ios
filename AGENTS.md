@@ -95,10 +95,10 @@ As in aoss and fastiron:
    truth. A missing object calls
    `resp.State.RemoveResource`. Read takes identity from `id`, since that
    is all an import sets.
-4. Create and Update compute a minimal delta with
-   `client.Build*Config(current, desired)` and send it with `SendConfig`,
-   one line at a time. Every change is read back, and a change the
-   router did not make fails the apply.
+4. Create, Update and Delete go through `session.converge`: it asks
+   `client.Build*Config(current, desired)` for the minimal delta, sends
+   it one line at a time, reads the config back and asks again. Anything
+   still missing fails the apply, with what the router answered.
 5. Delete is idempotent and re-reads to verify the object is gone.
 6. `save_config` runs `write memory` after the last change of a burst.
 

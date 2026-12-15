@@ -62,7 +62,7 @@ func TestRenameMidSession(t *testing.T) {
 		logout(),
 	)
 	synthetic(t, "", events, func(t *testing.T, ctx context.Context, cl *Client) {
-		if err := cl.SendConfig(ctx, BuildHostnameConfig("rtr1", "edge-2")); err != nil {
+		if _, err := cl.SendConfig(ctx, BuildHostnameConfig("rtr1", "edge-2")); err != nil {
 			t.Fatal(err)
 		}
 		if out, err := cl.Show(ctx, "show clock"); err != nil || !strings.Contains(out, "12:00") {
