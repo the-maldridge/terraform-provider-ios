@@ -340,9 +340,9 @@ VERIFY:
     - A missing script is taken without a word. `param` may warn that
       the parameter "has not been registered"; it is set all the same.
     - Removing a service leaves `service NAME out-bound` in dial peers.
-    VERIFY: that `service NAME` alone enters one that exists, which
-    changing a parameter relies on. If not, every change has to remove
-    and create it.
+    - `service NAME` alone enters one that exists. Changing parameters,
+      changing the script and removing parameters all work that way
+      through Terraform, with clean plans after each.
 15. `tftp-server`: `ios_tftp_server_file`.
 16. `telephony-service`: `ios_telephony_service`.
 17. `voice-service-voip`: `ios_voice_service_voip`.
