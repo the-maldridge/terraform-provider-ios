@@ -256,11 +256,13 @@ func (p *iosProvider) Resources(context.Context) []func() resource.Resource {
 		NewInterfaceResource,
 		NewISDNInterfaceResource,
 		NewISDNSwitchTypeResource,
+		NewManagementServicesResource,
 		NewNetworkClockResource,
 		NewNTPResource,
 		NewStaticRouteResource,
 		NewTelephonyServiceResource,
 		NewTFTPServerFileResource,
+		NewUserResource,
 		NewVoicePortResource,
 		NewVoiceServiceVoIPResource,
 	}

@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/the-maldridge/bowden"
+	"github.com/the-maldridge/bowden/channel"
 	"github.com/the-maldridge/bowden/transcript"
 	"github.com/the-maldridge/bowden/transport"
 	bexec "github.com/the-maldridge/bowden/transport/exec"
@@ -381,7 +382,17 @@ func (cl *Client) SendConfig(ctx context.Context, input string) (string, error) 
 	if len(lines) == 0 {
 		return "", errors.New("ios: sending config: empty input")
 	}
-	results, err := cl.s.SendLines(ctx, ModeConfig, lines)
+	var results []*bowden.Result
+	var err error
+	for _, line := range lines {
+		var r *bowden.Result
+		if r, err = cl.s.Dialog(ctx, ModeConfig, line, cl.questions(line)...); r != nil {
+			results = append(results, r)
+		}
+		if err != nil {
+			break
+		}
+	}
 	if err != nil {
 		var rejected *bowden.RejectedError
 		if errors.As(err, &rejected) && len(results) > 0 {
@@ -398,6 +409,22 @@ func (cl *Client) SendConfig(ctx context.Context, input string) (string, error) 
 	}
 	_ = cl.s.Enter(ctx, ModePrivileged)
 	return answers(results), nil
+}
+
+// confirm is how IOS ends a question that Enter says yes to.
+var confirm = channel.Contains(`\[confirm\]`)
+
+// questions are the answers to what the router may ask about a line of
+// configuration. Only a line known to be asked about has any: agreeing
+// to a question nobody expected could do harm.
+func (cl *Client) questions(line string) []channel.Step {
+	if strings.HasPrefix(line, "no username ") {
+		// "This operation will remove all username related
+		// configurations with same name.", "Do you want to continue?
+		// [confirm]". One key answers it. VERIFY.
+		return []channel.Step{{Name: "remove the user", When: confirm, Send: cl.newline(), Raw: true}}
+	}
+	return nil
 }
 
 // answers joins what the router said to each line, on one line for a

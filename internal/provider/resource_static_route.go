@@ -73,7 +73,7 @@ func (r *staticRouteResource) Schema(_ context.Context, _ resource.SchemaRequest
 				Computed:    true,
 				Default:     int64default.StaticInt64(client.DefaultRouteDistance),
 				Description: "The administrative distance, from 1 to 255. Of several routes to a network the router uses the one with the lowest. Defaults to 1.",
-				Validators:  []validator.Int64{routeDistance{}},
+				Validators:  []validator.Int64{between{1, 255}},
 			},
 			"name": schema.StringAttribute{
 				Optional:    true,
@@ -109,22 +109,6 @@ func validateNetwork(s string) error {
 		return fmt.Errorf("%q has bits set beyond its length; the network is %s", s, p.Masked())
 	}
 	return nil
-}
-
-type routeDistance struct{}
-
-var _ validator.Int64 = routeDistance{}
-
-func (routeDistance) Description(context.Context) string         { return "must be from 1 to 255" }
-func (routeDistance) MarkdownDescription(context.Context) string { return "must be from 1 to 255" }
-
-func (routeDistance) ValidateInt64(_ context.Context, req validator.Int64Request, resp *validator.Int64Response) {
-	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
-		return
-	}
-	if n := req.ConfigValue.ValueInt64(); n < 1 || n > 255 {
-		resp.Diagnostics.AddAttributeError(req.Path, "Invalid value", fmt.Sprintf("%s must be from 1 to 255 (got %d)", req.Path, n))
-	}
 }
 
 // write is Create and Update.

@@ -256,6 +256,10 @@ func (s *session) SendConfig(ctx context.Context, input string) (string, error) 
 	}
 	tflog.Debug(ctx, "ios: sending config", map[string]any{"config": redactConfig(input)})
 	said, err := cl.SendConfig(ctx, input)
+	if err != nil {
+		// It quotes the line that was refused.
+		err = redactedError{err}
+	}
 	if err == nil && said != "" {
 		tflog.Info(ctx, "ios: the router answered a change", map[string]any{"answer": said})
 	}
@@ -324,6 +328,12 @@ func redactConfig(input string) string {
 		return sm[1] + sm[2] + sm[3] + "<redacted>"
 	})
 }
+
+// redactedError is an error whose text has been through redactConfig.
+type redactedError struct{ error }
+
+func (e redactedError) Error() string { return redactConfig(e.error.Error()) }
+func (e redactedError) Unwrap() error { return e.error }
 
 // save writes the running config to the startup config. A session
 // broken by fn is replaced first: the changes it made are on the router

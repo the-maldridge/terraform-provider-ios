@@ -1,0 +1,88 @@
+package client
+
+import (
+	"strconv"
+	"strings"
+)
+
+// What SSH does when the configuration does not say. VERIFY: from Cisco
+// documentation; cme00 has both set.
+const (
+	DefaultSSHTimeout = 120
+	DefaultSSHRetries = 3
+)
+
+// ManagementServices are the ways to manage the router over the network.
+// In a desired one, nil leaves the setting as it is.
+type ManagementServices struct {
+	// SSHVersion is nil for a router that takes 1 and 2.
+	SSHVersion *int
+	// SSHTimeout is in seconds, and is for logging in only.
+	SSHTimeout, SSHRetries *int
+	SCP, HTTP, HTTPS       *bool
+}
+
+// RunningManagementServices returns the settings; only SSHVersion may be
+// nil.
+func RunningManagementServices(cfg Lines) (ManagementServices, error) {
+	timeout, retries := DefaultSSHTimeout, DefaultSSHRetries
+	m := ManagementServices{SSHTimeout: &timeout, SSHRetries: &retries}
+	for _, s := range []struct {
+		keywords string
+		value    **int
+	}{{"ip ssh version", &m.SSHVersion}, {"ip ssh time-out", &m.SSHTimeout}, {"ip ssh authentication-retries", &m.SSHRetries}} {
+		l, err := cfg.One(s.keywords)
+		if err != nil {
+			return m, err
+		}
+		if l == nil {
+			continue
+		}
+		n, err := strconv.Atoi(l.After(3))
+		if err != nil {
+			return m, halfRead(l.Text)
+		}
+		*s.value = &n
+	}
+	for _, s := range []struct {
+		line  string
+		value **bool
+	}{{"ip scp server enable", &m.SCP}, {"ip http server", &m.HTTP}, {"ip http secure-server", &m.HTTPS}} {
+		// A service that is off has a "no" line, or none at all.
+		l, err := cfg.One(s.line)
+		if err != nil {
+			return m, err
+		}
+		on := l != nil
+		*s.value = &on
+	}
+	return m, nil
+}
+
+// BuildManagementServicesConfig returns the configuration that takes the
+// settings from current to desired; "" when there is nothing to change.
+// Nothing it returns turns SSH off.
+func BuildManagementServicesConfig(current, desired ManagementServices) string {
+	var lines []string
+	number := func(line string, from, to *int) {
+		if to != nil && (from == nil || *from != *to) {
+			lines = append(lines, line+" "+strconv.Itoa(*to))
+		}
+	}
+	number("ip ssh version", current.SSHVersion, desired.SSHVersion)
+	number("ip ssh time-out", current.SSHTimeout, desired.SSHTimeout)
+	number("ip ssh authentication-retries", current.SSHRetries, desired.SSHRetries)
+	service := func(line string, from, to *bool) {
+		if to == nil || from != nil && *from == *to {
+			return
+		}
+		if !*to {
+			line = "no " + line
+		}
+		lines = append(lines, line)
+	}
+	service("ip scp server enable", current.SCP, desired.SCP)
+	service("ip http server", current.HTTP, desired.HTTP)
+	service("ip http secure-server", current.HTTPS, desired.HTTPS)
+	return strings.Join(lines, "\n")
+}

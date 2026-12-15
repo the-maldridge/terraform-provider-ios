@@ -21,3 +21,4 @@
 - `ios_telephony_service` resource.
 - `ios_voice_service_voip` resource.
 - `ios_interface`, `ios_static_route`, `ios_ntp` and `ios_domain_name` resources.
+- `ios_user` and `ios_management_services` resources.
