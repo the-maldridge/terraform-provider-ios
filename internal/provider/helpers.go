@@ -49,6 +49,23 @@ func (v stringFunc) ValidateString(_ context.Context, req validator.StringReques
 	}
 }
 
+// positive is an int64 validator for tags, which count from 1.
+type positive struct{}
+
+var _ validator.Int64 = positive{}
+
+func (positive) Description(context.Context) string         { return "must be 1 or more" }
+func (positive) MarkdownDescription(context.Context) string { return "must be 1 or more" }
+
+func (positive) ValidateInt64(_ context.Context, req validator.Int64Request, resp *validator.Int64Response) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	if n := req.ConfigValue.ValueInt64(); n < 1 {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid value", fmt.Sprintf("%s must be 1 or more (got %d)", req.Path, n))
+	}
+}
+
 // stringOrNull is null for "", which parsers use for a value the router
 // did not print.
 func stringOrNull(s string) types.String {

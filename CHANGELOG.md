@@ -9,3 +9,4 @@
 - `ios_voice_ports` data source.
 - `ios_ephones` data source.
 - `ios_hostname` resource.
+- `ios_ephone_dn` resource.

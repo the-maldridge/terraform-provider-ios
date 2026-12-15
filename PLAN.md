@@ -246,7 +246,10 @@ VERIFY:
    hostname` leaves a `hostname Router` line or none (both are handled);
    SSH after a rename, a save and a reload; how a long name is cut short
    in the prompts.
-7. `ephone-dn`: `ios_ephone_dn`.
+7. `ephone-dn`: `ios_ephone_dn` written and tested offline; not yet on
+   hardware. VERIFY on cme00: that `no ephone-dn N` asks nothing; what
+   a tag over `max-dn` answers; how a name with spaces is printed; that
+   `number X` replaces a number; what removing a DN a button uses does.
 8. `ephone`: `ios_ephone`, referencing DNs.
 9. `action-ephone-reload`: the `ios_ephone_reload` action, and the
    provider's `ProviderWithActions` plumbing.

@@ -5,6 +5,7 @@ A Terraform provider for Cisco IOS routers, driven over SSH with
 
 Resources:
 
+- `ios_ephone_dn`: an extension of CME, its number and name.
 - `ios_hostname`: the router's hostname.
 
 Data sources:
