@@ -175,7 +175,7 @@ func t1Choice(desc, def, other string) schema.StringAttribute {
 
 var (
 	controllerRe  = regexp.MustCompile(`^\d+(/\d+){1,2}$`)
-	cableLengthRe = regexp.MustCompile(`^(short (110|220|330|440|550|660)|long (0db|-7\.5db|-15db|-22\.5db))$`)
+	cableLengthRe = regexp.MustCompile(`^(short ([1-9]\d?|[1-5]\d\d|6[0-5]\d|660)|long (0db|-7\.5db|-15db|-22\.5db))$`)
 )
 
 func validateController(s string) error {
@@ -185,9 +185,11 @@ func validateController(s string) error {
 	return nil
 }
 
+// validateCableLength takes any short length: which ones there are
+// depends on the card, and the router says.
 func validateCableLength(s string) error {
 	if !cableLengthRe.MatchString(s) {
-		return fmt.Errorf("%q must be \"short\" and 110, 220, 330, 440, 550 or 660, or \"long\" and 0db, -7.5db, -15db or -22.5db", s)
+		return fmt.Errorf("%q must be \"short\" and a length up to 660 feet, or \"long\" and 0db, -7.5db, -15db or -22.5db", s)
 	}
 	return nil
 }

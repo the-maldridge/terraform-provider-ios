@@ -266,7 +266,7 @@ func TestTrunkValidators(t *testing.T) {
 		ok, bad []string
 	}{
 		"controller":  {validateController, []string{"0/0/0", "1/0"}, []string{"", "0", "T1 0/0/0", "0/0/0:23"}},
-		"cablelength": {validateCableLength, []string{"short 110", "long -7.5db"}, []string{"", "short", "short 100", "long 110", "short 110 "}},
+		"cablelength": {validateCableLength, []string{"short 110", "short 600", "long -7.5db"}, []string{"", "short", "short 0", "short 661", "long 110", "short 110 "}},
 		"timeslots":   {validateTimeslots, []string{"1-4,24", "1-24", "23-24", "3,5,24"}, []string{"", "24", "1-4", "1,2,24", "5-3", "1-23,24", "1-24 service mgcp"}},
 		"interface":   {validateISDNInterface, []string{"Serial0/0/0:23", "Serial1/0:15"}, []string{"", "0/0/0:23", "Serial0/0/0", "serial0/0/0:23"}},
 	} {

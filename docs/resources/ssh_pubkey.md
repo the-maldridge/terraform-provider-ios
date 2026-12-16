@@ -4,14 +4,14 @@ page_title: "ios_ssh_pubkey Resource - terraform-provider-ios"
 subcategory: ""
 description: |-
   Manages a public key a user can log in with over SSH (ip ssh pubkey-chain). Give the key as OpenSSH has it: the router keeps only a hash, which the provider works out. A user can have several keys, each with a resource of its own; keys without one are left alone. Creating one that the router already has adopts it. After a user's last key is removed, the router keeps an empty entry for the user in its key list, which does nothing.
-  A provider that has no password refuses to remove the key it logs in with.
+  Removing the key the provider logs in with is not refused, and can lock it out.
 ---
 
 # ios_ssh_pubkey (Resource)
 
 Manages a public key a user can log in with over SSH (`ip ssh pubkey-chain`). Give the key as OpenSSH has it: the router keeps only a hash, which the provider works out. A user can have several keys, each with a resource of its own; keys without one are left alone. Creating one that the router already has adopts it. After a user's last key is removed, the router keeps an empty entry for the user in its key list, which does nothing.
 
-A provider that has no `password` refuses to remove the key it logs in with.
+**Removing the key the provider logs in with is not refused**, and can lock it out.
 
 ## Example Usage
 

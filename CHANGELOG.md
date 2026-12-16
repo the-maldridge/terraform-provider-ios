@@ -56,3 +56,4 @@
   where it used to stay as the router had it. After an import, write out
   every setting to keep, or the next apply removes it. `secret_hash` of
   `ios_user` is the exception: IOS cannot take a secret away alone.
+- `ios_controller_t1` takes any short `cablelength` up to 660 feet.

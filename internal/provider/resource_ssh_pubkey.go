@@ -50,7 +50,7 @@ func (r *sshPubkeyResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			"A user can have several keys, each with a resource of its own; keys without one are left alone. " +
 			"Creating one that the router already has adopts it. " +
 			"After a user's last key is removed, the router keeps an empty entry for the user in its key list, which does nothing.\n\n" +
-			"A provider that has no `password` refuses to remove the key it logs in with.",
+			"**Removing the key the provider logs in with is not refused**, and can lock it out.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:    true,
