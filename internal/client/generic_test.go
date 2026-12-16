@@ -125,8 +125,8 @@ func TestDomainName(t *testing.T) {
 func TestRunningInterface(t *testing.T) {
 	cfg := cme00Config(t)
 	for name, want := range map[string]*Interface{
-		"FastEthernet0/0": {Name: "FastEthernet0/0", NAT: NoNAT, Address: "172.16.34.5/24", Duplex: "auto", Speed: "auto"},
-		"FastEthernet0/1": {Name: "FastEthernet0/1", NAT: NoNAT, Address: NoAddress, Shutdown: true, Duplex: "auto", Speed: "auto"},
+		"FastEthernet0/0": {Name: "FastEthernet0/0", NAT: NoNAT, H323Source: NoAddress, Address: "172.16.34.5/24", Duplex: "auto", Speed: "auto"},
+		"FastEthernet0/1": {Name: "FastEthernet0/1", NAT: NoNAT, H323Source: NoAddress, Address: NoAddress, Shutdown: true, Duplex: "auto", Speed: "auto"},
 		"FastEthernet0":   nil,
 	} {
 		if got, err := RunningInterface(cfg, name); err != nil || !reflect.DeepEqual(got, want) {
@@ -134,7 +134,7 @@ func TestRunningInterface(t *testing.T) {
 		}
 	}
 	got, err := RunningInterface(parse(t, "interface Gi0/0\n description To  core\n ip address 192.0.2.9 255.255.255.0 secondary\n ip address 192.0.2.1 255.255.255.252\n ip nat inside\n"), "Gi0/0")
-	want := &Interface{Name: "Gi0/0", NAT: NATInside, Description: "To  core", Address: "192.0.2.1/30", Secondary: []netip.Addr{netip.MustParseAddr("192.0.2.9")}}
+	want := &Interface{Name: "Gi0/0", NAT: NATInside, H323Source: NoAddress, Description: "To  core", Address: "192.0.2.1/30", Secondary: []netip.Addr{netip.MustParseAddr("192.0.2.9")}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, %v, want %+v", got, err, want)
 	}

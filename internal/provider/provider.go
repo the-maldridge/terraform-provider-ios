@@ -287,6 +287,8 @@ func (p *iosProvider) Resources(context.Context) []func() resource.Resource {
 		NewBGPResource,
 		NewDHCPExcludedResource,
 		NewDHCPPoolResource,
+		NewDNSResource,
+		NewSpanningTreeVLANResource,
 		NewNATSourceResource,
 		NewApplicationServiceResource,
 		NewCardTypeResource,

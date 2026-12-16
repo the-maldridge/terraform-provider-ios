@@ -14,6 +14,7 @@ Resources:
 - `ios_application_service`: a script that handles calls, and its parameters.
 - `ios_card_type`: whether a T1/E1 card runs as T1 or E1.
 - `ios_controller_t1`: a T1 controller and the PRI or DS0 groups on it.
+- `ios_dns`: the router's name servers and DNS server.
 - `ios_dial_peer_pots`: a dial peer to a voice port, such as an analog phone or a PRI.
 - `ios_dial_peer_voip`: a dial peer to another system over IP, or to an application.
 - `ios_domain_name`: the router's domain name.
@@ -33,6 +34,7 @@ Resources:
 - `ios_scheduler`: how the processor is divided between traffic and the rest.
 - `ios_services`: password encryption and the time in front of messages.
 - `ios_ssh_pubkey`: a user's SSH key, given in OpenSSH format.
+- `ios_spanning_tree_vlan`: the spanning tree priority of a VLAN.
 - `ios_static_route`: a static route.
 - `ios_telephony_service`: the settings of CME, the phone system.
 - `ios_tftp_server_file`: a file the router serves over TFTP.

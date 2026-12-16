@@ -14,6 +14,8 @@ const NoAddress = "none"
 // one. InterfaceLease finds what it got.
 const DHCPAddress = "dhcp"
 
+const h323SourceLine = "h323-gateway voip bind srcaddr"
+
 // unnumberedPrefix starts the Address of an Interface that uses the
 // address of another one: "unnumbered Loopback0".
 const unnumberedPrefix = "unnumbered "
@@ -45,6 +47,12 @@ type Interface struct {
 	// NAT is the side of address translation the interface is on,
 	// NATInside, NATOutside or NoNAT.
 	NAT string
+	// H323Source is the address of "h323-gateway voip bind srcaddr", or
+	// NoAddress.
+	H323Source string
+	// Portfast is "spanning-tree portfast" of a switch port. Its forms
+	// for trunks count as off.
+	Portfast bool
 	// Duplex and Speed are "" for an interface that has none.
 	Duplex, Speed string
 }
@@ -57,6 +65,8 @@ type InterfaceSettings struct {
 	Shutdown      *bool
 	Duplex, Speed string
 	NAT           string
+	H323Source    string
+	Portfast      *bool
 }
 
 // The sides of "ip nat", and NoNAT for an interface on neither.
@@ -80,7 +90,26 @@ func RunningInterface(cfg Lines, name string) (*Interface, error) {
 	if err != nil || block == nil {
 		return nil, err
 	}
-	i := &Interface{Name: name, Address: NoAddress, NAT: NoNAT}
+	i := &Interface{Name: name, Address: NoAddress, NAT: NoNAT, H323Source: NoAddress}
+	h323, err := block.Children.One(h323SourceLine)
+	if err != nil {
+		return nil, err
+	}
+	if h323 != nil {
+		f := h323.Fields()
+		if len(f) != 5 {
+			return nil, halfRead(h323.Text)
+		}
+		i.H323Source = f[4]
+	}
+	portfast, err := block.Children.Find("spanning-tree portfast")
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range portfast {
+		f := l.Fields()
+		i.Portfast = i.Portfast || len(f) == 2 || len(f) == 3 && f[2] == "edge"
+	}
 	for _, side := range []string{NATInside, NATOutside} {
 		l, err := block.Children.One("ip nat " + side)
 		if err != nil {
@@ -252,6 +281,20 @@ func BuildInterfaceConfig(current Interface, desired InterfaceSettings) (string,
 			lines = append(lines, "ip nat "+desired.NAT)
 		}
 	}
+	if desired.H323Source != "" && desired.H323Source != current.H323Source && !(desired.H323Source == NoAddress && current.H323Source == "") {
+		if desired.H323Source == NoAddress {
+			lines = append(lines, "no "+h323SourceLine+" "+current.H323Source)
+		} else {
+			lines = append(lines, h323SourceLine+" "+desired.H323Source)
+		}
+	}
+	if desired.Portfast != nil && *desired.Portfast != current.Portfast {
+		if *desired.Portfast {
+			lines = append(lines, "spanning-tree portfast")
+		} else {
+			lines = append(lines, "no spanning-tree portfast")
+		}
+	}
 	if desired.Shutdown != nil && *desired.Shutdown != current.Shutdown {
 		if *desired.Shutdown {
 			lines = append(lines, "shutdown")
@@ -298,7 +341,8 @@ func InterfaceLease(output, name string) (netip.Addr, error) {
 // and shut down.
 func ClearedInterface(current Interface) InterfaceSettings {
 	down := true
-	s := InterfaceSettings{Address: NoAddress, Shutdown: &down, NAT: NoNAT}
+	off := false
+	s := InterfaceSettings{Address: NoAddress, Shutdown: &down, NAT: NoNAT, H323Source: NoAddress, Portfast: &off}
 	if current.Duplex != "" {
 		s.Duplex = autoNegotiate
 	}
@@ -311,7 +355,7 @@ func ClearedInterface(current Interface) InterfaceSettings {
 // BuildLoopbackConfig returns the configuration that creates the
 // loopback name with the settings s. A new one is up and has nothing.
 func BuildLoopbackConfig(name string, s InterfaceSettings) (string, error) {
-	out, err := BuildInterfaceConfig(Interface{Name: name, Address: NoAddress, NAT: NoNAT}, s)
+	out, err := BuildInterfaceConfig(Interface{Name: name, Address: NoAddress, NAT: NoNAT, H323Source: NoAddress}, s)
 	if err != nil || out != "" {
 		return out, err
 	}

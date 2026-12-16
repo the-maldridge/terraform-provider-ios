@@ -37,7 +37,7 @@ func TestProvider(t *testing.T) {
 			t.Errorf("schema error: %s: %s", d.Summary, d.Detail)
 		}
 	}
-	wantResources := []string{"ios_aaa", "ios_access_list", "ios_bgp", "ios_dhcp_excluded_address", "ios_dhcp_pool", "ios_nat_inside_source", "ios_application_service", "ios_card_type", "ios_controller_t1", "ios_dial_peer_pots", "ios_dial_peer_voip", "ios_domain_name", "ios_enable_secret", "ios_ephone", "ios_ephone_dn", "ios_hostname", "ios_interface", "ios_isdn_interface", "ios_isdn_switch_type", "ios_line", "ios_logging", "ios_management_services", "ios_network_clock", "ios_ntp", "ios_pki_token", "ios_scheduler", "ios_services", "ios_ssh_pubkey", "ios_static_route", "ios_telephony_service", "ios_tftp_server_file", "ios_user", "ios_voice_class_codec", "ios_voice_port", "ios_voice_service_voip", "ios_voice_translation_profile", "ios_voice_translation_rule"}
+	wantResources := []string{"ios_aaa", "ios_access_list", "ios_bgp", "ios_dhcp_excluded_address", "ios_dhcp_pool", "ios_dns", "ios_spanning_tree_vlan", "ios_nat_inside_source", "ios_application_service", "ios_card_type", "ios_controller_t1", "ios_dial_peer_pots", "ios_dial_peer_voip", "ios_domain_name", "ios_enable_secret", "ios_ephone", "ios_ephone_dn", "ios_hostname", "ios_interface", "ios_isdn_interface", "ios_isdn_switch_type", "ios_line", "ios_logging", "ios_management_services", "ios_network_clock", "ios_ntp", "ios_pki_token", "ios_scheduler", "ios_services", "ios_ssh_pubkey", "ios_static_route", "ios_telephony_service", "ios_tftp_server_file", "ios_user", "ios_voice_class_codec", "ios_voice_port", "ios_voice_service_voip", "ios_voice_translation_profile", "ios_voice_translation_rule"}
 	for _, name := range wantResources {
 		s, ok := resp.ResourceSchemas[name]
 		if !ok {

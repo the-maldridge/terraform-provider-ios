@@ -211,3 +211,56 @@ func TestUnnumbered(t *testing.T) {
 		}
 	}
 }
+
+func TestDNS(t *testing.T) {
+	cfg := syntheticConfig(t, "ip name-server 192.0.2.1 192.0.2.2\nip name-server vrf x 192.0.2.9\nip name-server 192.0.2.3\nip dns server\n")
+	got, err := RunningDNS(cfg)
+	want := DNS{NameServers: []string{"192.0.2.1", "192.0.2.2", "192.0.2.3"}, Server: true}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	more := DNS{NameServers: append(want.NameServers[:3:3], "192.0.2.4"), Server: true}
+	if out := BuildDNSConfig(got, more); out != "ip name-server 192.0.2.4" {
+		t.Errorf("append: %q", out)
+	}
+	swapped := DNS{NameServers: []string{"192.0.2.2", "192.0.2.1"}}
+	if out := BuildDNSConfig(DNS{NameServers: want.NameServers[:2]}, swapped); out != "no ip name-server 192.0.2.1\nno ip name-server 192.0.2.2\nip name-server 192.0.2.2\nip name-server 192.0.2.1" {
+		t.Errorf("reorder: %q", out)
+	}
+	for _, line := range []string{"ip name-server", "ip name-server x", "ip dns"} {
+		if d, err := RunningDNS(syntheticConfig(t, line+"\n")); err == nil {
+			t.Errorf("%q was read: %+v", line, d)
+		}
+	}
+}
+
+func TestBridgePriority(t *testing.T) {
+	cfg := syntheticConfig(t, "spanning-tree vlan 1,10-20 priority 8192\nspanning-tree vlan 5 hello-time 3\n")
+	for vlan, want := range map[int]int{1: 8192, 15: 8192, 5: DefaultBridgePriority, 21: DefaultBridgePriority} {
+		if got, err := RunningBridgePriority(cfg, vlan); err != nil || got != want {
+			t.Errorf("vlan %d: %d, %v", vlan, got, err)
+		}
+	}
+	if out := BuildBridgePriorityConfig(1, 8192, DefaultBridgePriority); out != "no spanning-tree vlan 1 priority" {
+		t.Errorf("got %q", out)
+	}
+	for _, line := range []string{"spanning-tree vlan 1 priority", "spanning-tree vlan x priority 1", "spanning-tree vlan 1"} {
+		if _, err := RunningBridgePriority(syntheticConfig(t, line+"\n"), 1); err == nil {
+			t.Errorf("%q was read", line)
+		}
+	}
+}
+
+func TestH323SourceAndPortfast(t *testing.T) {
+	cfg := syntheticConfig(t, "interface Fa1/0\n spanning-tree portfast\n h323-gateway voip bind srcaddr 192.0.2.1\ninterface Fa1/1\n spanning-tree portfast trunk\n")
+	on, err := RunningInterface(cfg, "Fa1/0")
+	if err != nil || !on.Portfast || on.H323Source != "192.0.2.1" {
+		t.Fatalf("got %+v, %v", on, err)
+	}
+	if trunk, err := RunningInterface(cfg, "Fa1/1"); err != nil || trunk.Portfast {
+		t.Errorf("trunk: %+v, %v", trunk, err)
+	}
+	off := false
+	out, err := BuildInterfaceConfig(*on, InterfaceSettings{H323Source: NoAddress, Portfast: &off})
+	check(t, "off", out, err, "interface Fa1/0\nno h323-gateway voip bind srcaddr 192.0.2.1\nno spanning-tree portfast", "")
+}

@@ -1,0 +1,1 @@
+terraform import ios_spanning_tree_vlan.example 1

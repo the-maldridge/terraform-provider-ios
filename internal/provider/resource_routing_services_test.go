@@ -13,7 +13,7 @@ import (
 // loopbacks to its running config, roughly as IOS does.
 func emulateRouting(f *fakeRouter) {
 	header := regexp.MustCompile(`^(interface|ip dhcp pool|router bgp|ip access-list (standard|extended)) \S+$`)
-	global := regexp.MustCompile(`^(no )?(access-list |ip nat inside source |ip dhcp excluded-address )`)
+	global := regexp.MustCompile(`^(no )?(access-list |ip nat inside source |ip dhcp excluded-address |ip name-server |ip dns server|spanning-tree vlan )`)
 	// starts reports whether line has the words of prefix first.
 	starts := func(line, prefix string) bool {
 		l, p := strings.Fields(line), strings.Fields(prefix)
@@ -215,4 +215,37 @@ func TestUnnumberedInterface(t *testing.T) {
 		"interface Loopback7\nip address 192.0.2.7 255.255.255.255",
 		"interface Loopback8\nip unnumbered Loopback7",
 		"interface Loopback8\nno ip unnumbered")
+}
+
+func TestDNSAndSpanningTreeResources(t *testing.T) {
+	f, ts, before := routingRouter(t)
+	const dns, stp = "ios_dns", "ios_spanning_tree_vlan"
+	before = strings.ReplaceAll(before, "ip name-server", "ip unused")
+	f.shows["show running-config"] = before
+
+	config := map[string]any{"name_servers": list("192.0.2.1"), "server": true}
+	state := ts.apply(dns, nil, config)
+	wantAttrs(t, "dns", ts.refresh(dns, state), map[string]any{"server": true})
+	ts.apply(dns, state, nil)
+
+	vlan := ts.apply(stp, nil, map[string]any{"vlan": 1, "priority": 8192})
+	wantAttrs(t, "priority", ts.read(stp, "1"), map[string]any{"priority": 8192})
+	ts.apply(stp, vlan, nil)
+	wantSent(t, f,
+		"ip name-server 192.0.2.1\nip dns server",
+		"no ip name-server 192.0.2.1\nno ip dns server",
+		"spanning-tree vlan 1 priority 8192",
+		"no spanning-tree vlan 1 priority")
+	unchanged(t, f, before)
+}
+
+func TestH323SourceAndPortfastResource(t *testing.T) {
+	const typ, name = "ios_interface", "Loopback7"
+	f, ts, _ := routingRouter(t)
+	state := ts.apply(typ, nil, map[string]any{"interface": name, "h323_source_address": "192.0.2.7", "portfast": true})
+	wantAttrs(t, "set", ts.refresh(typ, state), map[string]any{"h323_source_address": "192.0.2.7", "portfast": true})
+	ts.apply(typ, state, map[string]any{"interface": name, "h323_source_address": "none", "portfast": false})
+	wantSent(t, f,
+		"interface Loopback7\nh323-gateway voip bind srcaddr 192.0.2.7\nspanning-tree portfast",
+		"interface Loopback7\nno h323-gateway voip bind srcaddr 192.0.2.7\nno spanning-tree portfast")
 }

@@ -16,3 +16,16 @@ resource "ios_interface" "vlan1" {
   interface    = "Vlan1"
   ipv4_address = "unnumbered ${ios_interface.loopback.interface}"
 }
+
+# A switch port with one phone or computer on it.
+resource "ios_interface" "desk" {
+  interface = "FastEthernet2/0"
+  portfast  = true
+}
+
+# H.323 calls are sent from the loopback's address.
+resource "ios_interface" "voice_loopback" {
+  interface           = "Loopback1"
+  ipv4_address        = "192.0.2.2/32"
+  h323_source_address = "192.0.2.2"
+}

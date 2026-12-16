@@ -39,6 +39,8 @@ type interfaceModel struct {
 	Duplex      types.String `tfsdk:"duplex"`
 	Speed       types.String `tfsdk:"speed"`
 	NAT         types.String `tfsdk:"nat"`
+	H323Source  types.String `tfsdk:"h323_source_address"`
+	Portfast    types.Bool   `tfsdk:"portfast"`
 }
 
 // NewInterfaceResource returns the ios_interface resource.
@@ -95,6 +97,20 @@ func (r *interfaceResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			"speed":  choice("The speed in Mbit/s: `auto`, `10`, `100` or `1000`. When omitted, it stays as the router has it. Changing it interrupts the link.", "auto", "10", "100", "1000"),
 			"nat": choice("The side of address translation the interface is on (`ip nat`): `inside`, `outside` or `none`. See `ios_nat_inside_source`. When omitted, it stays as the router has it.",
 				client.NATInside, client.NATOutside, client.NoNAT),
+			"h323_source_address": schema.StringAttribute{
+				Optional:      true,
+				Computed:      true,
+				Description:   "The address the H.323 gateway sends from (`h323-gateway voip bind srcaddr`), or `none`. When omitted, it stays as the router has it.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+				Validators:    []validator.String{stringFunc{desc: "must be an IPv4 address or none", check: validateH323Source}},
+			},
+			"portfast": schema.BoolAttribute{
+				Optional: true,
+				Computed: true,
+				Description: "Whether a switch port passes traffic as soon as it is up (`spanning-tree portfast`). Only for ports with one host: elsewhere it can make a loop. " +
+					"When omitted, it stays as the router has it.",
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+			},
 		},
 	}
 }
@@ -144,6 +160,13 @@ func validateInterfaceAddress(s string) error {
 		return fmt.Errorf("%q must be an IPv4 address with the length of its network, such as 192.0.2.1/24, dhcp, unnumbered Loopback0 or none", s)
 	}
 	return nil
+}
+
+func validateH323Source(s string) error {
+	if s == client.NoAddress {
+		return nil
+	}
+	return validateIPv4(s)
 }
 
 // lookupHost finds the addresses of a host name; tests replace it.
@@ -229,6 +252,8 @@ func interfaceState(i client.Interface) interfaceModel {
 		Duplex:      stringOrNull(i.Duplex),
 		Speed:       stringOrNull(i.Speed),
 		NAT:         types.StringValue(i.NAT),
+		H323Source:  types.StringValue(i.H323Source),
+		Portfast:    types.BoolValue(i.Portfast),
 	}
 }
 
@@ -248,6 +273,8 @@ func (r *interfaceResource) write(ctx context.Context, plan tfsdkGetter, state t
 		Duplex:      m.Duplex.ValueString(),
 		Speed:       m.Speed.ValueString(),
 		NAT:         m.NAT.ValueString(),
+		H323Source:  m.H323Source.ValueString(),
+		Portfast:    boolOrNil(m.Portfast),
 	}
 	if !m.Shutdown.IsNull() && !m.Shutdown.IsUnknown() {
 		desired.Shutdown = m.Shutdown.ValueBoolPointer()

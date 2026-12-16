@@ -41,3 +41,5 @@
 - `ios_interface` creates and removes loopbacks, and takes `nat`.
 - `ios_access_list`, `ios_nat_inside_source`, `ios_dhcp_pool`, `ios_dhcp_excluded_address` and `ios_bgp` resources.
 - `ios_interface`: `ipv4_address` takes `unnumbered` and an interface.
+- `ios_dns` and `ios_spanning_tree_vlan` resources.
+- `ios_interface` takes `h323_source_address` and `portfast`.
