@@ -15,7 +15,8 @@ import (
 // Blocks are printed as IOS prints them: an ephone has two spaces before
 // its tag, a "dial-peer voice" and a "voice-port" one.
 //
-// "session target" and "session protocol" are settings of their own, and
+// "session target" and "session protocol" are settings of their own, as
+// are the entries of translation rules, profiles and codec classes, and
 // "vad" is on unless "no vad" is printed. "no forward-digits" does not
 // remove the setting but makes it 0, as cme00 does; "default" removes it.
 // A service is removed without its name: "no service out-bound", or "no
@@ -32,8 +33,11 @@ func emulateBlocks(f *fakeRouter, keyword string) {
 		if w[0] == "no" || w[0] == "default" {
 			w = w[1:]
 		}
-		if w[0] == "session" {
+		if slices.Contains([]string{"session", "rule", "translate", "translation-profile"}, w[0]) {
 			return w[0] + " " + w[1]
+		}
+		if w[0] == "codec" && len(w) > 2 && w[1] == "preference" {
+			return strings.Join(w[:3], " ")
 		}
 		if w[0] == "service" && w[len(w)-1] == "out-bound" {
 			return "service out-bound"
@@ -94,6 +98,10 @@ func emulateBlocks(f *fakeRouter, keyword string) {
 						w = []string{name}
 						line = "button  " + strings.Join(slices.Sorted(maps.Values(buttons)), " ")
 					}
+				}
+				if strings.HasPrefix(name, "codec preference") && w[0] != "no" &&
+					slices.ContainsFunc(lines[start+1:end], func(l string) bool { return strings.HasSuffix(l, " "+strings.Join(w[3:], " ")) }) {
+					continue // Refused: the class has that codec already.
 				}
 				at := end
 				for i := start + 1; i < end; i++ {

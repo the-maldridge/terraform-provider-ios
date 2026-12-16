@@ -26,7 +26,7 @@ func TestVoicePortResource(t *testing.T) {
 	ts := newTestServer(t, f)
 
 	wantAttrs(t, "imported", ts.read(typ, "1/0/11"), map[string]any{
-		"id": "1/0/11", "port": "1/0/11", "description": nil, "connection_plar": "7891",
+		"id": "1/0/11", "port": "1/0/11", "description": nil, "connection_plar": "7891", "output_attenuation": nil,
 	})
 	wantAttrs(t, "imported PRI", ts.read(typ, "0/0/0:23"), map[string]any{"port": "0/0/0:23", "connection_plar": nil})
 	if got := ts.read(typ, "1/0/12"); got != nil {
@@ -44,13 +44,16 @@ func TestVoicePortResource(t *testing.T) {
 	state = ts.apply(typ, state, map[string]any{"port": "1/0/1", "description": "Back door", "connection_plar": "26"})
 	state = ts.apply(typ, state, map[string]any{"port": "1/0/1", "connection_plar": "26"})
 	wantAttrs(t, "updated", ts.read(typ, "1/0/1"), map[string]any{"description": nil, "connection_plar": "26"})
+	state = ts.apply(typ, state, map[string]any{"port": "1/0/1", "connection_plar": "26", "output_attenuation": 0})
+	wantAttrs(t, "attenuated", ts.refresh(typ, state), map[string]any{"output_attenuation": 0})
 	ts.apply(typ, state, nil)
 	ts.apply(typ, state, nil)
 	if want := []string{
 		"voice-port 1/0/1\ndescription Front door\nconnection plar 25",
 		"voice-port 1/0/1\ndescription Back door\nconnection plar 26",
 		"voice-port 1/0/1\nno description",
-		"voice-port 1/0/1\nno connection plar 26",
+		"voice-port 1/0/1\noutput attenuation 0",
+		"voice-port 1/0/1\nno connection plar 26\nno output attenuation",
 	}; !slices.Equal(f.config, want) {
 		t.Errorf("sent %q, want %q", f.config, want)
 	}

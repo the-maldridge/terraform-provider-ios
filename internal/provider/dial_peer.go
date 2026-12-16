@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -43,6 +44,22 @@ func dialPeerAttributes() map[string]schema.Attribute {
 			Description: "The numbers this dial peer takes: digits, with `.` for any digit, `[2-5]` for a choice, and `T` at the end for any more digits. " +
 				"Omit it for a dial peer that only takes incoming calls.",
 			Validators: []validator.String{stringFunc{desc: "must be a destination pattern", check: validatePattern}},
+		},
+		"translation_profile_incoming": schema.StringAttribute{
+			Optional:    true,
+			Description: "The name of an `ios_voice_translation_profile` for calls that come in here. Omit it for none.",
+			Validators:  []validator.String{stringFunc{desc: "must be a profile name", check: validateProfileName}},
+		},
+		"translation_profile_outgoing": schema.StringAttribute{
+			Optional:    true,
+			Description: "The name of an `ios_voice_translation_profile` for calls that go out here. Omit it for none.",
+			Validators:  []validator.String{stringFunc{desc: "must be a profile name", check: validateProfileName}},
+		},
+		"huntstop": schema.BoolAttribute{
+			Optional:    true,
+			Computed:    true,
+			Default:     booldefault.StaticBool(false),
+			Description: "Whether the router stops looking for another dial peer when a call cannot go out here. Defaults to false, as on the router.",
 		},
 	}
 }

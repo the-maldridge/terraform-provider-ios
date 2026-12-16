@@ -94,6 +94,7 @@ func TestDialPeerVoIPResource(t *testing.T) {
 	})
 	wantAttrs(t, "updated", ts.read(typ, "2400"), map[string]any{
 		"outbound_service": "app", "session_protocol": nil, "session_target": "loopback:rtp", "codec": nil, "vad": true,
+		"huntstop": false, "translation_profile_outgoing": nil, "voice_class_codec": nil,
 	})
 	// Removing the outbound service leaves one for incoming calls alone.
 	f.shows["show running-config"] = strings.Replace(f.shows["show running-config"], "dial-peer voice 2400 voip\n", "dial-peer voice 2400 voip\n service in\n", 1)
@@ -115,6 +116,26 @@ func TestDialPeerVoIPResource(t *testing.T) {
 	if f.shows["show running-config"] != before {
 		t.Error("the rest of the running config changed")
 	}
+}
+
+func TestDialPeerVoiceClass(t *testing.T) {
+	const typ = "ios_dial_peer_voip"
+	f := cme00Router(t)
+	emulateBlocks(f, "dial-peer voice")
+	ts := newTestServer(t, f)
+	state := ts.apply(typ, nil, map[string]any{"tag": 2400, "session_target": "ipv4:192.0.2.10", "codec": "g711ulaw"})
+	state = ts.apply(typ, state, map[string]any{"tag": 2400, "session_target": "ipv4:192.0.2.10", "voice_class_codec": 10,
+		"translation_profile_incoming": "in", "translation_profile_outgoing": "out", "huntstop": true})
+	wantAttrs(t, "class", ts.refresh(typ, state), map[string]any{"codec": nil, "voice_class_codec": 10,
+		"translation_profile_incoming": "in", "translation_profile_outgoing": "out", "huntstop": true})
+	state = ts.apply(typ, state, map[string]any{"tag": 2400, "session_target": "ipv4:192.0.2.10", "codec": "g711alaw"})
+	wantAttrs(t, "codec", ts.refresh(typ, state), map[string]any{"codec": "g711alaw", "voice_class_codec": nil,
+		"translation_profile_incoming": nil, "translation_profile_outgoing": nil, "huntstop": false})
+	wantSent(t, f,
+		"dial-peer voice 2400 voip\nsession target ipv4:192.0.2.10\ncodec g711ulaw",
+		"dial-peer voice 2400 voip\ntranslation-profile incoming in\ntranslation-profile outgoing out\nno codec g711ulaw\nvoice-class codec 10\nhuntstop",
+		"dial-peer voice 2400 voip\nno voice-class codec 10\nno translation-profile incoming in\nno translation-profile outgoing out\ncodec g711alaw\nno huntstop")
+	wantInvalid(t, ts, typ, map[string]any{"tag": 2400, "codec": "g711ulaw", "voice_class_codec": 10}, "cannot both be set")
 }
 
 // A tag of the other kind is neither taken over nor removed.

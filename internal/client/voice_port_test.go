@@ -31,13 +31,15 @@ func TestRunningVoicePortForms(t *testing.T) {
 		err   string
 	}{
 		"all": {
-			block: "voice-port 1/0/1\n cptone GB\n description Front  door\n connection plar 25\n shutdown\n",
-			want:  VoicePort{Port: "1/0/1", Description: "Front  door", ConnectionPLAR: "25"},
+			block: "voice-port 1/0/1\n cptone GB\n description Front  door\n connection plar 25\n output attenuation -3\n shutdown\n",
+			want:  VoicePort{Port: "1/0/1", Description: "Front  door", ConnectionPLAR: "25", OutputAttenuation: "-3"},
 		},
 		"header cut":      {block: "voice-po\n", err: `"voice-po"`},
 		"description cut": {block: "voice-port 1/0/1\n description\n", err: `"description"`},
 		"connection cut":  {block: "voice-port 1/0/1\n connection\n", err: `"connection"`},
 		"plar cut":        {block: "voice-port 1/0/1\n connection plar\n", err: `"connection plar"`},
+		"attenuation cut": {block: "voice-port 1/0/1\n output attenuation\n", err: `"output attenuation"`},
+		"attenuation odd": {block: "voice-port 1/0/1\n output attenuation x\n", err: `"output attenuation x"`},
 		"trunk":           {block: "voice-port 1/0/1\n connection trunk 25\n", err: "only"},
 		"opx":             {block: "voice-port 1/0/1\n connection plar opx 25\n", err: "only"},
 	} {
@@ -71,6 +73,8 @@ func TestBuildVoicePortConfig(t *testing.T) {
 		"unchanged": {full, full, ""},
 		"set":       {bare, full, "voice-port 1/0/1\ndescription Front door\nconnection plar 25"},
 		"change":    {full, VoicePort{Port: "1/0/1", Description: "Front door", ConnectionPLAR: "26"}, "voice-port 1/0/1\nconnection plar 26"},
+		"attenuate": {bare, VoicePort{Port: "1/0/1", OutputAttenuation: "0"}, "voice-port 1/0/1\noutput attenuation 0"},
+		"default":   {VoicePort{Port: "1/0/1", OutputAttenuation: "0"}, bare, "voice-port 1/0/1\nno output attenuation"},
 		"clear":     {full, bare, "voice-port 1/0/1\nno description\nno connection plar 25"},
 	} {
 		if got := BuildVoicePortConfig(tc.current, tc.desired); got != tc.want {

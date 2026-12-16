@@ -43,10 +43,15 @@ func emulateVoiceService(f *fakeRouter) {
 				at, indent = slices.Index(lines, in)+1, "  "
 			}
 			if old, ok := strings.CutPrefix(line, "no "); ok {
-				if i := slices.Index(lines, indent+old); i >= 0 {
+				if i := slices.IndexFunc(lines, func(l string) bool {
+					return l == indent+old || old == "fax protocol" && strings.HasPrefix(l, " fax protocol ")
+				}); i >= 0 {
 					lines = slices.Delete(lines, i, i+1)
 				}
 			} else {
+				if strings.HasPrefix(line, "fax protocol ") {
+					lines = slices.DeleteFunc(lines, func(l string) bool { return strings.HasPrefix(l, " fax protocol ") })
+				}
 				if w := strings.Fields(line); w[0] == "bind" {
 					lines = slices.DeleteFunc(lines, func(l string) bool { return strings.HasPrefix(l, "  bind "+w[1]+" ") })
 				}
@@ -90,14 +95,15 @@ func TestVoiceServiceVoIPResource(t *testing.T) {
 	got := ts.refresh(typ, state)
 	wantAttrs(t, "changed", got, map[string]any{"bind_control_interface": "FastEthernet0/0", "bind_media_interface": "Loopback0"})
 	sets("changed", got, []string{"172.16.34.19", "192.0.2.0/24"}, calls)
-	state = ts.apply(typ, state, map[string]any{"trusted_addresses": stringSet(), "allow_connections": stringSet("sip to sip")})
+	state = ts.apply(typ, state, map[string]any{"trusted_addresses": stringSet(), "allow_connections": stringSet("sip to sip"), "fax_protocol": "none"})
+	wantAttrs(t, "fax", ts.refresh(typ, state), map[string]any{"fax_protocol": "none"})
 	sets("shrunk", ts.refresh(typ, state), nil, []string{"sip to sip"})
 	ts.apply(typ, state, nil)
 	ts.apply(typ, state, nil)
 	if want := []string{
 		"voice service voip\nip address trusted list\nipv4 192.0.2.0 255.255.255.0\nvoice service voip\nsip\nbind media source-interface Loopback0",
-		"voice service voip\nip address trusted list\nno ipv4 172.16.34.19\nno ipv4 192.0.2.0 255.255.255.0\nvoice service voip\nno allow-connections h323 to sip\nno allow-connections sip to h323",
-		"voice service voip\nno allow-connections sip to sip\nvoice service voip\nsip\nno bind control source-interface FastEthernet0/0\nno bind media source-interface Loopback0",
+		"voice service voip\nip address trusted list\nno ipv4 172.16.34.19\nno ipv4 192.0.2.0 255.255.255.0\nvoice service voip\nno allow-connections h323 to sip\nno allow-connections sip to h323\nvoice service voip\nfax protocol none",
+		"voice service voip\nno allow-connections sip to sip\nvoice service voip\nno fax protocol\nvoice service voip\nsip\nno bind control source-interface FastEthernet0/0\nno bind media source-interface Loopback0",
 	}; !slices.Equal(f.config, want) {
 		t.Errorf("sent %q, want %q", f.config, want)
 	}
@@ -110,6 +116,7 @@ func TestVoiceServiceVoIPValidators(t *testing.T) {
 	}{
 		"address":    {validateTrustedAddress, []string{"192.0.2.1", "192.0.2.0/24"}, []string{"", "192.0.2.1/32", "192.0.2.1/24", "any"}},
 		"connection": {validateConnection, []string{"sip to sip", "h323 to sip"}, []string{"", "sip", "sip to", "sip  to sip", "SIP to SIP"}},
+		"fax":        {validateFaxProtocol, []string{"none", "cisco", "pass-through g711ulaw", "t38 version 0 ls-redundancy 0 hs-redundancy 0 fallback none"}, []string{"", "system", "pass-through", "none ", "t38\nend"}},
 		"interface":  {validateInterface, []string{"FastEthernet0/0", "Loopback0", "GigabitEthernet0/1.100", "Vlan10"}, []string{"", "fa0/0", "FastEthernet", "FastEthernet 0/0", "Fa 0"}},
 	} {
 		for _, s := range tc.ok {

@@ -19,6 +19,9 @@ type VoiceServiceVoIP struct {
 	AllowConnections []string
 	// BindControl and BindMedia are the interfaces SIP uses.
 	BindControl, BindMedia string
+	// FaxProtocol is what follows "fax protocol"; "" when the router has
+	// its default.
+	FaxProtocol string
 }
 
 // TrustedAddress returns an address or a network the way
@@ -103,6 +106,15 @@ func RunningVoiceServiceVoIP(cfg Lines) (VoiceServiceVoIP, error) {
 		}
 		v.AllowConnections = append(v.AllowConnections, strings.Join(l.Fields()[1:], " "))
 	}
+	fax, err := block.Children.One("fax protocol")
+	if err != nil {
+		return v, err
+	}
+	if fax != nil {
+		if v.FaxProtocol = fax.After(2); v.FaxProtocol == "" {
+			return v, halfRead(fax.Text)
+		}
+	}
 	sip, err := block.Children.One("sip")
 	if err != nil || sip == nil {
 		return v, err
@@ -162,6 +174,9 @@ func BuildVoiceServiceVoIPConfig(current, desired VoiceServiceVoIP) string {
 	}
 	part("ip address trusted list", diff(current.TrustedAddresses, desired.TrustedAddresses, trustedLine))
 	part("", diff(current.AllowConnections, desired.AllowConnections, func(s string) string { return "allow-connections " + s }))
+	if desired.FaxProtocol != "" && desired.FaxProtocol != current.FaxProtocol {
+		part("", []string{"fax protocol " + desired.FaxProtocol})
+	}
 	var binds []string
 	for _, b := range []struct{ kind, from, to string }{
 		{"control", current.BindControl, desired.BindControl},
@@ -182,6 +197,9 @@ func BuildVoiceServiceVoIPClear(current VoiceServiceVoIP) string {
 	lines := []string{}
 	if change != "" {
 		lines = append(lines, change)
+	}
+	if current.FaxProtocol != "" {
+		lines = append(lines, "voice service voip", "no fax protocol")
 	}
 	if current.BindControl != "" || current.BindMedia != "" {
 		lines = append(lines, "voice service voip", "sip")

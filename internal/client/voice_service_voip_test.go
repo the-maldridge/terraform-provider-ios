@@ -44,11 +44,13 @@ func TestRunningVoiceServiceVoIPForms(t *testing.T) {
 	const ok = ""
 	for block, want := range map[string]string{
 		" no ip address trusted authenticate\n ip address trusted list\n  ipv4 192.0.2.0 255.255.255.0\n  ipv6 2001:DB8::1\n fax protocol t38\n sip\n  registrar server\n": ok,
-		" ip address trusted\n":                                                "cannot parse",
-		" ip address trusted list\n  ipv4\n":                                   "cannot parse",
-		" ip address trusted list\n  ipv4 192.0.2\n":                           "cannot parse",
-		" ip address trusted list\n  ipv4 192.0.2.0 255.0.255.0\n":             "cannot parse",
-		" ip address trusted list\n  ipv4 192.0.2.0 255.255\n":                 "cannot parse",
+		" fax\n":                                     "cannot parse",
+		" fax protocol\n":                            "cannot parse",
+		" ip address trusted\n":                      "cannot parse",
+		" ip address trusted list\n  ipv4\n":         "cannot parse",
+		" ip address trusted list\n  ipv4 192.0.2\n": "cannot parse",
+		" ip address trusted list\n  ipv4 192.0.2.0 255.0.255.0\n": "cannot parse",
+		" ip address trusted list\n  ipv4 192.0.2.0 255.255\n":     "cannot parse",
 		" allow-connections\n":                                                 "cannot parse",
 		" allow-connections sip to\n":                                          "cannot parse",
 		" sip\n  bind\n":                                                       "cannot parse",
@@ -82,6 +84,7 @@ func TestBuildVoiceServiceVoIPConfig(t *testing.T) {
 		"other order":   {VoiceServiceVoIP{TrustedAddresses: []string{"192.0.2.2", "192.0.2.1"}}, ""},
 		"replace":       {VoiceServiceVoIP{TrustedAddresses: []string{"192.0.2.1", "198.51.100.0/24"}}, "voice service voip\nip address trusted list\nipv4 198.51.100.0 255.255.255.0\nno ipv4 192.0.2.2"},
 		"empty list":    {VoiceServiceVoIP{AllowConnections: []string{}}, "voice service voip\nno allow-connections sip to sip"},
+		"fax":           {VoiceServiceVoIP{FaxProtocol: "none"}, "voice service voip\nfax protocol none"},
 		"one bind":      {VoiceServiceVoIP{BindMedia: "FastEthernet0/0"}, "voice service voip\nsip\nbind media source-interface FastEthernet0/0"},
 	} {
 		if got := BuildVoiceServiceVoIPConfig(current, tc.desired); got != tc.want {
@@ -91,6 +94,9 @@ func TestBuildVoiceServiceVoIPConfig(t *testing.T) {
 	if got, want := BuildVoiceServiceVoIPClear(current), "voice service voip\nip address trusted list\nno ipv4 192.0.2.1\nno ipv4 192.0.2.2\n"+
 		"voice service voip\nno allow-connections sip to sip\nvoice service voip\nsip\nno bind control source-interface Loopback0\nno bind media source-interface Loopback0"; got != want {
 		t.Errorf("clear: got %q, want %q", got, want)
+	}
+	if got := BuildVoiceServiceVoIPClear(VoiceServiceVoIP{FaxProtocol: "none"}); got != "voice service voip\nno fax protocol" {
+		t.Errorf("clearing fax: %q", got)
 	}
 	if got := BuildVoiceServiceVoIPClear(VoiceServiceVoIP{}); got != "" {
 		t.Errorf("clearing nothing: %q", got)

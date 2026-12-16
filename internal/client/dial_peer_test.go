@@ -85,7 +85,14 @@ func TestRunningDialPeerForms(t *testing.T) {
 		"port cut":              {block: "dial-peer voice 5 pots\n port\n", err: `"port"`},
 		"description cut":       {block: "dial-peer voice 5 pots\n description\n", err: `"description"`},
 		"service cut":           {block: "dial-peer voice 5 voip\n service x out-b\n", err: `"service x out-b"`},
-		"codec bytes":           {block: "dial-peer voice 5 voip\n codec g729r8 bytes 40\n", err: "more than this provider supports"},
+		"class and profiles": {
+			block: "dial-peer voice 5 voip\n translation-profile incoming in\n translation-profile outgoing out\n huntstop\n voice-class sip profiles 1\n voice-class codec 10  \n",
+			want:  DialPeer{Tag: 5, Kind: "voip", TranslationIn: "in", TranslationOut: "out", Huntstop: true, CodecClass: "10"},
+		},
+		"class with options": {block: "dial-peer voice 5 voip\n voice-class codec 10 offer-all\n", err: "more than this provider supports"},
+		"class cut":          {block: "dial-peer voice 5 voip\n voice-class codec\n", err: `"voice-class codec"`},
+		"profile cut":        {block: "dial-peer voice 5 pots\n translation-profile outgoing\n", err: `"translation-profile outgoing"`},
+		"codec bytes":        {block: "dial-peer voice 5 voip\n codec g729r8 bytes 40\n", err: "more than this provider supports"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			cfg, err := ParseRunningConfig("dial-peer voice 55 pots\n port 1/0/0\n" + tc.block + "dial-peer hunt 0\nend\n")
@@ -117,6 +124,12 @@ func TestBuildDialPeerConfig(t *testing.T) {
 	}{
 		"create pots": {nil, pots, "dial-peer voice 5 pots\ndescription A phone\ndestination-pattern 5\nport 1/0/0\nforward-digits all\ndirect-inward-dial"},
 		"create voip": {nil, voip, "dial-peer voice 6 voip\nservice app out-bound\ndestination-pattern 6\nsession protocol sipv2\nsession target ipv4:192.0.2.1\ncodec g711ulaw\nno vad"},
+		"codec to class": {&voip, with(voip, func(p *DialPeer) { p.Codec, p.CodecClass = "", "10" }),
+			"dial-peer voice 6 voip\nno codec g711ulaw\nvoice-class codec 10"},
+		"class to codec": {&DialPeer{Tag: 6, Kind: DialPeerVoIP, CodecClass: "10"}, DialPeer{Tag: 6, Kind: DialPeerVoIP, Codec: "g711ulaw"},
+			"dial-peer voice 6 voip\nno voice-class codec 10\ncodec g711ulaw"},
+		"profiles": {&DialPeer{Tag: 5, Kind: DialPeerPOTS, TranslationIn: "a"}, DialPeer{Tag: 5, Kind: DialPeerPOTS, TranslationOut: "b", Huntstop: true},
+			"dial-peer voice 5 pots\nno translation-profile incoming a\ntranslation-profile outgoing b\nhuntstop"},
 		"create bare": {nil, DialPeer{Tag: 6, Kind: DialPeerVoIP}, "dial-peer voice 6 voip"},
 		"unchanged":   {&voip, voip, ""},
 		"change": {&pots, with(pots, func(p *DialPeer) { p.Port, p.ForwardDigits = "1/0/1", "4" }),

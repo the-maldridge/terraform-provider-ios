@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -18,6 +19,8 @@ import (
 var (
 	_ resource.ResourceWithConfigure   = (*dialPeerVoIPResource)(nil)
 	_ resource.ResourceWithImportState = (*dialPeerVoIPResource)(nil)
+
+	_ resource.ResourceWithValidateConfig = (*dialPeerVoIPResource)(nil)
 )
 
 type dialPeerVoIPResource struct {
@@ -34,6 +37,10 @@ type dialPeerVoIPModel struct {
 	SessionTarget      types.String `tfsdk:"session_target"`
 	Codec              types.String `tfsdk:"codec"`
 	VAD                types.Bool   `tfsdk:"vad"`
+	CodecClass         types.Int64  `tfsdk:"voice_class_codec"`
+	TranslationIn      types.String `tfsdk:"translation_profile_incoming"`
+	TranslationOut     types.String `tfsdk:"translation_profile_outgoing"`
+	Huntstop           types.Bool   `tfsdk:"huntstop"`
 }
 
 // NewDialPeerVoIPResource returns the ios_dial_peer_voip resource.
@@ -57,6 +64,11 @@ func (r *dialPeerVoIPResource) Schema(_ context.Context, _ resource.SchemaReques
 	attrs["outbound_service"] = word("The application that handles calls to this dial peer (`service NAME out-bound`): a `service` under `application`. The router takes any name, so check the spelling. Omit it for none.")
 	attrs["session_target"] = word("Where calls go, such as `ipv4:192.0.2.10`, `dns:pbx.example.net`, or `loopback:rtp` for an application on the router.")
 	attrs["codec"] = word("The codec, such as `g711ulaw`. Omit it for the router's default, `g729r8`, which must not be given here: the router does not print it.")
+	attrs["voice_class_codec"] = schema.Int64Attribute{
+		Optional:    true,
+		Description: "The `tag` of an `ios_voice_class_codec`, a list of codecs to use in place of `codec`. Omit it for none.",
+		Validators:  []validator.Int64{positive{}},
+	}
 	attrs["session_protocol"] = schema.StringAttribute{
 		Optional:    true,
 		Description: "`sipv2` for SIP. Omit it for H.323, the router's default.",
@@ -89,6 +101,14 @@ func (r *dialPeerVoIPResource) ImportState(ctx context.Context, req resource.Imp
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }
 
+func (r *dialPeerVoIPResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var m dialPeerVoIPModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &m)...)
+	if !m.Codec.IsNull() && !m.Codec.IsUnknown() && !m.CodecClass.IsNull() && !m.CodecClass.IsUnknown() {
+		resp.Diagnostics.AddAttributeError(path.Root("voice_class_codec"), "Invalid value", "codec and voice_class_codec cannot both be set: a dial peer has one codec or a list of them")
+	}
+}
+
 // write is Create and Update. A create that failed half way leaves a
 // dial peer the next apply adopts.
 func (r *dialPeerVoIPResource) write(ctx context.Context, plan tfsdkGetter, state tfsdkSetter) (diags diag.Diagnostics) {
@@ -102,11 +122,17 @@ func (r *dialPeerVoIPResource) write(ctx context.Context, plan tfsdkGetter, stat
 		Kind:               client.DialPeerVoIP,
 		Description:        m.Description.ValueString(),
 		DestinationPattern: m.DestinationPattern.ValueString(),
+		TranslationIn:      m.TranslationIn.ValueString(),
+		TranslationOut:     m.TranslationOut.ValueString(),
+		Huntstop:           m.Huntstop.ValueBool(),
 		OutboundService:    m.OutboundService.ValueString(),
 		SessionProtocol:    m.SessionProtocol.ValueString(),
 		SessionTarget:      m.SessionTarget.ValueString(),
 		Codec:              m.Codec.ValueString(),
 		NoVAD:              !m.VAD.ValueBool(),
+	}
+	if !m.CodecClass.IsNull() {
+		p.CodecClass = strconv.FormatInt(m.CodecClass.ValueInt64(), 10)
 	}
 	if err := writeDialPeer(ctx, r.cfg, p); err != nil {
 		diags.AddError("Error writing dial peer", err.Error())
@@ -145,11 +171,22 @@ func (r *dialPeerVoIPResource) Read(ctx context.Context, req resource.ReadReques
 		Tag:                types.Int64Value(int64(p.Tag)),
 		Description:        stringOrNull(p.Description),
 		DestinationPattern: stringOrNull(p.DestinationPattern),
+		TranslationIn:      stringOrNull(p.TranslationIn),
+		TranslationOut:     stringOrNull(p.TranslationOut),
+		Huntstop:           types.BoolValue(p.Huntstop),
 		OutboundService:    stringOrNull(p.OutboundService),
 		SessionProtocol:    stringOrNull(p.SessionProtocol),
 		SessionTarget:      stringOrNull(p.SessionTarget),
 		Codec:              stringOrNull(p.Codec),
 		VAD:                types.BoolValue(!p.NoVAD),
+	}
+	if p.CodecClass != "" {
+		n, err := strconv.ParseInt(p.CodecClass, 10, 64)
+		if err != nil {
+			resp.Diagnostics.AddError("Error reading dial peer", fmt.Sprintf("ios: dial-peer %d has the codec class %q, which is not a number", p.Tag, p.CodecClass))
+			return
+		}
+		m.CodecClass = types.Int64Value(n)
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }

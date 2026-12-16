@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -31,6 +32,7 @@ type voicePortModel struct {
 	Port           types.String `tfsdk:"port"`
 	Description    types.String `tfsdk:"description"`
 	ConnectionPLAR types.String `tfsdk:"connection_plar"`
+	Attenuation    types.Int64  `tfsdk:"output_attenuation"`
 }
 
 // NewVoicePortResource returns the ios_voice_port resource.
@@ -72,6 +74,12 @@ func (r *voicePortResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 					"A port with another kind of `connection`, such as `trunk`, is an error.",
 				Validators: []validator.String{stringFunc{desc: "must be a phone number", check: validatePLARNumber}},
 			},
+			"output_attenuation": schema.Int64Attribute{
+				Optional: true,
+				Description: "By how many dB the sound sent out of the port is lowered, from -6 to 14; a negative number makes it louder. Omit it for the router's default. " +
+					"That default is not the same for every card, and setting it is an error, since the router does not print it.",
+				Validators: []validator.Int64{between{-6, 14}},
+			},
 		},
 	}
 }
@@ -103,6 +111,9 @@ func (r *voicePortResource) write(ctx context.Context, plan tfsdkGetter, state t
 		return diags
 	}
 	desired := client.VoicePort{Port: m.Port.ValueString(), Description: m.Description.ValueString(), ConnectionPLAR: m.ConnectionPLAR.ValueString()}
+	if !m.Attenuation.IsNull() {
+		desired.OutputAttenuation = strconv.FormatInt(m.Attenuation.ValueInt64(), 10)
+	}
 	err := useRouter(ctx, r.cfg, func(cl *session) error {
 		return cl.converge(ctx, "voice-port "+desired.Port, func(cfg client.Lines) (string, error) {
 			current, err := client.RunningVoicePort(cfg, desired.Port)
@@ -164,6 +175,10 @@ func (r *voicePortResource) Read(ctx context.Context, req resource.ReadRequest, 
 		Port:           types.StringValue(p.Port),
 		Description:    stringOrNull(p.Description),
 		ConnectionPLAR: stringOrNull(p.ConnectionPLAR),
+	}
+	// RunningVoicePort has checked that it is a number.
+	if n, err := strconv.ParseInt(p.OutputAttenuation, 10, 64); err == nil {
+		m.Attenuation = types.Int64Value(n)
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }

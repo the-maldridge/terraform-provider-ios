@@ -34,6 +34,9 @@ type dialPeerPOTSModel struct {
 	Port               types.String `tfsdk:"port"`
 	ForwardDigits      types.String `tfsdk:"forward_digits"`
 	DirectInwardDial   types.Bool   `tfsdk:"direct_inward_dial"`
+	TranslationIn      types.String `tfsdk:"translation_profile_incoming"`
+	TranslationOut     types.String `tfsdk:"translation_profile_outgoing"`
+	Huntstop           types.Bool   `tfsdk:"huntstop"`
 }
 
 // NewDialPeerPOTSResource returns the ios_dial_peer_pots resource.
@@ -110,6 +113,9 @@ func (r *dialPeerPOTSResource) write(ctx context.Context, plan tfsdkGetter, stat
 		Kind:               client.DialPeerPOTS,
 		Description:        m.Description.ValueString(),
 		DestinationPattern: m.DestinationPattern.ValueString(),
+		TranslationIn:      m.TranslationIn.ValueString(),
+		TranslationOut:     m.TranslationOut.ValueString(),
+		Huntstop:           m.Huntstop.ValueBool(),
 		Port:               m.Port.ValueString(),
 		ForwardDigits:      m.ForwardDigits.ValueString(),
 		DirectInwardDial:   m.DirectInwardDial.ValueBool(),
@@ -151,6 +157,9 @@ func (r *dialPeerPOTSResource) Read(ctx context.Context, req resource.ReadReques
 		Tag:                types.Int64Value(int64(p.Tag)),
 		Description:        stringOrNull(p.Description),
 		DestinationPattern: stringOrNull(p.DestinationPattern),
+		TranslationIn:      stringOrNull(p.TranslationIn),
+		TranslationOut:     stringOrNull(p.TranslationOut),
+		Huntstop:           types.BoolValue(p.Huntstop),
 		Port:               stringOrNull(p.Port),
 		ForwardDigits:      stringOrNull(p.ForwardDigits),
 		DirectInwardDial:   types.BoolValue(p.DirectInwardDial),

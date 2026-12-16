@@ -289,6 +289,7 @@ func (p *iosProvider) Resources(context.Context) []func() resource.Resource {
 		NewDialPeerPOTSResource,
 		NewDialPeerVoIPResource,
 		NewDomainNameResource,
+		NewEnableSecretResource,
 		NewEphoneDNResource,
 		NewEphoneResource,
 		NewHostnameResource,
@@ -308,8 +309,11 @@ func (p *iosProvider) Resources(context.Context) []func() resource.Resource {
 		NewTelephonyServiceResource,
 		NewTFTPServerFileResource,
 		NewUserResource,
+		NewVoiceClassCodecResource,
 		NewVoicePortResource,
 		NewVoiceServiceVoIPResource,
+		NewVoiceTranslationProfileResource,
+		NewVoiceTranslationRuleResource,
 	}
 }
 

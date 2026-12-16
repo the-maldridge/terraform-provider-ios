@@ -34,6 +34,7 @@ type voiceServiceVoIPModel struct {
 	AllowConnections types.Set    `tfsdk:"allow_connections"`
 	BindControl      types.String `tfsdk:"bind_control_interface"`
 	BindMedia        types.String `tfsdk:"bind_media_interface"`
+	FaxProtocol      types.String `tfsdk:"fax_protocol"`
 }
 
 // voiceServiceVoIPID is the id of the one ios_voice_service_voip.
@@ -85,6 +86,14 @@ func (r *voiceServiceVoIPResource) Schema(_ context.Context, _ resource.SchemaRe
 				"must be IPv4 addresses or networks", validateTrustedAddress),
 			"allow_connections": list("Which calls the router may connect from one VoIP leg to another (`allow-connections`), such as `sip to sip` or `h323 to sip`.",
 				"must be such as \"sip to h323\"", validateConnection),
+			"fax_protocol": schema.StringAttribute{
+				Optional: true,
+				Computed: true,
+				Description: "How faxes are sent, for dial peers that do not say (`fax protocol`), as IOS shows it: `none`, `cisco`, `pass-through g711ulaw`, or `t38` with all its parameters. " +
+					"One that is the router's default is not shown, and must be left out.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+				Validators:    []validator.String{stringFunc{desc: "must be a fax protocol", check: validateFaxProtocol}},
+			},
 			"bind_control_interface": iface("The interface whose address SIP signalling uses."),
 			"bind_media_interface":   iface("The interface whose address the audio of SIP calls uses."),
 		},
@@ -110,12 +119,20 @@ func validateTrustedAddress(s string) error {
 
 var (
 	connectionRe = regexp.MustCompile(`^(h323|sip) to (h323|sip)$`)
+	faxRe        = regexp.MustCompile(`^(none|cisco|pass-through g711[ua]law|t38( [a-z0-9-]+)*)$`)
 	interfaceRe  = regexp.MustCompile(`^[A-Z][A-Za-z-]{2,}\d+(/\d+)*(\.\d+)?$`)
 )
 
 func validateConnection(s string) error {
 	if !connectionRe.MatchString(s) {
 		return fmt.Errorf("%q must be \"A to B\", where A and B are h323 or sip", s)
+	}
+	return nil
+}
+
+func validateFaxProtocol(s string) error {
+	if !faxRe.MatchString(s) {
+		return fmt.Errorf("%q must be none, cisco, \"pass-through g711ulaw\", \"pass-through g711alaw\" or t38 with its parameters", s)
 	}
 	return nil
 }
@@ -185,6 +202,7 @@ func (r *voiceServiceVoIPResource) read(ctx context.Context, diags *diag.Diagnos
 		AllowConnections: setOfStrings(ctx, types.StringType, v.AllowConnections, diags),
 		BindControl:      stringOrNull(v.BindControl),
 		BindMedia:        stringOrNull(v.BindMedia),
+		FaxProtocol:      stringOrNull(v.FaxProtocol),
 	}
 }
 
@@ -208,6 +226,7 @@ func (r *voiceServiceVoIPResource) write(ctx context.Context, plan tfsdkGetter, 
 		AllowConnections: list(m.AllowConnections),
 		BindControl:      m.BindControl.ValueString(),
 		BindMedia:        m.BindMedia.ValueString(),
+		FaxProtocol:      m.FaxProtocol.ValueString(),
 	}
 	if diags.HasError() {
 		return diags

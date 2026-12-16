@@ -12,6 +12,7 @@ Resources:
 - `ios_dial_peer_pots`: a dial peer to a voice port, such as an analog phone or a PRI.
 - `ios_dial_peer_voip`: a dial peer to another system over IP, or to an application.
 - `ios_domain_name`: the router's domain name.
+- `ios_enable_secret`: the secret that gets a login to privilege 15.
 - `ios_ephone`: a phone, its MAC address, model and buttons.
 - `ios_ephone_dn`: an extension of CME, its number, label and name.
 - `ios_hostname`: the router's hostname.
@@ -31,8 +32,11 @@ Resources:
 - `ios_telephony_service`: the settings of CME, the phone system.
 - `ios_tftp_server_file`: a file the router serves over TFTP.
 - `ios_user`: a local user account.
-- `ios_voice_port`: the description and automatic number of an analog or PRI port.
-- `ios_voice_service_voip`: who may place VoIP calls, which calls connect, and the interfaces SIP uses.
+- `ios_voice_class_codec`: a list of codecs for VoIP dial peers.
+- `ios_voice_port`: the description, automatic number and volume of an analog or PRI port.
+- `ios_voice_service_voip`: who may place VoIP calls, which calls connect, how faxes are sent, and the interfaces SIP uses.
+- `ios_voice_translation_profile`: which rules rewrite which number of a call.
+- `ios_voice_translation_rule`: rules that rewrite phone numbers.
 
 Actions (Terraform 1.14 or later):
 

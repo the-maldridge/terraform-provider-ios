@@ -30,3 +30,7 @@
 - `ios_create_cnf_files` action.
 - `ios_isdn_interface`: `protocol_emulate`, `calling_name`, `negotiate_bchan` and `description`.
 - `ios_interface`: `ipv4_address = "dhcp"`.
+- `ios_voice_translation_rule`, `ios_voice_translation_profile` and `ios_voice_class_codec` resources.
+- `ios_dial_peer_pots` and `ios_dial_peer_voip`: `translation_profile_incoming`, `translation_profile_outgoing` and `huntstop`; `ios_dial_peer_voip`: `voice_class_codec`.
+- `ios_voice_service_voip`: `fax_protocol`. `ios_voice_port`: `output_attenuation`.
+- `ios_enable_secret` resource, which also removes a readable `enable password`.

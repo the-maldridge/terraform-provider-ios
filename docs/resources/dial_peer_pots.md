@@ -44,7 +44,10 @@ resource "ios_dial_peer_pots" "trunk" {
 - `destination_pattern` (String) The numbers this dial peer takes: digits, with `.` for any digit, `[2-5]` for a choice, and `T` at the end for any more digits. Omit it for a dial peer that only takes incoming calls.
 - `direct_inward_dial` (Boolean) Whether an incoming call is sent straight to the number it called, without a second dial tone. Defaults to false.
 - `forward_digits` (String) How many of the dialled digits to send on, counted from the last: `0` to `32`, or `all`. When omitted, the router sends the digits the pattern does not spell out.
+- `huntstop` (Boolean) Whether the router stops looking for another dial peer when a call cannot go out here. Defaults to false, as on the router.
 - `port` (String) The voice port calls go to, such as `1/0/0` for an analog port or `0/0/0:23` for a PRI. Omit it for none.
+- `translation_profile_incoming` (String) The name of an `ios_voice_translation_profile` for calls that come in here. Omit it for none.
+- `translation_profile_outgoing` (String) The name of an `ios_voice_translation_profile` for calls that go out here. Omit it for none.
 
 ### Read-Only
 

@@ -1,0 +1,1 @@
+terraform import ios_voice_translation_profile.outside outside

@@ -45,10 +45,14 @@ resource "ios_dial_peer_voip" "greeting" {
 - `codec` (String) The codec, such as `g711ulaw`. Omit it for the router's default, `g729r8`, which must not be given here: the router does not print it.
 - `description` (String) A description. Omit it for none.
 - `destination_pattern` (String) The numbers this dial peer takes: digits, with `.` for any digit, `[2-5]` for a choice, and `T` at the end for any more digits. Omit it for a dial peer that only takes incoming calls.
+- `huntstop` (Boolean) Whether the router stops looking for another dial peer when a call cannot go out here. Defaults to false, as on the router.
 - `outbound_service` (String) The application that handles calls to this dial peer (`service NAME out-bound`): a `service` under `application`. The router takes any name, so check the spelling. Omit it for none.
 - `session_protocol` (String) `sipv2` for SIP. Omit it for H.323, the router's default.
 - `session_target` (String) Where calls go, such as `ipv4:192.0.2.10`, `dns:pbx.example.net`, or `loopback:rtp` for an application on the router.
+- `translation_profile_incoming` (String) The name of an `ios_voice_translation_profile` for calls that come in here. Omit it for none.
+- `translation_profile_outgoing` (String) The name of an `ios_voice_translation_profile` for calls that go out here. Omit it for none.
 - `vad` (Boolean) Whether voice activity detection stops sending during silence. Defaults to true, as on the router.
+- `voice_class_codec` (Number) The `tag` of an `ios_voice_class_codec`, a list of codecs to use in place of `codec`. Omit it for none.
 
 ### Read-Only
 

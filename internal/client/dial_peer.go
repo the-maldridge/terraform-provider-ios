@@ -20,6 +20,11 @@ type DialPeer struct {
 
 	Description        string
 	DestinationPattern string
+	// TranslationIn and TranslationOut are the names of translation
+	// profiles.
+	TranslationIn, TranslationOut string
+	// Huntstop ends the search for a dial peer at this one.
+	Huntstop bool
 
 	// Port, ForwardDigits and DirectInwardDial are for DialPeerPOTS.
 	Port             string
@@ -32,6 +37,9 @@ type DialPeer struct {
 	SessionProtocol string
 	SessionTarget   string
 	Codec           string
+	// CodecClass is the tag of a "voice class codec", used in place of
+	// Codec.
+	CodecClass string
 	// NoVAD turns voice activity detection off. It is on by default, and
 	// only "no vad" is printed.
 	NoVAD bool
@@ -44,11 +52,14 @@ var dialPeerWords = []struct {
 	value         func(*DialPeer) *string
 }{
 	{"destination-pattern", "", func(p *DialPeer) *string { return &p.DestinationPattern }},
+	{"translation-profile incoming", "", func(p *DialPeer) *string { return &p.TranslationIn }},
+	{"translation-profile outgoing", "", func(p *DialPeer) *string { return &p.TranslationOut }},
 	{"port", DialPeerPOTS, func(p *DialPeer) *string { return &p.Port }},
 	{"forward-digits", DialPeerPOTS, func(p *DialPeer) *string { return &p.ForwardDigits }},
 	{"session protocol", DialPeerVoIP, func(p *DialPeer) *string { return &p.SessionProtocol }},
 	{"session target", DialPeerVoIP, func(p *DialPeer) *string { return &p.SessionTarget }},
 	{"codec", DialPeerVoIP, func(p *DialPeer) *string { return &p.Codec }},
+	{"voice-class codec", DialPeerVoIP, func(p *DialPeer) *string { return &p.CodecClass }},
 }
 
 // RunningDialPeer returns the dial peer with tag, of either kind, or
@@ -94,6 +105,11 @@ func RunningDialPeer(cfg Lines, tag int) (*DialPeer, error) {
 			return nil, fmt.Errorf("ios: dial-peer %d has %q, which is more than this provider supports", tag, l.Text)
 		}
 	}
+	huntstop, err := block.Children.One("huntstop")
+	if err != nil {
+		return nil, err
+	}
+	p.Huntstop = huntstop != nil
 	switch p.Kind {
 	case DialPeerPOTS:
 		l, err := block.Children.One("direct-inward-dial")
@@ -171,9 +187,17 @@ func BuildDialPeerConfig(current *DialPeer, desired DialPeer) (string, error) {
 		// removes the service for incoming calls.
 		lines = append(lines, "no service out-bound")
 	}
+	if from := *current; desired.Codec != "" && from.CodecClass != "" && desired.CodecClass == "" {
+		// A dial peer has a codec or a class, so the old one goes first.
+		// The order of dialPeerWords sees to the other way around.
+		set("voice-class codec", from.CodecClass, "")
+		from.CodecClass = ""
+		current = &from
+	}
 	for _, s := range dialPeerWords {
 		set(s.keyword, *s.value(current), *s.value(&desired))
 	}
+	flag("huntstop", current.Huntstop, desired.Huntstop)
 	flag("direct-inward-dial", current.DirectInwardDial, desired.DirectInwardDial)
 	flag("vad", !current.NoVAD, !desired.NoVAD)
 	if len(lines) == 0 && !create {

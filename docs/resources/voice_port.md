@@ -32,6 +32,7 @@ resource "ios_voice_port" "lobby" {
 
 - `connection_plar` (String) The number called as soon as the phone is lifted, without a dial tone (`connection plar`). Omit it for none. A port with another kind of `connection`, such as `trunk`, is an error.
 - `description` (String) A description. Omit it for none.
+- `output_attenuation` (Number) By how many dB the sound sent out of the port is lowered, from -6 to 14; a negative number makes it louder. Omit it for the router's default. That default is not the same for every card, and setting it is an error, since the router does not print it.
 
 ### Read-Only
 
