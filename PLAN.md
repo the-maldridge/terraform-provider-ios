@@ -38,7 +38,7 @@ because they are small and prove the stack.
 | `ntp server pool.ntp.org` | `ios_ntp` | Singleton: `servers` set. Add `clock timezone`/`summer-time` when needed. |
 | `username NAME privilege 15 password 7 ...` | `ios_user` | `name`, `privilege`, sensitive `secret_hash`. Write `username X privilege N secret 5 <md5-crypt>` (15.1 takes type 5; 8/9 came in 15.3, VERIFY). Never write `password`: with `service password-encryption` it shows as type 7, which is reversible. Refuse to remove the provider's own user or lower its privilege. |
 | `ip ssh time-out`, `authentication-retries`, `version 2`, `ip scp server enable`, `no ip http server`, `no ip http secure-server` | `ios_management_services` | Singleton, as in fastiron. Never sends anything that turns SSH off. |
-| `ip ssh pubkey-chain` / `username` / `key-hash` | `ios_ssh_pubkey` (later) | Per user, per key. Wrong keys lock the owner out of key login, not password login. |
+| `ip ssh pubkey-chain` / `username` / `key-hash` | `ios_ssh_pubkey` | Per user, per key. Wrong keys lock the owner out of key login, not password login. |
 
 ### CME / voice
 
@@ -418,9 +418,18 @@ VERIFY:
     `no` first); any change to the buffer, the files and the console;
     what a default `logging buffered` prints. Later: `logging host`,
     `logging trap`, `service timestamps`.
+23. `ssh-pubkey`: `ios_ssh_pubkey`, one resource per key. A key is given in
+    OpenSSH format and sent as `key-hash ssh-rsa` and the MD5 of the key
+    blob in capitals: both keys of cme00 were checked to be that. No
+    change has been sent to a router yet.
+    VERIFY: adding and removing a `key-hash`, and whether that needs
+    `exit` rather than `end`; a key for a user that does not exist; how
+    many keys a user can have; whether a user without keys stays in the
+    chain. Never send `no username` there: outside the chain it removes
+    the account.
 
 Later, each with permission and over the console where it can cut
-access: the serial console transport, `ios_ssh_pubkey`, AAA and lines.
+access: the serial console transport, AAA and lines.
 
 ## 4. Hardware requests
 

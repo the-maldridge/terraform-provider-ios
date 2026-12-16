@@ -23,3 +23,4 @@
 - `ios_interface`, `ios_static_route`, `ios_ntp` and `ios_domain_name` resources.
 - `ios_user` and `ios_management_services` resources.
 - `ios_logging` resource.
+- `ios_ssh_pubkey` resource, which takes keys in OpenSSH format.
