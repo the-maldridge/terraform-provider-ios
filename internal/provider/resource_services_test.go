@@ -58,14 +58,14 @@ func TestSchedulerResource(t *testing.T) {
 	wantAttrs(t, "imported", ts.read(typ, "x"), map[string]any{"id": "scheduler", "interrupt_time": 20000, "process_time": 1000})
 	state := ts.apply(typ, nil, map[string]any{"interrupt_time": 20000, "process_time": 1000})
 	wantSent(t, f)
-	state = ts.apply(typ, state, map[string]any{"interrupt_time": 4000, "process_time": 1000})
+	state = ts.apply(typ, state, map[string]any{"interrupt_time": 30000, "process_time": 1000})
 	ts.apply(typ, state, nil)
-	wantSent(t, f, "scheduler allocate 4000 1000", "no scheduler allocate")
+	wantSent(t, f, "scheduler allocate 30000 1000", "no scheduler allocate")
 	if got := ts.read(typ, "x"); got != nil {
 		t.Errorf("after the destroy: %v", got)
 	}
 	ts.apply(typ, state, nil)
-	wantSent(t, f, "scheduler allocate 4000 1000", "no scheduler allocate")
+	wantSent(t, f, "scheduler allocate 30000 1000", "no scheduler allocate")
 }
 
 func TestPKITokenResource(t *testing.T) {
@@ -98,8 +98,8 @@ func TestServicesValidation(t *testing.T) {
 		{"ios_services", map[string]any{"timestamps_log": "datetime  msec"}, "must be written as"},
 		{"ios_services", map[string]any{"timestamps_log": "uptime msec"}, "must be uptime, none"},
 		{"ios_services", map[string]any{"timestamps_log": ""}, "must be uptime, none"},
-		{"ios_scheduler", map[string]any{"interrupt_time": 399, "process_time": 1000}, "must be from 400"},
-		{"ios_scheduler", map[string]any{"interrupt_time": 4000, "process_time": 4001}, "must be from 100 to 4000"},
+		{"ios_scheduler", map[string]any{"interrupt_time": 0, "process_time": 1000}, "must be 1 or more"},
+		{"ios_scheduler", map[string]any{"interrupt_time": 20000, "process_time": 0}, "must be 1 or more"},
 		{"ios_pki_token", map[string]any{"token": "default", "removal_timeout": 481}, "must be from 0 to 480"},
 		{"ios_pki_token", map[string]any{"token": "a b", "removal_timeout": 0}, "must be the name of a token"},
 	} {

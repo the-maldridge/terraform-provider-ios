@@ -43,7 +43,8 @@ func (r *schedulerResource) Metadata(_ context.Context, req resource.MetadataReq
 func (r *schedulerResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Manages how the router divides its processor between traffic and everything else (`scheduler allocate`). " +
-			"There is one per router, so declare this resource once. Destroying it goes back to the router's own default.",
+			"There is one per router, so declare this resource once. Destroying it turns the allocation off (`no scheduler allocate`), which is not what routers come with: theirs is often 20000 and 1000. " +
+			"Which values the router takes depends on the release; one it does not take is an error, and changes nothing.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
@@ -52,13 +53,13 @@ func (r *schedulerResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			},
 			"interrupt_time": schema.Int64Attribute{
 				Required:    true,
-				Description: "How many microseconds the router may spend on traffic in one go, from 400 to 60000.",
-				Validators:  []validator.Int64{between{400, 60000}},
+				Description: "How many microseconds the router may spend on traffic in one go, such as 20000.",
+				Validators:  []validator.Int64{positive{}},
 			},
 			"process_time": schema.Int64Attribute{
 				Required:    true,
-				Description: "How many microseconds its processes get after that at least, from 100 to 4000. **With too few, the router hardly answers when there is much traffic.**",
-				Validators:  []validator.Int64{between{100, 4000}},
+				Description: "How many microseconds its processes get after that at least, such as 1000. **With too few, the router hardly answers when there is much traffic.**",
+				Validators:  []validator.Int64{positive{}},
 			},
 		},
 	}
@@ -80,7 +81,7 @@ func (r *schedulerResource) Update(ctx context.Context, req resource.UpdateReque
 	resp.Diagnostics.Append(r.write(ctx, req.Plan, &resp.State)...)
 }
 
-// set gives the router the scheduler settings; nil is its default.
+// set gives the router the scheduler settings; nil turns them off.
 func (r *schedulerResource) set(ctx context.Context, desired *client.Scheduler) error {
 	return useRouter(ctx, r.cfg, func(cl *session) error {
 		return cl.converge(ctx, "the scheduler", func(cfg client.Lines) (string, error) {

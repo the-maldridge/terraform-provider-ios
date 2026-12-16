@@ -39,7 +39,7 @@ because they are small and prove the stack.
 | `username NAME privilege 15 password 7 ...` | `ios_user` | `name`, `privilege`, sensitive `secret_hash`. Write `username X privilege N secret 5 <md5-crypt>` (15.1 takes type 5; 8/9 came in 15.3, VERIFY). Never write `password`: with `service password-encryption` it shows as type 7, which is reversible. Refuse to remove the provider's own user or lower its privilege. |
 | `ip ssh time-out`, `authentication-retries`, `version 2`, `ip scp server enable`, `no ip http server`, `no ip http secure-server` | `ios_management_services` | Singleton, as in fastiron. Never sends anything that turns SSH off. |
 | `service password-encryption`, `service timestamps log`/`debug` | `ios_services` | Singleton. Destroy leaves them. |
-| `scheduler allocate 20000 1000` | `ios_scheduler` | Singleton. Destroy goes back to the default. |
+| `scheduler allocate 20000 1000` | `ios_scheduler` | Singleton. Destroy turns it off; the line is what the router came with. |
 | `crypto pki token default removal timeout 0` | `ios_pki_token` | One per token; only this setting. |
 | `ip ssh pubkey-chain` / `username` / `key-hash` | `ios_ssh_pubkey` | Per user, per key. Wrong keys lock the owner out of key login, not password login. |
 
@@ -463,14 +463,18 @@ VERIFY:
     The other rules in `access.go` are from Cisco documentation.
 
 26. `services`: `ios_services`, `ios_scheduler`, `ios_pki_token` and the
-    `ios_create_cnf_files` action. Built and tested offline only. VERIFY
-    on cme00: that a new `service timestamps` line replaces the old one
-    with more options; how IOS shows time stamps that are off; whether
-    `no scheduler allocate` and `no crypto pki token default removal
-    timeout` take the lines away or IOS puts them back; the ranges of
-    both, which are from Cisco documentation. Turning
-    `service password-encryption` off and on again leaves a password that
-    is there in type 7 form.
+    `ios_create_cnf_files` action. Run on cme00 through Terraform on
+    2026-12-16 (UTC): debug time stamps changed, turned off and put back;
+    the token timeout changed, removed and put back; the scheduler line
+    removed and put back; the action run once. The running config was as
+    before afterwards. A new `service timestamps` line replaces the old
+    one; off shows as `no service timestamps debug uptime`. `no scheduler
+    allocate` shows as just that: it is off, not a default. cme00 refuses
+    `scheduler allocate 4000 1000` although Cisco documentation allows
+    it, so the provider leaves the range to the router.
+    VERIFY: changing the scheduler values (no second pair the router
+    takes is known), the range of the token timeout, which is from Cisco
+    documentation, and turning `service password-encryption` off.
 
 ## 4. Hardware requests
 

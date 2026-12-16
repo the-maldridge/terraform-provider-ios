@@ -3,12 +3,12 @@
 page_title: "ios_scheduler Resource - terraform-provider-ios"
 subcategory: ""
 description: |-
-  Manages how the router divides its processor between traffic and everything else (scheduler allocate). There is one per router, so declare this resource once. Destroying it goes back to the router's own default.
+  Manages how the router divides its processor between traffic and everything else (scheduler allocate). There is one per router, so declare this resource once. Destroying it turns the allocation off (no scheduler allocate), which is not what routers come with: theirs is often 20000 and 1000. Which values the router takes depends on the release; one it does not take is an error, and changes nothing.
 ---
 
 # ios_scheduler (Resource)
 
-Manages how the router divides its processor between traffic and everything else (`scheduler allocate`). There is one per router, so declare this resource once. Destroying it goes back to the router's own default.
+Manages how the router divides its processor between traffic and everything else (`scheduler allocate`). There is one per router, so declare this resource once. Destroying it turns the allocation off (`no scheduler allocate`), which is not what routers come with: theirs is often 20000 and 1000. Which values the router takes depends on the release; one it does not take is an error, and changes nothing.
 
 ## Example Usage
 
@@ -24,8 +24,8 @@ resource "ios_scheduler" "this" {
 
 ### Required
 
-- `interrupt_time` (Number) How many microseconds the router may spend on traffic in one go, from 400 to 60000.
-- `process_time` (Number) How many microseconds its processes get after that at least, from 100 to 4000. **With too few, the router hardly answers when there is much traffic.**
+- `interrupt_time` (Number) How many microseconds the router may spend on traffic in one go, such as 20000.
+- `process_time` (Number) How many microseconds its processes get after that at least, such as 1000. **With too few, the router hardly answers when there is much traffic.**
 
 ### Read-Only
 

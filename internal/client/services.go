@@ -100,7 +100,8 @@ type Scheduler struct {
 	Interrupt, Process int
 }
 
-// RunningScheduler returns nil when the router has its own default.
+// RunningScheduler returns nil when the router allocates nothing, which
+// cme00 shows as "no scheduler allocate".
 func RunningScheduler(cfg Lines) (*Scheduler, error) {
 	l, err := cfg.One("scheduler allocate")
 	if err != nil || l == nil {
@@ -120,7 +121,7 @@ func RunningScheduler(cfg Lines) (*Scheduler, error) {
 }
 
 // BuildSchedulerConfig returns the configuration that takes the scheduler
-// from current to desired, where nil is the default of the router.
+// from current to desired, where nil is no allocation.
 func BuildSchedulerConfig(current, desired *Scheduler) string {
 	switch {
 	case desired == nil && current == nil, desired != nil && current != nil && *desired == *current:
