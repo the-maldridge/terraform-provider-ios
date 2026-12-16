@@ -23,6 +23,9 @@ Resources:
 - `ios_management_services`: SSH settings, and the SCP and web servers.
 - `ios_network_clock`: where the voice hardware takes its clock from.
 - `ios_ntp`: the router's time servers.
+- `ios_pki_token`: when the keys of a USB token that is taken out are forgotten.
+- `ios_scheduler`: how the processor is divided between traffic and the rest.
+- `ios_services`: password encryption and the time in front of messages.
 - `ios_ssh_pubkey`: a user's SSH key, given in OpenSSH format.
 - `ios_static_route`: a static route.
 - `ios_telephony_service`: the settings of CME, the phone system.
@@ -33,6 +36,7 @@ Resources:
 
 Actions (Terraform 1.14 or later):
 
+- `ios_create_cnf_files`: write the configuration files phones load.
 - `ios_ephone_reload`: restart or reset phones so they pick up changes.
 
 Data sources:

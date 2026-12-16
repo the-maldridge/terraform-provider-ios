@@ -26,3 +26,5 @@
 - `ios_ssh_pubkey` resource, which takes keys in OpenSSH format.
 - Work over the router's serial console instead of SSH: `serial_device` and `serial_baud`.
 - `ios_aaa` and `ios_line` resources, which refuse changes that would lock the provider out.
+- `ios_services`, `ios_scheduler` and `ios_pki_token` resources.
+- `ios_create_cnf_files` action.

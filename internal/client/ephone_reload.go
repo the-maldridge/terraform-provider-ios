@@ -18,16 +18,21 @@ const (
 // configuration files again, for them to fetch when they reload.
 const BuildCnfFiles = "telephony-service\ncreate cnf-files"
 
-// RunningEphoneTags returns the tags of every ephone, in the router's
-// order. It is an error when there is no telephony-service: entering it
-// would turn CME on.
-func RunningEphoneTags(cfg Lines) ([]int, error) {
+// CheckTelephonyService is an error when there is no telephony-service:
+// entering it would turn CME on.
+func CheckTelephonyService(cfg Lines) error {
 	service, err := cfg.One("telephony-service")
-	if err != nil {
-		return nil, err
+	if err == nil && service == nil {
+		err = errors.New("ios: the router has no telephony-service, so no phones")
 	}
-	if service == nil {
-		return nil, errors.New("ios: the router has no telephony-service, so no phones to reload")
+	return err
+}
+
+// RunningEphoneTags returns the tags of every ephone, in the router's
+// order. It is an error when there is no telephony-service.
+func RunningEphoneTags(cfg Lines) ([]int, error) {
+	if err := CheckTelephonyService(cfg); err != nil {
+		return nil, err
 	}
 	lines, err := cfg.Find("ephone")
 	if err != nil {

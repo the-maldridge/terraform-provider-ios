@@ -300,6 +300,9 @@ func (p *iosProvider) Resources(context.Context) []func() resource.Resource {
 		NewManagementServicesResource,
 		NewNetworkClockResource,
 		NewNTPResource,
+		NewPKITokenResource,
+		NewSchedulerResource,
+		NewServicesResource,
 		NewSSHPubkeyResource,
 		NewStaticRouteResource,
 		NewTelephonyServiceResource,
@@ -312,6 +315,7 @@ func (p *iosProvider) Resources(context.Context) []func() resource.Resource {
 
 func (p *iosProvider) Actions(context.Context) []func() action.Action {
 	return []func() action.Action{
+		NewCreateCnfFilesAction,
 		NewEphoneReloadAction,
 	}
 }

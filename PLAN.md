@@ -38,6 +38,9 @@ because they are small and prove the stack.
 | `ntp server pool.ntp.org` | `ios_ntp` | Singleton: `servers` set. Add `clock timezone`/`summer-time` when needed. |
 | `username NAME privilege 15 password 7 ...` | `ios_user` | `name`, `privilege`, sensitive `secret_hash`. Write `username X privilege N secret 5 <md5-crypt>` (15.1 takes type 5; 8/9 came in 15.3, VERIFY). Never write `password`: with `service password-encryption` it shows as type 7, which is reversible. Refuse to remove the provider's own user or lower its privilege. |
 | `ip ssh time-out`, `authentication-retries`, `version 2`, `ip scp server enable`, `no ip http server`, `no ip http secure-server` | `ios_management_services` | Singleton, as in fastiron. Never sends anything that turns SSH off. |
+| `service password-encryption`, `service timestamps log`/`debug` | `ios_services` | Singleton. Destroy leaves them. |
+| `scheduler allocate 20000 1000` | `ios_scheduler` | Singleton. Destroy goes back to the default. |
+| `crypto pki token default removal timeout 0` | `ios_pki_token` | One per token; only this setting. |
 | `ip ssh pubkey-chain` / `username` / `key-hash` | `ios_ssh_pubkey` | Per user, per key. Wrong keys lock the owner out of key login, not password login. |
 
 ### CME / voice
@@ -85,11 +88,11 @@ owner's permission. A reload is never sent by the provider.
 ### Recognised and left alone
 
 Parsers must recognise these and skip them, not reject them:
-`service timestamps`, `service password-encryption`, `boot-*-marker`,
+`boot-*-marker`,
 `dot11 syslog`, `ip source-route`, `ip cef`, `no ipv6 cef`,
-`multilink bundle-name`, `crypto pki token`, `license udi`,
+`multilink bundle-name`, `license udi`,
 `redundancy`, `ip forward-protocol nd`, `control-plane`,
-`mgcp profile default`, `sip-ua`, `gatekeeper`, `scheduler allocate`,
+`mgcp profile default`, `sip-ua`, `gatekeeper`,
 `aaa session-id common`, the `logging` lines and the `!` comment
 header (which changes with every save: `! Last configuration change at
 ...`, `! No configuration change since last restart`). Any of these may
@@ -116,6 +119,7 @@ side effects of a resource (owner's decision, 2026-12-14):
 
 | Action | Sends | Notes |
 |---|---|---|
+| `ios_create_cnf_files` | `create cnf-files` in `telephony-service` | No settings. Refuses when there is no `telephony-service`, since entering it turns CME on. |
 | `ios_ephone_reload` | `create cnf-files` in `telephony-service`, then `restart` (or `reset`) in each `ephone` | `ephones` (set of tags) or `all = true`, which goes through every ephone of the running config, `mode` (`restart`/`reset`), `create_cnf_files` (default true). Triggered by `action_trigger` in the lifecycle of `ios_ephone`/`ios_ephone_dn`, or run with `terraform apply -invoke`. Holds the router lock like any operation. |
 
 Later candidates: `ios_save_config` (`write memory` on demand) and
@@ -457,6 +461,16 @@ VERIFY:
     VERIFY: that sending a list again replaces it, the order IOS shows
     protocols of `transport input` in, and turning `aaa new-model` on.
     The other rules in `access.go` are from Cisco documentation.
+
+26. `services`: `ios_services`, `ios_scheduler`, `ios_pki_token` and the
+    `ios_create_cnf_files` action. Built and tested offline only. VERIFY
+    on cme00: that a new `service timestamps` line replaces the old one
+    with more options; how IOS shows time stamps that are off; whether
+    `no scheduler allocate` and `no crypto pki token default removal
+    timeout` take the lines away or IOS puts them back; the ranges of
+    both, which are from Cisco documentation. Turning
+    `service password-encryption` off and on again leaves a password that
+    is there in type 7 form.
 
 ## 4. Hardware requests
 
