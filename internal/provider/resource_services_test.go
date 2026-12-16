@@ -34,20 +34,25 @@ func TestServicesResource(t *testing.T) {
 	f := cme00Router(t)
 	emulateServices(f)
 	ts := newTestServer(t, f)
-	all := map[string]any{"password_encryption": true, "timestamps_log": "datetime msec", "timestamps_debug": "datetime msec"}
+	all := map[string]any{"password_encryption": true, "ip_source_route": true, "timestamps_log": "datetime msec", "timestamps_debug": "datetime msec"}
 	wantAttrs(t, "imported", ts.read(typ, "x"), map[string]any{"id": "services", "ip_source_route": true, "password_encryption": true, "timestamps_log": "datetime msec", "timestamps_debug": "datetime msec"})
 	state := ts.apply(typ, nil, all)
-	ts.apply(typ, nil, map[string]any{})
-	wantSent(t, f)
+	// Left out, source routing is off; the rest stays.
+	bare := ts.apply(typ, state, map[string]any{})
+	wantAttrs(t, "left out", ts.refresh(typ, bare), map[string]any{"ip_source_route": false, "password_encryption": true})
+	wantSent(t, f, "no ip source-route")
+	state = ts.apply(typ, bare, all)
+	f.config = nil
 	state = ts.apply(typ, state, map[string]any{"password_encryption": false, "ip_source_route": false, "timestamps_log": "datetime msec localtime show-timezone", "timestamps_debug": "none"})
 	wantSent(t, f, "no service password-encryption\nno ip source-route\nno service timestamps debug\nservice timestamps log datetime msec localtime show-timezone")
 	wantAttrs(t, "changed", ts.refresh(typ, state), map[string]any{"password_encryption": false, "timestamps_log": "datetime msec localtime show-timezone", "timestamps_debug": "none"})
+	state = ts.apply(typ, state, map[string]any{"ip_source_route": true})
 	f.config = nil
 	_, diags := ts.tryApply(typ, state, nil)
 	if len(diags) != 1 || !strings.Contains(diags[0].Summary, "stay as they are") {
 		t.Errorf("destroy: %v", diags)
 	}
-	wantSent(t, f)
+	wantSent(t, f, "no ip source-route")
 }
 
 func TestSchedulerResource(t *testing.T) {

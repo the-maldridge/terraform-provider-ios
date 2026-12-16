@@ -8,6 +8,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -58,8 +59,9 @@ func (r *servicesResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 	resp.Schema = schema.Schema{
 		Description: "Manages the general services of the router (`service`): whether it hides passwords in its configuration, and the time in front of its messages; and whether it follows source routes. " +
 			"There is one per router, so declare this resource once. " +
-			"**A setting that is left out stays as the router has it**, and so do the other services.\n\n" +
-			"Destroying it changes nothing on the router, and says so in a warning.",
+			"**A setting that is left out stays as the router has it**, and so do the other services. " +
+			"The exception is `ip_source_route`, which the resource owns: left out, it is off.\n\n" +
+			"Destroying it turns source routing off and leaves the rest as it is, and says so in a warning.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
@@ -76,9 +78,9 @@ func (r *servicesResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			"ip_source_route": schema.BoolAttribute{
 				Optional: true,
 				Computed: true,
+				Default:  booldefault.StaticBool(false),
 				Description: "Whether the router follows the route a packet's sender put in it (`ip source-route`). " +
-					"A sender can use that to get around the router's own routes, so leave it off unless something needs it.",
-				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+					"A sender can use that to get around the router's own routes. Defaults to false, which removes the line.",
 			},
 			"timestamps_log":   timestamps("log messages (`service timestamps log`)"),
 			"timestamps_debug": timestamps("debug messages (`service timestamps debug`)"),
@@ -147,9 +149,7 @@ func (r *servicesResource) write(ctx context.Context, plan tfsdkGetter, state tf
 	if !m.PasswordEncryption.IsNull() && !m.PasswordEncryption.IsUnknown() {
 		desired.PasswordEncryption = m.PasswordEncryption.ValueBoolPointer()
 	}
-	if !m.SourceRoute.IsNull() && !m.SourceRoute.IsUnknown() {
-		desired.SourceRoute = m.SourceRoute.ValueBoolPointer()
-	}
+	desired.SourceRoute = m.SourceRoute.ValueBoolPointer()
 	err := useRouter(ctx, r.cfg, func(cl *session) error {
 		return cl.converge(ctx, "the services", func(cfg client.Lines) (string, error) {
 			current, err := client.RunningServices(cfg)
@@ -179,9 +179,24 @@ func (r *servicesResource) Read(ctx context.Context, _ resource.ReadRequest, res
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
 
-// Delete leaves the router as it is: without the services it would show
-// new passwords as they are, and messages without a time.
-func (r *servicesResource) Delete(_ context.Context, _ resource.DeleteRequest, resp *resource.DeleteResponse) {
+// Delete turns source routing off, which the resource owns. It leaves
+// the rest: without the services the router would show new passwords as
+// they are, and messages without a time.
+func (r *servicesResource) Delete(ctx context.Context, _ resource.DeleteRequest, resp *resource.DeleteResponse) {
+	off := false
+	err := useRouter(ctx, r.cfg, func(cl *session) error {
+		return cl.converge(ctx, "the services", func(cfg client.Lines) (string, error) {
+			current, err := client.RunningServices(cfg)
+			if err != nil {
+				return "", err
+			}
+			return client.BuildServicesConfig(current, client.Services{SourceRoute: &off}), nil
+		})
+	})
+	if err != nil {
+		resp.Diagnostics.AddError("Error turning source routing off", err.Error())
+		return
+	}
 	resp.Diagnostics.AddWarning("The services stay as they are",
-		"Terraform no longer manages password encryption, source routing and the time stamps of the router, but it did not change them.")
+		"Terraform turned source routing off. It no longer manages password encryption and the time stamps of the router, and did not change them.")
 }

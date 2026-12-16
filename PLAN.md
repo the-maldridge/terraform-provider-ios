@@ -38,7 +38,7 @@ because they are small and prove the stack.
 | `ntp server pool.ntp.org` | `ios_ntp` | Singleton: `servers` set. Add `clock timezone`/`summer-time` when needed. |
 | `username NAME privilege 15 password 7 ...` | `ios_user` | `name`, `privilege`, sensitive `secret_hash`. Write `username X privilege N secret 5 <md5-crypt>` (15.1 takes type 5; 8/9 came in 15.3, VERIFY). Never write `password`: with `service password-encryption` it shows as type 7, which is reversible. Refuse to remove the provider's own user or lower its privilege. |
 | `ip ssh time-out`, `authentication-retries`, `version 2`, `ip scp server enable`, `no ip http server`, `no ip http secure-server` | `ios_management_services` | Singleton, as in fastiron. Never sends anything that turns SSH off. |
-| `service password-encryption`, `service timestamps log`/`debug`, `ip source-route` | `ios_services` | Singleton. Destroy leaves them. VERIFY that source routing is off when no line shows it. |
+| `service password-encryption`, `service timestamps log`/`debug`, `ip source-route` | `ios_services` | Singleton. It owns `ip source-route`: left out, false or destroyed, the line goes. Destroy leaves the `service` lines. VERIFY that source routing is off when no line shows it. |
 | `scheduler allocate 20000 1000` | `ios_scheduler` | Singleton. Destroy turns it off; the line is what the router came with. |
 | `crypto pki token default removal timeout 0` | `ios_pki_token` | One per token; only this setting. |
 | `ip ssh pubkey-chain` / `username` / `key-hash` | `ios_ssh_pubkey` | Per user, per key. Wrong keys lock the owner out of key login, not password login. |
