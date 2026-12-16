@@ -446,15 +446,17 @@ VERIFY:
     VERIFY: a message in the middle of a command's echo, a refused
     `enable`, and a console at 9600 baud.
 
-25. `aaa-lines`: `ios_aaa` and `ios_line`. Built and tested offline only.
-    VERIFY on cme00: that `no aaa authentication login NAME` and `no aaa
-    authorization exec NAME` need no methods; that sending a list again
-    replaces it; that `login authentication default`, `authorization exec
-    default`, `privilege level 1` and `exec-timeout 10 0` disappear from
-    the running config; the order IOS shows protocols of `transport
-    input` in. The rules in `access.go` are from Cisco documentation:
-    only what cme00 has now (`local` lists, a user at 15) is seen to
-    work. Turning `aaa new-model` on cannot be tried there.
+25. `aaa-lines`: `ios_aaa` and `ios_line`. Run on cme00 through Terraform
+    on 2026-12-16 (UTC): two lists added and removed, and `line vty 0 4`
+    set to use them from the console, with an SSH login at 15 all along;
+    `exec-timeout` and `logging synchronous` of `line con 0` from SSH. The
+    running config was as before afterwards. `no aaa authentication login
+    NAME` and `no aaa authorization exec NAME` need no methods, and
+    defaults disappear from the running config. With a `local` exec list
+    the user's privilege counts, not the line's `privilege level 1`.
+    VERIFY: that sending a list again replaces it, the order IOS shows
+    protocols of `transport input` in, and turning `aaa new-model` on.
+    The other rules in `access.go` are from Cisco documentation.
 
 ## 4. Hardware requests
 
