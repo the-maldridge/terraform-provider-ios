@@ -473,8 +473,31 @@ VERIFY:
     `scheduler allocate 4000 1000`: its `?` gives 20000 to 60000 and 1000
     to 8000, narrower than Cisco documentation, so the provider checks
     the widest range and leaves the rest to the router.
-    VERIFY: changing the scheduler values, the range of the token timeout, which is from Cisco
-    documentation, and turning `service password-encryption` off.
+    VERIFY: changing the scheduler values, the range of the token
+    timeout, which is from Cisco documentation, and turning `service
+    password-encryption` off.
+
+27. `second-router`: what the config of another router, a 2821 with two
+    PRIs towards PBXes, needed. Its whole config was imported offline
+    and applied back without a change.
+    - `ios_voice_translation_rule`, `ios_voice_translation_profile` and
+      `ios_voice_class_codec`, the same code underneath. Run on cme00
+      through Terraform on 2026-12-16 (UTC), with nothing using them:
+      made, changed and removed, and the running config was as before. A
+      `rule` line replaces the one with its number, `no rule N` needs no
+      more, and two codecs swap places when both go first. Nothing is
+      answered.
+    - `ios_isdn_interface`: `protocol_emulate`, `calling_name`,
+      `negotiate_bchan`, `description`. `ios_interface`: an address from
+      DHCP, which the guard looks up in `show ip interface brief`.
+      `ios_voice_service_voip`: `fax_protocol`. `ios_voice_port`:
+      `output_attenuation`. Dial peers: translation profiles, `huntstop`
+      and `voice_class_codec`. `ios_enable_secret`. Tested offline only.
+    VERIFY: all of those on a router. In particular whether `isdn
+    protocol-emulate` needs the interface shut down, that a fixed address
+    replaces `ip address dhcp`, whether a dial peer takes a codec class
+    while it has a codec, and what removing a rule, profile or class in
+    use answers.
 
 ## 4. Hardware requests
 
