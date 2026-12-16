@@ -43,7 +43,7 @@ resource "ios_ephone" "lobby" {
 ### Optional
 
 - `buttons` (Attributes Set) The extensions on the phone's line buttons. Omit it for none. Only ordinary lines (`1:7`) are supported, not overlay, silent or monitor buttons. (see [below for nested schema](#nestedatt--buttons))
-- `device_security_mode` (String) The security of the phone's signalling: `none`, `authenticated` or `encrypted`. When omitted, it stays as the router has it.
+- `device_security_mode` (String) The security of the phone's signalling: `none`, `authenticated` or `encrypted`. Defaults to `none`.
 - `max_calls_per_button` (Number) How many calls one button takes at a time. Omit it for the router's default.
 - `type` (String) The phone model as the router prints it, such as `7911` or `CIPC`. Omit it for none. Phones with add-on modules are not supported.
 

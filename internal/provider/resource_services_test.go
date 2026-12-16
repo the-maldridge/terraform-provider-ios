@@ -37,10 +37,10 @@ func TestServicesResource(t *testing.T) {
 	all := map[string]any{"password_encryption": true, "ip_source_route": true, "timestamps_log": "datetime msec", "timestamps_debug": "datetime msec"}
 	wantAttrs(t, "imported", ts.read(typ, "x"), map[string]any{"id": "services", "ip_source_route": true, "password_encryption": true, "timestamps_log": "datetime msec", "timestamps_debug": "datetime msec"})
 	state := ts.apply(typ, nil, all)
-	// Left out, source routing is off; the rest stays.
+	// Left out, every setting is removed.
 	bare := ts.apply(typ, state, map[string]any{})
-	wantAttrs(t, "left out", ts.refresh(typ, bare), map[string]any{"ip_source_route": false, "password_encryption": true})
-	wantSent(t, f, "no ip source-route")
+	wantAttrs(t, "left out", ts.refresh(typ, bare), map[string]any{"ip_source_route": false, "password_encryption": false})
+	wantSent(t, f, "no service password-encryption\nno ip source-route\nno service timestamps debug\nno service timestamps log")
 	state = ts.apply(typ, bare, all)
 	f.config = nil
 	state = ts.apply(typ, state, map[string]any{"password_encryption": false, "ip_source_route": false, "timestamps_log": "datetime msec localtime show-timezone", "timestamps_debug": "none"})

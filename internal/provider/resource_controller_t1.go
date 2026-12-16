@@ -12,7 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/mapdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
@@ -94,9 +94,9 @@ func (r *controllerT1Resource) Schema(_ context.Context, _ resource.SchemaReques
 				Optional: true,
 				Computed: true,
 				Description: "The length of the cable: `short` and the feet it is at most, such as `short 110`, or `long` and the attenuation, such as `long 0db`. " +
-					"When omitted, it stays as the router has it.",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-				Validators:    []validator.String{stringFunc{desc: "must be a cable length", check: validateCableLength}},
+					"Defaults to `long 0db`.",
+				Default:    stringdefault.StaticString(client.DefaultT1CableLength),
+				Validators: []validator.String{stringFunc{desc: "must be a cable length", check: validateCableLength}},
 			},
 			"framing":      t1Choice("The framing: `esf` or `sf`.", client.DefaultT1Framing, "sf"),
 			"linecode":     t1Choice("The line code: `b8zs` or `ami`.", client.DefaultT1LineCode, "ami"),
@@ -131,10 +131,10 @@ func (r *controllerT1Resource) Schema(_ context.Context, _ resource.SchemaReques
 				}},
 			},
 			"shutdown": schema.BoolAttribute{
-				Optional:      true,
-				Computed:      true,
-				Description:   "Whether the controller is shut down. When omitted, it stays as the router has it.",
-				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+				Optional:    true,
+				Computed:    true,
+				Description: "Whether the controller is shut down. Defaults to false.",
+				Default:     booldefault.StaticBool(false),
 			},
 		},
 	}

@@ -80,7 +80,10 @@ func RunningEphone(cfg Lines, tag int) (*Ephone, error) {
 	if e.Type, err = one("type"); err != nil {
 		return nil, err
 	}
-	if e.SecurityMode, err = one("device-security-mode"); err != nil {
+	if e.SecurityMode, err = one("device-security-mode"); e.SecurityMode == "" {
+		e.SecurityMode = "none"
+	}
+	if err != nil {
 		return nil, err
 	}
 	calls, err := one("max-calls-per-button")

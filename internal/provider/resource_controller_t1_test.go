@@ -155,17 +155,17 @@ func TestControllerT1Resource(t *testing.T) {
 		t.Errorf("a refused change sent %q", f.config)
 	}
 
-	// The cable length was left out, and stays.
-	state := ts.apply(typ, nil, map[string]any{"controller": "0/0/1", "description": "Spare", "framing": "sf", "linecode": "ami", "clock_source": "internal", "pri_group_timeslots": "1-2,24"})
+	// The cable length is kept by saying it.
+	state := ts.apply(typ, nil, map[string]any{"controller": "0/0/1", "description": "Spare", "cablelength": "short 110", "framing": "sf", "linecode": "ami", "clock_source": "internal", "pri_group_timeslots": "1-2,24"})
 	wantAttrs(t, "created", ts.attrs(ts.resourceType(typ), state), map[string]any{"id": "0/0/1", "cablelength": "short 110", "framing": "sf"})
-	state = ts.apply(typ, state, map[string]any{"controller": "0/0/1", "pri_group_timeslots": "1-3,24"})
+	state = ts.apply(typ, state, map[string]any{"controller": "0/0/1", "cablelength": "short 110", "pri_group_timeslots": "1-3,24"})
 	wantAttrs(t, "updated", ts.refresh(typ, state), map[string]any{"description": nil, "framing": "esf", "clock_source": "line", "pri_group_timeslots": "1-3,24"})
 	ts.apply(typ, state, nil)
 	ts.apply(typ, state, nil)
 	if want := []string{
 		"controller T1 0/0/1\ndescription Spare\nframing sf\nlinecode ami\nclock source internal\npri-group timeslots 1-2,24",
 		"controller T1 0/0/1\nno description\nframing esf\nlinecode b8zs\nclock source line\nvoice-port 0/0/1:23\nshutdown\ncontroller T1 0/0/1\nno pri-group timeslots 1-2,24\npri-group timeslots 1-3,24",
-		"controller T1 0/0/1\nvoice-port 0/0/1:23\nshutdown\ncontroller T1 0/0/1\nno pri-group timeslots 1-3,24\ncontroller T1 0/0/1\nno cablelength",
+		"controller T1 0/0/1\nno cablelength\nvoice-port 0/0/1:23\nshutdown\ncontroller T1 0/0/1\nno pri-group timeslots 1-3,24",
 	}; !slices.Equal(f.config, want) {
 		t.Errorf("sent %q, want %q", f.config, want)
 	}
@@ -195,7 +195,7 @@ func TestControllerT1DS0Resource(t *testing.T) {
 		})
 	}
 	config := func(shutdown bool, groups map[string]tftypes.Value) map[string]any {
-		return map[string]any{"controller": "0/0/1", "ds0_groups": groups, "shutdown": shutdown}
+		return map[string]any{"controller": "0/0/1", "cablelength": "short 110", "ds0_groups": groups, "shutdown": shutdown}
 	}
 
 	state := ts.apply(typ, nil, config(true, map[string]tftypes.Value{"0": group("1", "fxs-loop-start"), "1": group("2", "fxs-loop-start")}))
@@ -211,7 +211,7 @@ func TestControllerT1DS0Resource(t *testing.T) {
 	if want := []string{
 		"controller T1 0/0/1\nshutdown\nds0-group 0 timeslots 1 type fxs-loop-start\nds0-group 1 timeslots 2 type fxs-loop-start",
 		"controller T1 0/0/1\nno shutdown\nvoice-port 0/0/1:0\nshutdown\ncontroller T1 0/0/1\nno ds0-group 0\nvoice-port 0/0/1:1\nshutdown\ncontroller T1 0/0/1\nno ds0-group 1\nds0-group 0 timeslots 1 type fxs-ground-start",
-		"controller T1 0/0/1\nvoice-port 0/0/1:0\nshutdown\ncontroller T1 0/0/1\nno ds0-group 0\ncontroller T1 0/0/1\nno cablelength",
+		"controller T1 0/0/1\nno cablelength\nvoice-port 0/0/1:0\nshutdown\ncontroller T1 0/0/1\nno ds0-group 0",
 	}; !slices.Equal(f.config, want) {
 		t.Errorf("sent %q", f.config)
 	}
@@ -227,6 +227,7 @@ func TestISDNInterfaceResource(t *testing.T) {
 	ts := newTestServer(t, f)
 	initial := map[string]any{"id": name, "interface": name, "switch_type": "primary-ni", "incoming_voice": "voice", "cdp": false, "protocol_emulate": "user", "calling_name": false, "negotiate_bchan": false, "description": nil,
 		"send_alerting": false, "outgoing_display_ie": true, "outgoing_connected_number": true}
+	initial["switch_type"] = nil
 	wantAttrs(t, "imported", ts.read(typ, name), initial)
 	if got := ts.read(typ, "Serial0/0/1:23"); got != nil {
 		t.Errorf("Serial0/0/1:23 = %v, want none", got)

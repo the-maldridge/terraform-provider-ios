@@ -3,13 +3,13 @@
 page_title: "ios_management_services Resource - terraform-provider-ios"
 subcategory: ""
 description: |-
-  Manages the SSH settings of the router and its SCP and web servers. There is one per router, so declare this resource once. A setting that is left out stays as the router has it. Nothing here turns SSH off: the provider logs in over it.
+  Manages the SSH settings of the router and its SCP and web servers. There is one per router, so declare this resource once. A setting that is left out is removed: SSH takes the default of IOS and a server is off. Nothing here turns SSH off: the provider logs in over it.
   Destroying it removes the settings below: SSH returns to the defaults of IOS, which allow version 1, and the SCP and web servers are turned off.
 ---
 
 # ios_management_services (Resource)
 
-Manages the SSH settings of the router and its SCP and web servers. There is one per router, so declare this resource once. **A setting that is left out stays as the router has it.** Nothing here turns SSH off: the provider logs in over it.
+Manages the SSH settings of the router and its SCP and web servers. There is one per router, so declare this resource once. **A setting that is left out is removed**: SSH takes the default of IOS and a server is off. Nothing here turns SSH off: the provider logs in over it.
 
 **Destroying it removes the settings below**: SSH returns to the defaults of IOS, which allow version 1, and the SCP and web servers are turned off.
 
@@ -36,7 +36,7 @@ resource "ios_management_services" "this" {
 - `scp_server` (Boolean) Whether files can be copied to and from the router with SCP (`ip scp server enable`).
 - `ssh_authentication_retries` (Number) How often a client may try again to log in (`ip ssh authentication-retries`), from 0 to 5. Clients that offer several keys use up tries: a low number can keep them out.
 - `ssh_timeout` (Number) How many seconds a client has to log in (`ip ssh time-out`), from 1 to 120. A session that is logged in is not affected.
-- `ssh_version` (Number) The only SSH version the router takes (`ip ssh version`). It can only be set to 2. Not set on a router that takes versions 1 and 2.
+- `ssh_version` (Number) The only SSH version the router takes (`ip ssh version`). It can only be set to 2. Omit it to take versions 1 and 2.
 
 ### Read-Only
 

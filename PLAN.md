@@ -118,6 +118,13 @@ header (which changes with every save: `! Last configuration change at
 become a resource later; skipping one must never hide a line the
 provider manages.
 
+### Left-out settings
+
+A setting left out is removed (owner, 2026-12-16). VERIFY on hardware:
+what IOS shows after `no transport input`, `no max-conferences`,
+`no time-zone`, `no cnf-file` and `no cablelength`; that `no` is taken
+for each setting a resource removes; and `no ip ssh ...` for defaults.
+
 ### Lockout risk
 
 | Config | Resource | Notes |

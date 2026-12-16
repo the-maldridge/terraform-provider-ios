@@ -52,5 +52,7 @@
   `ios_services` remove their settings, `ios_controller_t1` removes
   `cablelength` and `shutdown`, and no destroy is refused to keep the
   provider from being locked out.
-- **Changed:** `portfast` and `h323_source_address` of `ios_interface` are
-  removed when left out.
+- **Changed:** a setting left out of a resource is removed from the router,
+  where it used to stay as the router had it. After an import, write out
+  every setting to keep, or the next apply removes it. `secret_hash` of
+  `ios_user` is the exception: IOS cannot take a secret away alone.

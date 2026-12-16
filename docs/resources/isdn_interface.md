@@ -4,14 +4,14 @@ page_title: "ios_isdn_interface Resource - terraform-provider-ios"
 subcategory: ""
 description: |-
   Manages the ISDN settings of a PRI's interface, such as Serial0/0/0:23. The pri_group_timeslots of an ios_controller_t1 makes the interface, so creating this resource takes over one that must already be there, and destroying it returns the settings below to what a new PRI has. Settings this resource does not have are left as they are.
-  Changing the pri_group_timeslots of the controller makes the interface anew, without these settings: the next apply puts back those the configuration has, but a setting left to the router is lost.
+  Changing the pri_group_timeslots of the controller makes the interface anew, without these settings: the next apply puts back those the configuration has,
 ---
 
 # ios_isdn_interface (Resource)
 
 Manages the ISDN settings of a PRI's interface, such as `Serial0/0/0:23`. The `pri_group_timeslots` of an `ios_controller_t1` makes the interface, so creating this resource takes over one that must already be there, and destroying it returns the settings below to what a new PRI has. Settings this resource does not have are left as they are.
 
-Changing the `pri_group_timeslots` of the controller makes the interface anew, without these settings: the next apply puts back those the configuration has, but a setting left to the router is lost.
+Changing the `pri_group_timeslots` of the controller makes the interface anew, without these settings: the next apply puts back those the configuration has,
 
 ## Example Usage
 
@@ -46,17 +46,17 @@ resource "ios_isdn_interface" "pbx" {
 
 ### Optional
 
-- `calling_name` (Boolean) Whether the caller's name is sent along (`isdn supp-service name calling`). When omitted, it stays as the router has it.
+- `calling_name` (Boolean) Whether the caller's name is sent along (`isdn supp-service name calling`).
 - `cdp` (Boolean) Whether CDP runs on the interface. Defaults to false.
 - `description` (String) A description. Omit it for none.
 - `incoming_voice` (String) How incoming voice calls are handled: `voice`, or `modem` to send them to the modems. Defaults to `voice`.
-- `negotiate_bchan` (Boolean) Whether the router takes another B channel than the one it asked for (`isdn negotiate-bchan`). One with options, such as `resend-setup`, is an error. When omitted, it stays as the router has it.
-- `number_maps` (List of String) The numbering plan and type given to numbers (`isdn map address`), each as IOS shows it after `address`, such as `.* plan isdn type national`, in the router's order. An empty list removes them all. When omitted, they stay as the router has them.
-- `outgoing_connected_number` (Boolean) Whether the connected number is sent; false is `no isdn outgoing ie connected-number`. When omitted, it stays as the router has it.
-- `outgoing_display_ie` (Boolean) Whether the display information element is sent; false is `no isdn outgoing display-ie`. When omitted, it stays as the router has it.
-- `protocol_emulate` (String) The side of the line the router plays (`isdn protocol-emulate`): `user`, as towards a carrier and the router's default, or `network`, as towards a PBX. One end of the line must be each, or no calls pass. When omitted, it stays as the router has it.
-- `send_alerting` (Boolean) Whether the caller is told that the phone rings before the call is answered (`isdn send-alerting`). When omitted, it stays as the router has it.
-- `switch_type` (String) The switch type, such as `primary-ni`. A new PRI starts with the one of `ios_isdn_switch_type`, but does not follow it later. When omitted, it stays as the router has it.
+- `negotiate_bchan` (Boolean) Whether the router takes another B channel than the one it asked for (`isdn negotiate-bchan`). One with options, such as `resend-setup`, is an error.
+- `number_maps` (List of String) The numbering plan and type given to numbers (`isdn map address`), each as IOS shows it after `address`, such as `.* plan isdn type national`, in the router's order. Omit it for none.
+- `outgoing_connected_number` (Boolean) Whether the connected number is sent; false is `no isdn outgoing ie connected-number`.
+- `outgoing_display_ie` (Boolean) Whether the display information element is sent; false is `no isdn outgoing display-ie`.
+- `protocol_emulate` (String) The side of the line the router plays (`isdn protocol-emulate`): `user`, as towards a carrier and the router's default, or `network`, as towards a PBX. One end of the line must be each, or no calls pass. Defaults to `user`.
+- `send_alerting` (Boolean) Whether the caller is told that the phone rings before the call is answered (`isdn send-alerting`).
+- `switch_type` (String) The switch type, such as `primary-ni`. A new PRI starts with the one of `ios_isdn_switch_type`, but does not follow it later. Omit it for the one of `ios_isdn_switch_type`.
 
 ### Read-Only
 

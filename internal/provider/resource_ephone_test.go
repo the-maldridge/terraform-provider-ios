@@ -66,7 +66,7 @@ func TestEphoneResource(t *testing.T) {
 	ts.apply(typ, state, nil)
 
 	if want := []string{
-		"ephone 20\nmac-address 0011.2233.AABB\ntype 7911\nbutton 1:5 2:6",
+		"ephone 20\ndevice-security-mode none\nmac-address 0011.2233.AABB\ntype 7911\nbutton 1:5 2:6",
 		"ephone 20\nmax-calls-per-button 2\nno type\nno button 1:5 2:6\nbutton 1:6 2:5",
 		"ephone 20\nno max-calls-per-button\nno button 1:6 2:5",
 		"no ephone 20",

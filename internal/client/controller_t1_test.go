@@ -81,7 +81,7 @@ func TestBuildControllerT1Config(t *testing.T) {
 	}{
 		"unchanged":          {desired: pri},
 		"cablelength kept":   {desired: with(func(c *ControllerT1) { c.CableLength = "" })},
-		"settings":           {desired: with(func(c *ControllerT1) { c.Description, c.CableLength, c.ClockSource = "", "long 0db", "internal" }), want: "controller T1 0/0/0\nno description\ncablelength long 0db\nclock source internal"},
+		"settings":           {desired: with(func(c *ControllerT1) { c.Description, c.CableLength, c.ClockSource = "", "long 0db", "internal" }), want: "controller T1 0/0/0\nno description\nno cablelength\nclock source internal"},
 		"line":               {desired: with(func(c *ControllerT1) { c.Description, c.Framing, c.LineCode = "New", "sf", "ami" }), want: "controller T1 0/0/0\ndescription New\nframing sf\nlinecode ami"},
 		"timeslots":          {desired: with(func(c *ControllerT1) { c.PRITimeslots = "1-8,24" }), want: "controller T1 0/0/0\nvoice-port 0/0/0:23\nshutdown\ncontroller T1 0/0/0\nno pri-group timeslots 1-4,24\npri-group timeslots 1-8,24\ndial-peer voice 9999 pots\nport 0/0/0:23"},
 		"no PRI, in use":     {desired: with(func(c *ControllerT1) { c.PRITimeslots = "" }), err: "dial-peer voice 9999 pots still uses voice port 0/0/0:23"},

@@ -13,7 +13,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -83,22 +82,22 @@ func (r *interfaceResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Validators:  []validator.String{stringFunc{desc: "must be plain text", check: validateText}},
 			},
 			"ipv4_address": schema.StringAttribute{
-				Optional:      true,
-				Computed:      true,
-				Description:   "The address and the length of its network, such as `192.0.2.1/24`, `dhcp` to ask a DHCP server for one, `unnumbered Loopback0` to use the address of another interface (`ip unnumbered`), or `none`. When omitted, it stays as the router has it. Secondary addresses are not managed.",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-				Validators:    []validator.String{stringFunc{desc: "must be an IPv4 address with a length, dhcp, unnumbered and an interface, or none", check: validateInterfaceAddress}},
+				Optional:    true,
+				Computed:    true,
+				Description: "The address and the length of its network, such as `192.0.2.1/24`, `dhcp` to ask a DHCP server for one, `unnumbered Loopback0` to use the address of another interface (`ip unnumbered`), or `none`. Defaults to `none`. Secondary addresses are not managed.",
+				Default:     stringdefault.StaticString(client.NoAddress),
+				Validators:  []validator.String{stringFunc{desc: "must be an IPv4 address with a length, dhcp, unnumbered and an interface, or none", check: validateInterfaceAddress}},
 			},
 			"shutdown": schema.BoolAttribute{
-				Optional:      true,
-				Computed:      true,
-				Description:   "Whether the interface is shut down. When omitted, it stays as the router has it.",
-				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+				Optional:    true,
+				Computed:    true,
+				Description: "Whether the interface is shut down. Defaults to false.",
+				Default:     booldefault.StaticBool(false),
 			},
-			"duplex": choice("The duplex mode: `auto`, `full` or `half`. `full` and `half` need a fixed `speed`. When omitted, it stays as the router has it. Changing it interrupts the link.", "auto", "full", "half"),
-			"speed":  choice("The speed in Mbit/s: `auto`, `10`, `100` or `1000`. When omitted, it stays as the router has it. Changing it interrupts the link.", "auto", "10", "100", "1000"),
-			"nat": choice("The side of address translation the interface is on (`ip nat`): `inside`, `outside` or `none`. See `ios_nat_inside_source`. When omitted, it stays as the router has it.",
-				client.NATInside, client.NATOutside, client.NoNAT),
+			"duplex": ifPresent(choice("The duplex mode: `auto`, `full` or `half`. `full` and `half` need a fixed `speed`. Defaults to `auto`. Changing it interrupts the link.", "auto", "full", "half"), "auto"),
+			"speed":  ifPresent(choice("The speed in Mbit/s: `auto`, `10`, `100` or `1000`. Defaults to `auto`. Changing it interrupts the link.", "auto", "10", "100", "1000"), "auto"),
+			"nat": defaulted(choice("The side of address translation the interface is on (`ip nat`): `inside`, `outside` or `none`. See `ios_nat_inside_source`. Defaults to `none`.",
+				client.NATInside, client.NATOutside, client.NoNAT), client.NoNAT),
 			"h323_source_address": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
@@ -133,15 +132,14 @@ func (r *interfaceResource) Update(ctx context.Context, req resource.UpdateReque
 	resp.Diagnostics.Append(r.write(ctx, req.Plan, &resp.State)...)
 }
 
-// choice is an optional setting with a few values, which stays as the
-// router has it when left out.
+// choice is an optional setting with a few values. Its caller says what
+// leaving it out means.
 func choice(desc string, values ...string) schema.StringAttribute {
 	must := "must be one of " + strings.Join(values, ", ")
 	return schema.StringAttribute{
-		Optional:      true,
-		Computed:      true,
-		Description:   desc,
-		PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+		Optional:    true,
+		Computed:    true,
+		Description: desc,
 		Validators: []validator.String{stringFunc{desc: must, check: func(s string) error {
 			if !slices.Contains(values, s) {
 				return fmt.Errorf("%q %s", s, must)
@@ -296,7 +294,15 @@ func (r *interfaceResource) write(ctx context.Context, plan tfsdkGetter, state t
 			if err := r.guard(ctx, *current, desired, func(of string) (netip.Addr, error) { return interfaceLease(ctx, cl, of) }); err != nil {
 				return "", err
 			}
-			return client.BuildInterfaceConfig(*current, desired)
+			want := desired
+			// Left out of a new resource, on hardware that has them.
+			if m.Duplex.IsUnknown() && current.Duplex != "" {
+				want.Duplex = "auto"
+			}
+			if m.Speed.IsUnknown() && current.Speed != "" {
+				want.Speed = "auto"
+			}
+			return client.BuildInterfaceConfig(*current, want)
 		})
 	})
 	if err != nil {
@@ -362,4 +368,17 @@ func (r *interfaceResource) Delete(ctx context.Context, req resource.DeleteReque
 	if err != nil {
 		resp.Diagnostics.AddError("Error clearing interface", err.Error())
 	}
+}
+
+// defaulted is a choice that is def when left out.
+func defaulted(a schema.StringAttribute, def string) schema.StringAttribute {
+	a.Default = stringdefault.StaticString(def)
+	return a
+}
+
+// ifPresent is a choice that is def when left out, on hardware that has
+// it.
+func ifPresent(a schema.StringAttribute, def string) schema.StringAttribute {
+	a.PlanModifiers = []planmodifier.String{defaultStringIfPresent{def}}
+	return a
 }

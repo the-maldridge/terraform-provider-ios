@@ -12,10 +12,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -53,28 +53,28 @@ func (r *lineResource) Metadata(_ context.Context, req resource.MetadataRequest,
 }
 
 func (r *lineResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
-	number := func(desc string, v validator.Int64) schema.Int64Attribute {
+	number := func(desc string, v validator.Int64, def int64) schema.Int64Attribute {
 		return schema.Int64Attribute{
-			Optional:      true,
-			Computed:      true,
-			Description:   desc,
-			PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
-			Validators:    []validator.Int64{v},
+			Optional:    true,
+			Computed:    true,
+			Description: desc,
+			Default:     int64default.StaticInt64(def),
+			Validators:  []validator.Int64{v},
 		}
 	}
 	list := func(desc, name string) schema.StringAttribute {
 		return schema.StringAttribute{
-			Optional:      true,
-			Computed:      true,
-			Description:   desc + " `default` is the list of lines that name none. Any other must exist in `" + name + "` of `ios_aaa`: refer to that resource with `depends_on`.",
-			PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-			Validators:    []validator.String{stringFunc{desc: "must be one word", check: validateWord}},
+			Optional:    true,
+			Computed:    true,
+			Description: desc + " `default` is the list of lines that name none. Any other must exist in `" + name + "` of `ios_aaa`: refer to that resource with `depends_on`.",
+			Default:     stringdefault.StaticString(client.DefaultList),
+			Validators:  []validator.String{stringFunc{desc: "must be one word", check: validateWord}},
 		}
 	}
 	resp.Schema = schema.Schema{
 		Description: "Manages the settings of a line: the console, the auxiliary port, or a range of the virtual terminals SSH sessions use. " +
 			"The line must already be there, with the range as the running config has it. Creating this resource takes it over. " +
-			"**A setting that is left out stays as the router has it**, and so does everything this resource has no setting for, such as access classes and line passwords.\n\n" +
+			"**A setting that is left out is removed from the line**, which then has the default of IOS. What this resource has no setting for, such as access classes and line passwords, stays.\n\n" +
 			lockoutText + "\n\n" +
 			"**Destroying it removes the settings below from the line**, which returns to the defaults of IOS. That can lock you out.",
 		Attributes: map[string]schema.Attribute{
@@ -92,23 +92,23 @@ func (r *lineResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			"login_authentication": list("The list that decides who may log in (`login authentication`).", "authentication_login"),
 			"authorization_exec":   list("The list that decides the privilege of who logs in (`authorization exec`).", "authorization_exec"),
 			"privilege_level": number("The privilege of who logs in, from 0 to 15, unless the `authorization_exec` list says otherwise (`privilege level`). "+
-				"**With 15, everyone who gets in on the line can do everything.**", between{0, 15}),
-			"exec_timeout": number("After how many seconds without input a session ends (`exec-timeout`): at least 60, or 0 for never. The router's own default is 600.", execTimeout{}),
+				"**With 15, everyone who gets in on the line can do everything.**", between{0, 15}, 1),
+			"exec_timeout": number("After how many seconds without input a session ends (`exec-timeout`): at least 60, or 0 for never. The router's own default is 600.", execTimeout{}, client.DefaultExecTimeout),
 			"transport_input": schema.SetAttribute{
-				ElementType:   types.StringType,
-				Optional:      true,
-				Computed:      true,
-				Description:   "The protocols that may connect (`transport input`): `ssh`, `telnet`, or `all` or `none` on its own. Not for the console. Not set when the router does not show it: its default depends on the release.",
-				PlanModifiers: []planmodifier.Set{setplanmodifier.UseStateForUnknown()},
-				Validators:    []validator.Set{transports{}},
+				ElementType: types.StringType,
+				Optional:    true,
+
+				Description: "The protocols that may connect (`transport input`): `ssh`, `telnet`, or `all` or `none` on its own. Not for the console. Omit it to remove the line: what the router then does depends on the release.",
+
+				Validators: []validator.Set{transports{}},
 			},
-			"speed": number("The speed of the console or auxiliary port in bit/s, such as 9600. Not for virtual terminals. "+
-				"Over the console it cannot be changed, as the session would end; over SSH, remember to change the `serial_baud` of providers that use the console.", baudRate{}),
+			"speed": speedIfPresent(number("The speed of the console or auxiliary port in bit/s, such as 9600. Not for virtual terminals. "+
+				"Over the console it cannot be changed, as the session would end; over SSH, remember to change the `serial_baud` of providers that use the console.", baudRate{}, client.DefaultBaud)),
 			"logging_synchronous": schema.BoolAttribute{
-				Optional:      true,
-				Computed:      true,
-				Description:   "Whether the prompt and what has been typed are shown again after a log message (`logging synchronous`). The provider does not need it.",
-				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+				Optional:    true,
+				Computed:    true,
+				Description: "Whether the prompt and what has been typed are shown again after a log message (`logging synchronous`). The provider does not need it.",
+				Default:     booldefault.StaticBool(false),
 			},
 		},
 	}
@@ -274,6 +274,7 @@ func (r *lineResource) write(ctx context.Context, plan tfsdkGetter, state tfsdkS
 		desired.Synchronous = m.Synchronous.ValueBoolPointer()
 	}
 	var got client.TTYLine
+	removed := false
 	err := useRouter(ctx, r.cfg, func(cl *session) error {
 		return cl.converge(ctx, "line "+name, func(cfg client.Lines) (string, error) {
 			before, err := r.cfg.access(cfg)
@@ -283,11 +284,20 @@ func (r *lineResource) write(ctx context.Context, plan tfsdkGetter, state tfsdkS
 			if got, err = client.FindTTYLine(before.Lines, name); err != nil {
 				return "", err
 			}
-			change := client.BuildTTYLineConfig(got, desired)
+			settings := desired
+			if m.Speed.IsUnknown() && !got.IsVTY() {
+				n := client.DefaultBaud
+				settings.Speed = &n
+			}
+			// Removed one time: the router may show a default again.
+			if settings.NoInput = m.Input.IsNull() && got.Input != nil && !removed; settings.NoInput {
+				removed = true
+			}
+			change := client.BuildTTYLineConfig(got, settings)
 			if change == "" {
 				return "", nil
 			}
-			want := got.With(desired)
+			want := got.With(settings)
 			if !before.AAA.NewModel && (want.Login != got.Login || want.Exec != got.Exec) {
 				return "", errors.New("ios: a line has lists only with AAA, which is off; ios_aaa turns it on")
 			}
@@ -306,7 +316,11 @@ func (r *lineResource) write(ctx context.Context, plan tfsdkGetter, state tfsdkS
 		return diags
 	}
 	// The last thing converge did was to find the line as it is now.
+	planned := m.Input
 	m = lineState(ctx, got, &diags)
+	if planned.IsNull() {
+		m.Input = planned
+	}
 	diags.Append(state.Set(ctx, &m)...)
 	return diags
 }
@@ -369,4 +383,12 @@ func (r *lineResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 	if err != nil {
 		resp.Diagnostics.AddError("Error removing line settings", err.Error())
 	}
+}
+
+// speedIfPresent makes the speed the default when left out, on a line
+// that has one.
+func speedIfPresent(a schema.Int64Attribute) schema.Int64Attribute {
+	a.Default = nil
+	a.PlanModifiers = []planmodifier.Int64{defaultInt64IfPresent{client.DefaultBaud}}
+	return a
 }

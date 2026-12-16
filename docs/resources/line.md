@@ -3,14 +3,14 @@
 page_title: "ios_line Resource - terraform-provider-ios"
 subcategory: ""
 description: |-
-  Manages the settings of a line: the console, the auxiliary port, or a range of the virtual terminals SSH sessions use. The line must already be there, with the range as the running config has it. Creating this resource takes it over. A setting that is left out stays as the router has it, and so does everything this resource has no setting for, such as access classes and line passwords.
+  Manages the settings of a line: the console, the auxiliary port, or a range of the virtual terminals SSH sessions use. The line must already be there, with the range as the running config has it. Creating this resource takes it over. A setting that is left out is removed from the line, which then has the default of IOS. What this resource has no setting for, such as access classes and line passwords, stays.
   The provider does not lock itself out: before it sends a change it works out whether it could still log in and configure the router, as the user and over the connection (SSH or console) it has now. If not, or if that would be up to a RADIUS or TACACS+ server, the change is an error and nothing is sent. Changes to the other way in are not checked like that, so keep one that works while you change the other. The check is off when the provider cannot tell how it gets in today, such as with a server already.
   Destroying it removes the settings below from the line, which returns to the defaults of IOS. That can lock you out.
 ---
 
 # ios_line (Resource)
 
-Manages the settings of a line: the console, the auxiliary port, or a range of the virtual terminals SSH sessions use. The line must already be there, with the range as the running config has it. Creating this resource takes it over. **A setting that is left out stays as the router has it**, and so does everything this resource has no setting for, such as access classes and line passwords.
+Manages the settings of a line: the console, the auxiliary port, or a range of the virtual terminals SSH sessions use. The line must already be there, with the range as the running config has it. Creating this resource takes it over. **A setting that is left out is removed from the line**, which then has the default of IOS. What this resource has no setting for, such as access classes and line passwords, stays.
 
 **The provider does not lock itself out**: before it sends a change it works out whether it could still log in and configure the router, as the user and over the connection (SSH or console) it has now. If not, or if that would be up to a RADIUS or TACACS+ server, the change is an error and nothing is sent. Changes to the other way in are not checked like that, so keep one that works while you change the other. The check is off when the provider cannot tell how it gets in today, such as with a server already.
 
@@ -50,7 +50,7 @@ resource "ios_line" "terminals" {
 - `login_authentication` (String) The list that decides who may log in (`login authentication`). `default` is the list of lines that name none. Any other must exist in `authentication_login` of `ios_aaa`: refer to that resource with `depends_on`.
 - `privilege_level` (Number) The privilege of who logs in, from 0 to 15, unless the `authorization_exec` list says otherwise (`privilege level`). **With 15, everyone who gets in on the line can do everything.**
 - `speed` (Number) The speed of the console or auxiliary port in bit/s, such as 9600. Not for virtual terminals. Over the console it cannot be changed, as the session would end; over SSH, remember to change the `serial_baud` of providers that use the console.
-- `transport_input` (Set of String) The protocols that may connect (`transport input`): `ssh`, `telnet`, or `all` or `none` on its own. Not for the console. Not set when the router does not show it: its default depends on the release.
+- `transport_input` (Set of String) The protocols that may connect (`transport input`): `ssh`, `telnet`, or `all` or `none` on its own. Not for the console. Omit it to remove the line: what the router then does depends on the release.
 
 ### Read-Only
 

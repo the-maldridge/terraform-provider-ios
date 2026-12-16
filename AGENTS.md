@@ -107,6 +107,10 @@ As in aoss and fastiron:
    no refusal because the provider could be locked out. An object that
    cannot be removed (an interface, a line) has its managed settings
    removed.
+   **A setting left out of the configuration is removed too** (owner,
+   2026-12-16): give it a `Default`, or make it `Optional` only. Use the
+   modifiers in `owned.go` for one only some hardware has. When IOS
+   prints a default of its own, that value is the `Default`.
 6. `save_config` runs `write memory` after the last change of a burst.
 
 Operations that are not configuration (reloading phones) are Terraform

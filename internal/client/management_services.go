@@ -17,6 +17,8 @@ const (
 type ManagementServices struct {
 	// SSHVersion is nil for a router that takes 1 and 2.
 	SSHVersion *int
+	// NoSSHVersion, in a desired one, removes "ip ssh version".
+	NoSSHVersion bool
 	// SSHTimeout is in seconds, and is for logging in only.
 	SSHTimeout, SSHRetries *int
 	SCP, HTTP, HTTPS       *bool
@@ -64,14 +66,17 @@ func RunningManagementServices(cfg Lines) (ManagementServices, error) {
 // Nothing it returns turns SSH off.
 func BuildManagementServicesConfig(current, desired ManagementServices) string {
 	var lines []string
-	number := func(line string, from, to *int) {
+	number := func(line string, from, to *int, def int) {
 		if to != nil && (from == nil || *from != *to) {
-			lines = append(lines, line+" "+strconv.Itoa(*to))
+			lines = append(lines, orNo(*to == def, line, strconv.Itoa(*to)))
 		}
 	}
-	number("ip ssh version", current.SSHVersion, desired.SSHVersion)
-	number("ip ssh time-out", current.SSHTimeout, desired.SSHTimeout)
-	number("ip ssh authentication-retries", current.SSHRetries, desired.SSHRetries)
+	number("ip ssh version", current.SSHVersion, desired.SSHVersion, 0)
+	if desired.NoSSHVersion && current.SSHVersion != nil {
+		lines = append(lines, "no ip ssh version")
+	}
+	number("ip ssh time-out", current.SSHTimeout, desired.SSHTimeout, DefaultSSHTimeout)
+	number("ip ssh authentication-retries", current.SSHRetries, desired.SSHRetries, DefaultSSHRetries)
 	service := func(line string, from, to *bool) {
 		if to == nil || from != nil && *from == *to {
 			return

@@ -59,13 +59,13 @@ resource "ios_interface" "voice_loopback" {
 ### Optional
 
 - `description` (String) A description. Omit it for none.
-- `duplex` (String) The duplex mode: `auto`, `full` or `half`. `full` and `half` need a fixed `speed`. When omitted, it stays as the router has it. Changing it interrupts the link.
+- `duplex` (String) The duplex mode: `auto`, `full` or `half`. `full` and `half` need a fixed `speed`. Defaults to `auto`. Changing it interrupts the link.
 - `h323_source_address` (String) The address the H.323 gateway sends from (`h323-gateway voip bind srcaddr`), or `none`. Defaults to `none`, which removes the line.
-- `ipv4_address` (String) The address and the length of its network, such as `192.0.2.1/24`, `dhcp` to ask a DHCP server for one, `unnumbered Loopback0` to use the address of another interface (`ip unnumbered`), or `none`. When omitted, it stays as the router has it. Secondary addresses are not managed.
-- `nat` (String) The side of address translation the interface is on (`ip nat`): `inside`, `outside` or `none`. See `ios_nat_inside_source`. When omitted, it stays as the router has it.
+- `ipv4_address` (String) The address and the length of its network, such as `192.0.2.1/24`, `dhcp` to ask a DHCP server for one, `unnumbered Loopback0` to use the address of another interface (`ip unnumbered`), or `none`. Defaults to `none`. Secondary addresses are not managed.
+- `nat` (String) The side of address translation the interface is on (`ip nat`): `inside`, `outside` or `none`. See `ios_nat_inside_source`. Defaults to `none`.
 - `portfast` (Boolean) Whether a switch port passes traffic as soon as it is up (`spanning-tree portfast`). Only for ports with one host: elsewhere it can make a loop. Defaults to false, which removes the line.
-- `shutdown` (Boolean) Whether the interface is shut down. When omitted, it stays as the router has it.
-- `speed` (String) The speed in Mbit/s: `auto`, `10`, `100` or `1000`. When omitted, it stays as the router has it. Changing it interrupts the link.
+- `shutdown` (Boolean) Whether the interface is shut down. Defaults to false.
+- `speed` (String) The speed in Mbit/s: `auto`, `10`, `100` or `1000`. Defaults to `auto`. Changing it interrupts the link.
 
 ### Read-Only
 

@@ -8,8 +8,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -50,27 +50,27 @@ func (r *managementServicesResource) Metadata(_ context.Context, req resource.Me
 }
 
 func (r *managementServicesResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
-	number := func(desc string, min, max int64) schema.Int64Attribute {
+	number := func(desc string, min, max, def int64) schema.Int64Attribute {
 		return schema.Int64Attribute{
-			Optional:      true,
-			Computed:      true,
-			Description:   desc,
-			PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
-			Validators:    []validator.Int64{between{min, max}},
+			Optional:    true,
+			Computed:    true,
+			Description: desc,
+			Default:     int64default.StaticInt64(def),
+			Validators:  []validator.Int64{between{min, max}},
 		}
 	}
 	service := func(desc string) schema.BoolAttribute {
 		return schema.BoolAttribute{
-			Optional:      true,
-			Computed:      true,
-			Description:   desc,
-			PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+			Optional:    true,
+			Computed:    true,
+			Description: desc,
+			Default:     booldefault.StaticBool(false),
 		}
 	}
 	resp.Schema = schema.Schema{
 		Description: "Manages the SSH settings of the router and its SCP and web servers. " +
 			"There is one per router, so declare this resource once. " +
-			"**A setting that is left out stays as the router has it.** " +
+			"**A setting that is left out is removed**: SSH takes the default of IOS and a server is off. " +
 			"Nothing here turns SSH off: the provider logs in over it.\n\n" +
 			"**Destroying it removes the settings below**: SSH returns to the defaults of IOS, which allow version 1, and the SCP and web servers are turned off.",
 		Attributes: map[string]schema.Attribute{
@@ -79,10 +79,10 @@ func (r *managementServicesResource) Schema(_ context.Context, _ resource.Schema
 				Description:   "Always `" + managementServicesID + "`.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
-			"ssh_version": number("The only SSH version the router takes (`ip ssh version`). It can only be set to 2. Not set on a router that takes versions 1 and 2.", 2, 2),
-			"ssh_timeout": number("How many seconds a client has to log in (`ip ssh time-out`), from 1 to 120. A session that is logged in is not affected.", 1, 120),
+			"ssh_version": noDefault(number("The only SSH version the router takes (`ip ssh version`). It can only be set to 2. Omit it to take versions 1 and 2.", 2, 2, 0)),
+			"ssh_timeout": number("How many seconds a client has to log in (`ip ssh time-out`), from 1 to 120. A session that is logged in is not affected.", 1, 120, client.DefaultSSHTimeout),
 			"ssh_authentication_retries": number("How often a client may try again to log in (`ip ssh authentication-retries`), from 0 to 5. "+
-				"Clients that offer several keys use up tries: a low number can keep them out.", 0, 5),
+				"Clients that offer several keys use up tries: a low number can keep them out.", 0, 5, client.DefaultSSHRetries),
 			"scp_server":   service("Whether files can be copied to and from the router with SCP (`ip scp server enable`)."),
 			"http_server":  service("Whether the web server answers over HTTP (`ip http server`)."),
 			"https_server": service("Whether the web server answers over HTTPS (`ip http secure-server`). Turning it on can make the router create a certificate."),
@@ -192,7 +192,9 @@ func (r *managementServicesResource) write(ctx context.Context, plan tfsdkGetter
 			if err != nil {
 				return "", err
 			}
-			return client.BuildManagementServicesConfig(current, desired), nil
+			want := desired
+			want.NoSSHVersion = m.SSHVersion.IsNull()
+			return client.BuildManagementServicesConfig(current, want), nil
 		})
 	})
 	if err != nil {
@@ -229,4 +231,10 @@ func (r *managementServicesResource) Delete(ctx context.Context, _ resource.Dele
 	if err != nil {
 		resp.Diagnostics.AddError("Error removing the management services", err.Error())
 	}
+}
+
+// noDefault is a number that is null when left out.
+func noDefault(a schema.Int64Attribute) schema.Int64Attribute {
+	a.Computed, a.Default = false, nil
+	return a
 }

@@ -45,9 +45,9 @@ func TestRunningEphoneForms(t *testing.T) {
 	}{
 		"two buttons, other settings": {
 			block: " username \"x\" password y\n button  1:5 2:6\n pin 1234\n",
-			want:  &Ephone{Tag: 5, Buttons: map[int]int{1: 5, 2: 6}},
+			want:  &Ephone{Tag: 5, Buttons: map[int]int{1: 5, 2: 6}, SecurityMode: "none"},
 		},
-		"empty":        {block: "", want: &Ephone{Tag: 5, Buttons: map[int]int{}}},
+		"empty":        {block: "", want: &Ephone{Tag: 5, Buttons: map[int]int{}, SecurityMode: "none"}},
 		"mac cut":      {block: " mac-address 0011.22\n", err: `"mac-address 0011.22"`},
 		"mac missing":  {block: " mac-address\n", err: `"mac-address"`},
 		"keyword cut":  {block: " max-calls\n", err: `"max-calls"`},

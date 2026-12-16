@@ -43,11 +43,11 @@ func TestInterfaceResource(t *testing.T) {
 	asIs := map[string]any{"id": name, "interface": name, "description": nil, "ipv4_address": "none", "shutdown": true, "duplex": "auto", "speed": "auto"}
 	wantAttrs(t, "imported", ts.read(typ, name), asIs)
 
-	state := ts.apply(typ, nil, map[string]any{"interface": name})
+	state := ts.apply(typ, nil, map[string]any{"interface": name, "shutdown": true})
 	wantAttrs(t, "adopted", ts.attrs(ts.resourceType(typ), state), asIs)
 	wantSent(t, f)
 
-	state = ts.apply(typ, state, map[string]any{"interface": name, "description": "Lab port", "ipv4_address": "192.0.2.1/24", "duplex": "full", "speed": "100"})
+	state = ts.apply(typ, state, map[string]any{"interface": name, "description": "Lab port", "ipv4_address": "192.0.2.1/24", "duplex": "full", "speed": "100", "shutdown": true})
 	wantAttrs(t, "changed", ts.refresh(typ, state), map[string]any{
 		"description": "Lab port", "ipv4_address": "192.0.2.1/24", "shutdown": true, "duplex": "full", "speed": "100",
 	})
@@ -84,14 +84,14 @@ func TestInterfaceGuard(t *testing.T) {
 		}
 		wantSent(t, f)
 		// What does not endanger the session is allowed.
-		ts.apply(typ, state, map[string]any{"interface": name, "description": "Uplink"})
+		ts.apply(typ, state, map[string]any{"interface": name, "description": "Uplink", "ipv4_address": "172.16.34.5/24"})
 		wantSent(t, f, "interface FastEthernet0/0\ndescription Uplink")
 	}
 	// An interface with another address is free to change.
 	resolveTo(t, "198.51.100.1")
 	f := cme00Router(t)
 	emulateBlocks(f, "interface")
-	newTestServer(t, f).apply(typ, nil, map[string]any{"interface": name, "shutdown": true})
+	newTestServer(t, f).apply(typ, nil, map[string]any{"interface": name, "shutdown": true, "ipv4_address": "172.16.34.5/24"})
 	wantSent(t, f, "interface FastEthernet0/0\nshutdown")
 }
 
@@ -127,7 +127,7 @@ func TestInterfaceGuardDHCP(t *testing.T) {
 		wantAttrs(t, "imported", ts.read(typ, name), map[string]any{"ipv4_address": "dhcp"})
 		state := ts.apply(typ, nil, map[string]any{"interface": name, "ipv4_address": "dhcp"})
 		wantSent(t, f)
-		_, diags := ts.tryApply(typ, state, map[string]any{"interface": name, "shutdown": true})
+		_, diags := ts.tryApply(typ, state, map[string]any{"interface": name, "shutdown": true, "ipv4_address": "dhcp"})
 		if text == "" {
 			failOnDiags(t, brief, diags)
 			wantSent(t, f, "interface FastEthernet0/0\nshutdown")

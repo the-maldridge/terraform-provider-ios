@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -113,14 +114,14 @@ func (r *ephoneResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			"device_security_mode": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "The security of the phone's signalling: `none`, `authenticated` or `encrypted`. When omitted, it stays as the router has it.",
+				Description: "The security of the phone's signalling: `none`, `authenticated` or `encrypted`. Defaults to `none`.",
 				Validators: []validator.String{stringFunc{desc: "must be none, authenticated or encrypted", check: func(s string) error {
 					if !slices.Contains(securityModes, s) {
 						return fmt.Errorf("%q must be none, authenticated or encrypted", s)
 					}
 					return nil
 				}}},
-				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+				Default: stringdefault.StaticString("none"),
 			},
 		},
 	}

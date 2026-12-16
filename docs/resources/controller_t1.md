@@ -68,14 +68,14 @@ resource "ios_dial_peer_pots" "channel_bank_1" {
 
 ### Optional
 
-- `cablelength` (String) The length of the cable: `short` and the feet it is at most, such as `short 110`, or `long` and the attenuation, such as `long 0db`. When omitted, it stays as the router has it.
+- `cablelength` (String) The length of the cable: `short` and the feet it is at most, such as `short 110`, or `long` and the attenuation, such as `long 0db`. Defaults to `long 0db`.
 - `clock_source` (String) Who times the line: `line` for the other end, or `internal` for this router. One end must be `internal` and the other `line`. Defaults to `line`.
 - `description` (String) A description. Omit it for none.
 - `ds0_groups` (Attributes Map) The DS0 groups (`ds0-group`), by their number from 0 to 23: channel-associated signalling, such as towards a channel bank. Omit it for none. To change a group, the router has to remove it and make it again. Dial peers keep their port, but other settings of the group's voice port go back to their defaults: run another apply to restore what Terraform manages there. (see [below for nested schema](#nestedatt--ds0_groups))
 - `framing` (String) The framing: `esf` or `sf`. Defaults to `esf`.
 - `linecode` (String) The line code: `b8zs` or `ami`. Defaults to `b8zs`.
 - `pri_group_timeslots` (String) The timeslots of the PRI, such as `1-4,24`: 24 is its D channel and must be there. Omit it for no PRI. To change it, the router has to remove the PRI and make it again. Dial peers keep their port, but other settings of the PRI's interface and voice port go back to their defaults: run another apply to restore what Terraform manages there.
-- `shutdown` (Boolean) Whether the controller is shut down. When omitted, it stays as the router has it.
+- `shutdown` (Boolean) Whether the controller is shut down. Defaults to false.
 
 ### Read-Only
 

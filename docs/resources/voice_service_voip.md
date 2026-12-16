@@ -3,12 +3,12 @@
 page_title: "ios_voice_service_voip Resource - terraform-provider-ios"
 subcategory: ""
 description: |-
-  Manages the settings for all VoIP calls (voice service voip). There is one per router, so declare this resource once. A setting that is left out stays as the router has it. A list that is given is the whole list: what it does not hold is removed, also when the resource is created. Destroying it removes all the settings below.
+  Manages the settings for all VoIP calls (voice service voip). There is one per router, so declare this resource once. A setting that is left out is removed. A list is the whole list: what it does not hold is removed, also when the resource is created. Destroying it removes all the settings below.
 ---
 
 # ios_voice_service_voip (Resource)
 
-Manages the settings for all VoIP calls (`voice service voip`). There is one per router, so declare this resource once. **A setting that is left out stays as the router has it. A list that is given is the whole list**: what it does not hold is removed, also when the resource is created. Destroying it removes all the settings below.
+Manages the settings for all VoIP calls (`voice service voip`). There is one per router, so declare this resource once. **A setting that is left out is removed. A list is the whole list**: what it does not hold is removed, also when the resource is created. Destroying it removes all the settings below.
 
 ## Example Usage
 

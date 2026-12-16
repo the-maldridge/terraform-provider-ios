@@ -61,19 +61,20 @@ func TestTelephonyServiceResource(t *testing.T) {
 	}
 	wantAttrs(t, "imported", ts.read(typ, "anything"), all)
 
-	// What the configuration leaves out is read, not changed.
-	state := ts.apply(typ, nil, map[string]any{"system_message": "Welcome to VCFMW"})
+	// The configuration says all that the router has.
+	base := overlaid(all, map[string]any{"id": nil})
+	state := ts.apply(typ, nil, base)
 	wantAttrs(t, "adopted", ts.attrs(ts.resourceType(typ), state), all)
 	if len(f.config) != 0 {
 		t.Errorf("adopting sent %q", f.config)
 	}
-	state = ts.apply(typ, state, map[string]any{"system_message": "Out of order", "max_dn": 50, "conference_gain": 0})
+	state = ts.apply(typ, state, overlaid(base, map[string]any{"system_message": "Out of order", "max_dn": 50, "conference_gain": 0}))
 	wantAttrs(t, "changed", ts.refresh(typ, state), map[string]any{"system_message": "Out of order", "max_dn": 50, "max_ephones": 42, "max_conferences": 4, "conference_gain": 0})
-	_, diags := ts.tryApply(typ, state, map[string]any{"max_dn": 5})
+	_, diags := ts.tryApply(typ, state, overlaid(base, map[string]any{"max_dn": 5}))
 	wantError(t, "limit too low", diags, "max-dn 5 is too low")
 	_, diags = ts.tryApply(typ, state, nil)
 	wantError(t, "destroy in use", diags, "telephony-service is in use: the router has 17 ephones and 17 ephone-dns")
-	ts.apply(typ, state, map[string]any{"system_message": "Welcome to VCFMW", "max_dn": 42, "conference_gain": -6})
+	ts.apply(typ, state, base)
 	if want := []string{
 		"telephony-service\nmax-dn 50\nsystem message Out of order\nmax-conferences 4 gain 0",
 		"telephony-service\nmax-dn 42\nsystem message Welcome to VCFMW\nmax-conferences 4 gain -6",
@@ -97,7 +98,7 @@ func TestTelephonyServiceFromNothing(t *testing.T) {
 	state := ts.apply(typ, nil, map[string]any{"max_ephones": 4, "max_dn": 8, "source_address": "192.0.2.1"})
 	wantAttrs(t, "created", ts.refresh(typ, state), map[string]any{"max_ephones": 4, "source_port": 2000, "system_message": nil})
 	ts.apply(typ, state, nil)
-	if want := []string{"telephony-service\nmax-ephones 4\nmax-dn 8\nip source-address 192.0.2.1 port 2000", "no telephony-service"}; !slices.Equal(f.config, want) {
+	if want := []string{"telephony-service\nmax-ephones 4\nmax-dn 8\nip source-address 192.0.2.1 port 2000\ntransfer-system full-consult", "no telephony-service"}; !slices.Equal(f.config, want) {
 		t.Errorf("sent %q, want %q", f.config, want)
 	}
 }

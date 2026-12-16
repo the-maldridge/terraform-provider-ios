@@ -102,7 +102,7 @@ func TestBuildTTYLineConfig(t *testing.T) {
 		"nothing asked": {TTYSettings{}, ""},
 		"same":          {TTYSettings{Login: "default", Exec: "default", Privilege: ptr(15), ExecTimeout: ptr(600), Input: []string{"ssh"}, Synchronous: ptr(false)}, ""},
 		"all": {TTYSettings{Login: "vty", Exec: "ops", Privilege: ptr(1), ExecTimeout: ptr(330), Input: []string{"telnet", "ssh"}, Synchronous: ptr(true)},
-			"line vty 0 4\nlogin authentication vty\nauthorization exec ops\nprivilege level 1\nexec-timeout 5 30\ntransport input ssh telnet\nlogging synchronous"},
+			"line vty 0 4\nlogin authentication vty\nauthorization exec ops\nno privilege level\nexec-timeout 5 30\ntransport input ssh telnet\nlogging synchronous"},
 		"never ends": {TTYSettings{ExecTimeout: ptr(0)}, "line vty 0 4\nexec-timeout 0 0"},
 	} {
 		if got := BuildTTYLineConfig(now, tc.desired); got != tc.want {
@@ -110,7 +110,7 @@ func TestBuildTTYLineConfig(t *testing.T) {
 		}
 	}
 	console := TTYLine{Name: "con 0", Login: "console", Speed: 115200, Synchronous: true}
-	if got, want := BuildTTYLineConfig(console, TTYSettings{Login: "default", Speed: ptr(9600), Synchronous: ptr(false)}), "line con 0\nlogin authentication default\nspeed 9600\nno logging synchronous"; got != want {
+	if got, want := BuildTTYLineConfig(console, TTYSettings{Login: "default", Speed: ptr(9600), Synchronous: ptr(false)}), "line con 0\nno login authentication\nno speed\nno logging synchronous"; got != want {
 		t.Errorf("console: got %q, want %q", got, want)
 	}
 }

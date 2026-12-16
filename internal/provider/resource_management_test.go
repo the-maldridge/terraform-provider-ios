@@ -51,7 +51,7 @@ func TestUserResource(t *testing.T) {
 	ts := newTestServer(t, f)
 	wantAttrs(t, "imported", ts.read(typ, "maldridge"), map[string]any{"id": "maldridge", "name": "maldridge", "privilege": 15, "secret_hash": nil})
 	// An account with a password can be adopted without its secret.
-	ts.apply(typ, nil, map[string]any{"name": "maldridge"})
+	ts.apply(typ, nil, map[string]any{"name": "maldridge", "privilege": 15})
 	wantSent(t, f)
 	_, diags := ts.tryApply(typ, nil, map[string]any{"name": "maldridge", "secret_hash": hashA})
 	wantError(t, "password", diags, "has a password")
@@ -112,14 +112,15 @@ func TestManagementServicesResource(t *testing.T) {
 	asIs := map[string]any{"id": "management-services", "ssh_version": 2, "ssh_timeout": 60, "ssh_authentication_retries": 2,
 		"scp_server": true, "http_server": false, "https_server": false}
 	wantAttrs(t, "imported", ts.read(typ, "anything"), asIs)
-	state := ts.apply(typ, nil, map[string]any{"ssh_timeout": 60})
+	base := overlaid(asIs, map[string]any{"id": nil})
+	state := ts.apply(typ, nil, base)
 	wantAttrs(t, "adopted", ts.attrs(ts.resourceType(typ), state), asIs)
 	wantSent(t, f)
 
 	f.onConfig = func(input string) {
 		f.shows["show running-config"] = strings.Replace(f.shows["show running-config"], "ip ssh time-out 60", input, 1)
 	}
-	state = ts.apply(typ, state, map[string]any{"ssh_timeout": 90})
+	state = ts.apply(typ, state, overlaid(base, map[string]any{"ssh_timeout": 90}))
 	wantAttrs(t, "changed", ts.refresh(typ, state), map[string]any{"ssh_timeout": 90, "ssh_version": 2, "scp_server": true})
 	wantSent(t, f, "ip ssh time-out 90")
 	// "no X" takes the line that sets X away.

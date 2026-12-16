@@ -13,7 +13,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/mapdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -104,10 +103,10 @@ func (r *bgpResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 				Validators:  []validator.String{stringFunc{desc: "must be an IPv4 address", check: validateIPv4}},
 			},
 			"log_neighbor_changes": schema.BoolAttribute{
-				Optional:      true,
-				Computed:      true,
-				Description:   "Whether neighbors going up and down are logged (`bgp log-neighbor-changes`). When omitted, it stays as the router has it.",
-				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+				Optional:    true,
+				Computed:    true,
+				Description: "Whether neighbors going up and down are logged (`bgp log-neighbor-changes`). Defaults to false, which turns it off.",
+				Default:     booldefault.StaticBool(false),
 			},
 			"keepalive": schema.Int64Attribute{
 				Optional:    true,

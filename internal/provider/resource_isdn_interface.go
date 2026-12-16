@@ -12,8 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -58,12 +57,12 @@ func (r *isdnInterfaceResource) Metadata(_ context.Context, req resource.Metadat
 }
 
 func (r *isdnInterfaceResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
-	flag := func(desc string) schema.BoolAttribute {
+	flag := func(desc string, def bool) schema.BoolAttribute {
 		return schema.BoolAttribute{
-			Optional:      true,
-			Computed:      true,
-			Description:   desc + " When omitted, it stays as the router has it.",
-			PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+			Optional:    true,
+			Computed:    true,
+			Description: desc,
+			Default:     booldefault.StaticBool(def),
 		}
 	}
 	resp.Schema = schema.Schema{
@@ -71,7 +70,7 @@ func (r *isdnInterfaceResource) Schema(_ context.Context, _ resource.SchemaReque
 			"The `pri_group_timeslots` of an `ios_controller_t1` makes the interface, so creating this resource takes over one that must already be there, " +
 			"and destroying it returns the settings below to what a new PRI has. Settings this resource does not have are left as they are.\n\n" +
 			"Changing the `pri_group_timeslots` of the controller makes the interface anew, without these settings: the next apply puts back those the configuration has, " +
-			"but a setting left to the router is lost.",
+			"",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
@@ -86,11 +85,11 @@ func (r *isdnInterfaceResource) Schema(_ context.Context, _ resource.SchemaReque
 			},
 			"switch_type": schema.StringAttribute{
 				Optional: true,
-				Computed: true,
+
 				Description: "The switch type, such as `primary-ni`. A new PRI starts with the one of `ios_isdn_switch_type`, but does not follow it later. " +
-					"When omitted, it stays as the router has it.",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-				Validators:    []validator.String{stringFunc{desc: "must be an ISDN switch type", check: validateSwitchType}},
+					"Omit it for the one of `ios_isdn_switch_type`.",
+
+				Validators: []validator.String{stringFunc{desc: "must be an ISDN switch type", check: validateSwitchType}},
 			},
 			"incoming_voice": schema.StringAttribute{
 				Optional:    true,
@@ -115,21 +114,21 @@ func (r *isdnInterfaceResource) Schema(_ context.Context, _ resource.SchemaReque
 				Description: "A description. Omit it for none.",
 				Validators:  []validator.String{stringFunc{desc: "must be plain text", check: validateText}},
 			},
-			"protocol_emulate": choice("The side of the line the router plays (`isdn protocol-emulate`): `user`, as towards a carrier and the router's default, or `network`, as towards a PBX. "+
-				"One end of the line must be each, or no calls pass. When omitted, it stays as the router has it.", client.EmulateUser, client.EmulateNetwork),
-			"calling_name":              flag("Whether the caller's name is sent along (`isdn supp-service name calling`)."),
-			"negotiate_bchan":           flag("Whether the router takes another B channel than the one it asked for (`isdn negotiate-bchan`). One with options, such as `resend-setup`, is an error."),
-			"send_alerting":             flag("Whether the caller is told that the phone rings before the call is answered (`isdn send-alerting`)."),
-			"outgoing_display_ie":       flag("Whether the display information element is sent; false is `no isdn outgoing display-ie`."),
-			"outgoing_connected_number": flag("Whether the connected number is sent; false is `no isdn outgoing ie connected-number`."),
+			"protocol_emulate": defaulted(choice("The side of the line the router plays (`isdn protocol-emulate`): `user`, as towards a carrier and the router's default, or `network`, as towards a PBX. "+
+				"One end of the line must be each, or no calls pass. Defaults to `user`.", client.EmulateUser, client.EmulateNetwork), client.EmulateUser),
+			"calling_name":              flag("Whether the caller's name is sent along (`isdn supp-service name calling`).", false),
+			"negotiate_bchan":           flag("Whether the router takes another B channel than the one it asked for (`isdn negotiate-bchan`). One with options, such as `resend-setup`, is an error.", false),
+			"send_alerting":             flag("Whether the caller is told that the phone rings before the call is answered (`isdn send-alerting`).", false),
+			"outgoing_display_ie":       flag("Whether the display information element is sent; false is `no isdn outgoing display-ie`.", true),
+			"outgoing_connected_number": flag("Whether the connected number is sent; false is `no isdn outgoing ie connected-number`.", true),
 			"number_maps": schema.ListAttribute{
 				Optional:    true,
 				Computed:    true,
 				ElementType: types.StringType,
 				Description: "The numbering plan and type given to numbers (`isdn map address`), each as IOS shows it after `address`, " +
-					"such as `.* plan isdn type national`, in the router's order. An empty list removes them all. When omitted, they stay as the router has them.",
-				PlanModifiers: []planmodifier.List{listplanmodifier.UseStateForUnknown()},
-				Validators:    []validator.List{numberMapList{}},
+					"such as `.* plan isdn type national`, in the router's order. Omit it for none.",
+				Default:    listdefault.StaticValue(stringList(nil)),
+				Validators: []validator.List{numberMapList{}},
 			},
 		},
 	}
@@ -255,7 +254,13 @@ func (r *isdnInterfaceResource) write(ctx context.Context, plan tfsdkGetter, sta
 			if current == nil {
 				return "", fmt.Errorf("ios: the router has no interface %s; the pri-group of its T1 controller makes it", desired.Interface)
 			}
-			return client.BuildISDNInterfaceConfig(*current, desired), nil
+			want := desired
+			if want.SwitchType == "" {
+				if want.SwitchType, err = client.RunningISDNSwitchType(cfg); err != nil {
+					return "", err
+				}
+			}
+			return client.BuildISDNInterfaceConfig(*current, want), nil
 		})
 	})
 	if err != nil {
@@ -268,7 +273,10 @@ func (r *isdnInterfaceResource) write(ctx context.Context, plan tfsdkGetter, sta
 		diags.AddError("Error reading ISDN interface", fmt.Sprintf("after the change: %v", err))
 		return diags
 	}
+	planned := m.SwitchType
 	m = isdnInterfaceState(*now)
+	// Left out, it stays out of the state, though the router shows one.
+	m.SwitchType = planned
 	diags.Append(state.Set(ctx, &m)...)
 	return diags
 }
@@ -297,6 +305,24 @@ func (r *isdnInterfaceResource) Read(ctx context.Context, req resource.ReadReque
 	var x *client.ISDNInterface
 	if err == nil {
 		x, err = r.read(ctx, id.ValueString())
+	}
+	// A switch type left out is the router's one, and stays out of the
+	// state while the interface has it.
+	var prior types.String
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("switch_type"), &prior)...)
+	var global string
+	if err == nil && x != nil && prior.IsNull() {
+		err = useRouter(ctx, r.cfg, func(cl *session) error {
+			cfg, err := cl.runningConfig(ctx)
+			if err != nil {
+				return err
+			}
+			global, err = client.RunningISDNSwitchType(cfg)
+			return err
+		})
+		if err == nil && x.SwitchType == global {
+			x.SwitchType = ""
+		}
 	}
 	if err != nil {
 		resp.Diagnostics.AddError("Error reading ISDN interface", err.Error())

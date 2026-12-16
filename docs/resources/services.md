@@ -3,13 +3,13 @@
 page_title: "ios_services Resource - terraform-provider-ios"
 subcategory: ""
 description: |-
-  Manages the general services of the router (service): whether it hides passwords in its configuration, and the time in front of its messages; and whether it follows source routes. There is one per router, so declare this resource once. A setting that is left out stays as the router has it, and so do the other services. The exception is ip_source_route, which the resource owns: left out, it is off.
+  Manages the general services of the router (service): whether it hides passwords in its configuration, and the time in front of its messages; and whether it follows source routes. There is one per router, so declare this resource once. A setting that is left out is removed; other services stay as they are.
   Destroying it removes all the settings below from the router.
 ---
 
 # ios_services (Resource)
 
-Manages the general services of the router (`service`): whether it hides passwords in its configuration, and the time in front of its messages; and whether it follows source routes. There is one per router, so declare this resource once. **A setting that is left out stays as the router has it**, and so do the other services. The exception is `ip_source_route`, which the resource owns: left out, it is off.
+Manages the general services of the router (`service`): whether it hides passwords in its configuration, and the time in front of its messages; and whether it follows source routes. There is one per router, so declare this resource once. **A setting that is left out is removed**; other services stay as they are.
 
 **Destroying it removes all the settings below** from the router.
 
@@ -31,8 +31,8 @@ resource "ios_services" "this" {
 
 - `ip_source_route` (Boolean) Whether the router follows the route a packet's sender put in it (`ip source-route`). A sender can use that to get around the router's own routes. Defaults to false, which removes the line.
 - `password_encryption` (Boolean) Whether passwords are stored in type 7 form (`service password-encryption`). **That form can be turned back into the password** by anyone who reads the configuration: it only keeps passwords from being read over a shoulder. Turning it on changes the passwords that are there, and turning it off does not change them back.
-- `timestamps_debug` (String) The time in front of debug messages (`service timestamps debug`): `uptime`, the time since the router started; `datetime`, the time of its clock; or `none`. After `datetime` may come, in this order, `msec`, `localtime` (rather than UTC), `show-timezone` and `year`, as in `datetime msec localtime`.
-- `timestamps_log` (String) The time in front of log messages (`service timestamps log`): `uptime`, the time since the router started; `datetime`, the time of its clock; or `none`. After `datetime` may come, in this order, `msec`, `localtime` (rather than UTC), `show-timezone` and `year`, as in `datetime msec localtime`.
+- `timestamps_debug` (String) The time in front of debug messages (`service timestamps debug`): `uptime`, the time since the router started; `datetime`, the time of its clock; or `none`, which is the default. After `datetime` may come, in this order, `msec`, `localtime` (rather than UTC), `show-timezone` and `year`, as in `datetime msec localtime`.
+- `timestamps_log` (String) The time in front of log messages (`service timestamps log`): `uptime`, the time since the router started; `datetime`, the time of its clock; or `none`, which is the default. After `datetime` may come, in this order, `msec`, `localtime` (rather than UTC), `show-timezone` and `year`, as in `datetime msec localtime`.
 
 ### Read-Only
 

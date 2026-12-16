@@ -1,6 +1,7 @@
 package client
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -84,11 +85,21 @@ func TestBuildTelephonyServiceConfig(t *testing.T) {
 		"dns in use":     {cfg: cme, desired: TelephonyService{MaxDN: "5"}, err: "max-dn 5 is too low: the router has ephone-dn "},
 		"create bare":    {cfg: Lines{}, want: "telephony-service"},
 		"create": {cfg: Lines{}, desired: *current, want: "telephony-service\nmax-ephones 42\nmax-dn 42\nip source-address 172.16.34.5 port 2000\nsystem message Welcome to VCFMW\n" +
-			"cnf-file location flash:\ncnf-file perphone\ntime-zone 8\nmax-conferences 4 gain -6\ntransfer-system full-consult"},
+			"cnf-file location flash:\ncnf-file perphone\ntime-zone 8\ntransfer-system full-consult\nmax-conferences 4 gain -6"},
 		"port without address": {cfg: bare, desired: TelephonyService{SourcePort: "2000"}, err: "no source address"},
 		"gain without number":  {cfg: bare, desired: TelephonyService{ConferenceGain: "3"}, err: "no max-conferences"},
 	} {
-		got, err := BuildTelephonyServiceConfig(tc.cfg, tc.desired)
+		// "" removes a setting: a case on cme keeps what it does not name.
+		desired := tc.desired
+		if bare, _ := tc.cfg.One("telephony-service"); bare != nil && len(bare.Children) > 0 {
+			keep := reflect.ValueOf(&desired).Elem()
+			for i := range keep.NumField() {
+				if keep.Field(i).String() == "" {
+					keep.Field(i).Set(reflect.ValueOf(*current).Field(i))
+				}
+			}
+		}
+		got, err := BuildTelephonyServiceConfig(tc.cfg, desired)
 		if tc.err != "" {
 			if err == nil || !strings.Contains(err.Error(), tc.err) {
 				t.Errorf("%s: error = %v, want one with %q", name, err, tc.err)
@@ -98,6 +109,11 @@ func TestBuildTelephonyServiceConfig(t *testing.T) {
 		}
 	}
 
+	less := *current
+	less.SystemMessage, less.MaxConferences, less.ConferenceGain = "", "", ""
+	if got, err := BuildTelephonyServiceConfig(cme, less); err != nil || got != "telephony-service\nno system message\nno max-conferences" {
+		t.Errorf("left out: %q, %v", got, err)
+	}
 	if got, err := BuildTelephonyServiceDelete(cme); err == nil || !strings.Contains(err.Error(), "17 ephones and 17 ephone-dns") {
 		t.Errorf("delete in use: %q, %v", got, err)
 	}

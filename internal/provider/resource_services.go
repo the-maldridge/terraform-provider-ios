@@ -9,8 +9,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -50,17 +50,16 @@ func (r *servicesResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 		return schema.StringAttribute{
 			Optional: true,
 			Computed: true,
-			Description: "The time in front of " + of + ": `uptime`, the time since the router started; `datetime`, the time of its clock; or `none`. " +
+			Description: "The time in front of " + of + ": `uptime`, the time since the router started; `datetime`, the time of its clock; or `none`, which is the default. " +
 				"After `datetime` may come, in this order, `msec`, `localtime` (rather than UTC), `show-timezone` and `year`, as in `datetime msec localtime`.",
-			PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-			Validators:    []validator.String{stringFunc{desc: "must be uptime, none, or datetime and its options", check: validateTimestamps}},
+			Default:    stringdefault.StaticString(client.NoTimestamps),
+			Validators: []validator.String{stringFunc{desc: "must be uptime, none, or datetime and its options", check: validateTimestamps}},
 		}
 	}
 	resp.Schema = schema.Schema{
 		Description: "Manages the general services of the router (`service`): whether it hides passwords in its configuration, and the time in front of its messages; and whether it follows source routes. " +
 			"There is one per router, so declare this resource once. " +
-			"**A setting that is left out stays as the router has it**, and so do the other services. " +
-			"The exception is `ip_source_route`, which the resource owns: left out, it is off.\n\n" +
+			"**A setting that is left out is removed**; other services stay as they are.\n\n" +
 			"**Destroying it removes all the settings below** from the router.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
@@ -73,7 +72,7 @@ func (r *servicesResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				Computed: true,
 				Description: "Whether passwords are stored in type 7 form (`service password-encryption`). **That form can be turned back into the password** by anyone who reads the configuration: " +
 					"it only keeps passwords from being read over a shoulder. Turning it on changes the passwords that are there, and turning it off does not change them back.",
-				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+				Default: booldefault.StaticBool(false),
 			},
 			"ip_source_route": schema.BoolAttribute{
 				Optional: true,

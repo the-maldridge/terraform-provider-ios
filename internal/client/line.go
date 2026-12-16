@@ -42,6 +42,9 @@ type TTYSettings struct {
 	Privilege   *int
 	ExecTimeout *int
 	Input       []string
+	// NoInput removes "transport input", which leaves the default of
+	// the release.
+	NoInput     bool
 	Speed       *int
 	Synchronous *bool
 }
@@ -165,6 +168,9 @@ func (l TTYLine) With(s TTYSettings) TTYLine {
 	if s.ExecTimeout != nil {
 		l.ExecTimeout = *s.ExecTimeout
 	}
+	if s.NoInput {
+		l.Input = nil
+	}
 	if s.Input != nil {
 		l.Input = slices.Sorted(slices.Values(s.Input))
 	}
@@ -183,22 +189,26 @@ func BuildTTYLineConfig(current TTYLine, desired TTYSettings) string {
 	want := current.With(desired)
 	var lines []string
 	if want.Login != current.Login {
-		lines = append(lines, "login authentication "+want.Login)
+		lines = append(lines, orNo(want.Login == DefaultList, "login authentication", want.Login))
 	}
 	if want.Exec != current.Exec {
-		lines = append(lines, "authorization exec "+want.Exec)
+		lines = append(lines, orNo(want.Exec == DefaultList, "authorization exec", want.Exec))
 	}
 	if want.Privilege != current.Privilege {
-		lines = append(lines, fmt.Sprintf("privilege level %d", want.Privilege))
+		lines = append(lines, orNo(want.Privilege == defaultPrivilege, "privilege level", strconv.Itoa(want.Privilege)))
 	}
 	if want.ExecTimeout != current.ExecTimeout {
-		lines = append(lines, fmt.Sprintf("exec-timeout %d %d", want.ExecTimeout/60, want.ExecTimeout%60))
+		lines = append(lines, orNo(want.ExecTimeout == DefaultExecTimeout, "exec-timeout", fmt.Sprintf("%d %d", want.ExecTimeout/60, want.ExecTimeout%60)))
 	}
 	if !slices.Equal(want.Input, current.Input) {
-		lines = append(lines, "transport input "+strings.Join(want.Input, " "))
+		if want.Input == nil {
+			lines = append(lines, "no transport input")
+		} else {
+			lines = append(lines, "transport input "+strings.Join(want.Input, " "))
+		}
 	}
 	if want.Speed != current.Speed {
-		lines = append(lines, fmt.Sprintf("speed %d", want.Speed))
+		lines = append(lines, orNo(want.Speed == DefaultBaud, "speed", strconv.Itoa(want.Speed)))
 	}
 	if want.Synchronous != current.Synchronous {
 		if want.Synchronous {
@@ -238,4 +248,12 @@ func BuildTTYLineDelete(current TTYLine) string {
 		return ""
 	}
 	return "line " + current.Name + "\n" + strings.Join(lines, "\n")
+}
+
+// orNo sets command to value, or removes it for the default.
+func orNo(isDefault bool, command, value string) string {
+	if isDefault {
+		return "no " + command
+	}
+	return command + " " + value
 }

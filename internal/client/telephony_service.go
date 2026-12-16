@@ -9,9 +9,12 @@ import (
 // DefaultSourcePort is the port phones register on (SCCP).
 const DefaultSourcePort = "2000"
 
+// DefaultTransferSystem is what IOS shows unless set.
+const DefaultTransferSystem = "full-consult"
+
 // TelephonyService is the "telephony-service" of CME. A setting is as
 // the config writes it, numbers too, and "" when it is not there. In a
-// desired TelephonyService, "" leaves the setting as it is.
+// desired TelephonyService, "" removes the setting.
 type TelephonyService struct {
 	MaxEphones, MaxDN         string
 	SourceAddress, SourcePort string
@@ -72,7 +75,10 @@ func RunningTelephonyService(cfg Lines) (*TelephonyService, error) {
 	if t.SystemMessage, err = value("system message"); err != nil {
 		return nil, err
 	}
-	if t.TransferSystem, err = value("transfer-system"); err != nil {
+	if t.TransferSystem, err = value("transfer-system"); t.TransferSystem == "" {
+		t.TransferSystem = DefaultTransferSystem
+	}
+	if err != nil {
 		return nil, err
 	}
 
@@ -167,12 +173,19 @@ func BuildTelephonyServiceConfig(cfg Lines, desired TelephonyService) (string, e
 		{"max-ephones", "ephone", current.MaxEphones, desired.MaxEphones},
 		{"max-dn", "ephone-dn", current.MaxDN, desired.MaxDN},
 	} {
-		if s.to == "" || s.to == s.from {
+		if s.to == s.from {
 			continue
 		}
 		highest, _, err := highestTag(cfg, s.keyword)
 		if err != nil {
 			return "", err
+		}
+		if s.to == "" {
+			if highest > 0 {
+				return "", fmt.Errorf("ios: %s cannot be removed: the router has %s %d; remove it first", s.setting, s.keyword, highest)
+			}
+			lines = append(lines, "no "+s.setting)
+			continue
 		}
 		if n, err := strconv.Atoi(s.to); err != nil || n < highest {
 			return "", fmt.Errorf("ios: %s %s is too low: the router has %s %d; remove it first", s.setting, s.to, s.keyword, highest)
@@ -181,19 +194,16 @@ func BuildTelephonyServiceConfig(cfg Lines, desired TelephonyService) (string, e
 	}
 
 	address, port := desired.SourceAddress, desired.SourcePort
-	if address == "" {
-		address = current.SourceAddress
-	}
-	if port == "" {
-		port = current.SourcePort
+	if address == "" && port != "" {
+		return "", fmt.Errorf("ios: telephony-service has no source address, so it cannot have port %s", port)
 	}
 	if port == "" {
 		port = DefaultSourcePort
 	}
-	if address == "" && desired.SourcePort != "" {
-		return "", fmt.Errorf("ios: telephony-service has no source address, so it cannot have port %s", desired.SourcePort)
-	}
-	if address != "" && (address != current.SourceAddress || port != current.SourcePort) {
+	switch {
+	case address == "" && current.SourceAddress != "":
+		lines = append(lines, "no ip source-address")
+	case address != "" && (address != current.SourceAddress || port != current.SourcePort):
 		lines = append(lines, "ip source-address "+address+" port "+port)
 	}
 	for _, s := range []struct{ keyword, from, to string }{
@@ -201,30 +211,30 @@ func BuildTelephonyServiceConfig(cfg Lines, desired TelephonyService) (string, e
 		{"cnf-file location", current.CnfFileLocation, desired.CnfFileLocation},
 		{"cnf-file", current.CnfFileType, desired.CnfFileType},
 		{"time-zone", current.TimeZone, desired.TimeZone},
+		{"transfer-system", current.TransferSystem, desired.TransferSystem},
 	} {
-		if s.to != "" && s.to != s.from {
+		switch {
+		case s.to == s.from:
+		case s.to == "":
+			lines = append(lines, "no "+s.keyword)
+		default:
 			lines = append(lines, s.keyword+" "+s.to)
 		}
 	}
 	conferences, gain := desired.MaxConferences, desired.ConferenceGain
-	if conferences == "" {
-		conferences = current.MaxConferences
-	}
-	if gain == "" {
-		gain = current.ConferenceGain
-	}
 	if conferences == "" && gain != "" {
 		return "", fmt.Errorf("ios: telephony-service has no max-conferences, so it cannot have gain %s", gain)
 	}
-	if conferences != current.MaxConferences || gain != current.ConferenceGain {
+	switch {
+	case conferences == current.MaxConferences && gain == current.ConferenceGain:
+	case conferences == "":
+		lines = append(lines, "no max-conferences")
+	default:
 		l := "max-conferences " + conferences
 		if gain != "" {
 			l += " gain " + gain
 		}
 		lines = append(lines, l)
-	}
-	if desired.TransferSystem != "" && desired.TransferSystem != current.TransferSystem {
-		lines = append(lines, "transfer-system "+desired.TransferSystem)
 	}
 	if len(lines) == 1 && !create {
 		return "", nil

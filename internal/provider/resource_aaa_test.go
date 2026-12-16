@@ -94,15 +94,15 @@ func TestAAAResource(t *testing.T) {
 	console, exec := methods(map[string][]string{"console": {"local"}}), methods(map[string][]string{"default": {"local", "none"}})
 	wantAttrs(t, "imported", ts.read(typ, "anything"), map[string]any{"id": "aaa", "authentication_login": console, "authorization_exec": exec, "authorization_console": true})
 	state := ts.apply(typ, nil, map[string]any{"authentication_login": console, "authorization_exec": exec, "authorization_console": true})
-	ts.apply(typ, nil, map[string]any{})
 	wantSent(t, f)
+	base := map[string]any{"authentication_login": console, "authorization_exec": exec, "authorization_console": true}
 
 	more := methods(map[string][]string{"console": {"local"}, "ops": {"group tacacs+", "local"}})
-	state = ts.apply(typ, state, map[string]any{"authentication_login": more})
+	state = ts.apply(typ, state, overlaid(base, map[string]any{"authentication_login": more}))
 	wantSent(t, f, "aaa authentication login ops group tacacs+ local")
 	wantAttrs(t, "more", ts.refresh(typ, state), map[string]any{"authentication_login": more, "authorization_exec": exec, "authorization_console": true})
 	f.config = nil
-	state = ts.apply(typ, state, map[string]any{"authentication_login": console})
+	state = ts.apply(typ, state, base)
 	wantSent(t, f, "no aaa authentication login ops")
 
 	f.config = nil
@@ -114,7 +114,7 @@ func TestAAAResource(t *testing.T) {
 		"default to a server":  {map[string]any{"authentication_login": methods(map[string][]string{"console": {"local"}, "default": {"group tacacs+", "local"}})}, "could lock the provider out"},
 		"privilege from a one": {map[string]any{"authorization_exec": methods(map[string][]string{"default": {"group tacacs+"}})}, "could lock the provider out"},
 	} {
-		_, diags := ts.tryApply(typ, state, tc.config)
+		_, diags := ts.tryApply(typ, state, overlaid(base, tc.config))
 		wantError(t, what, diags, tc.text)
 	}
 	f.config = nil
@@ -126,10 +126,10 @@ func TestAAAResource(t *testing.T) {
 	// The console depends on what the terminals do not.
 	f = cme00Router(t)
 	ts = accessServer(t, f, map[string]string{"serial_device": "/dev/ttyS9"})
-	_, diags := ts.tryApply(typ, nil, map[string]any{"authorization_console": false})
+	_, diags := ts.tryApply(typ, nil, overlaid(base, map[string]any{"authorization_console": false}))
 	wantError(t, "console without authorization", diags, "on line con 0: the provider would get privilege 1")
 	wantSent(t, f)
-	ts.apply(typ, nil, map[string]any{"authentication_login": methods(map[string][]string{"console": {"local"}, "default": {"group tacacs+", "local"}})})
+	ts.apply(typ, nil, overlaid(base, map[string]any{"authentication_login": methods(map[string][]string{"console": {"local"}, "default": {"group tacacs+", "local"}})}))
 	wantSent(t, f, "aaa authentication login default group tacacs+ local")
 }
 
@@ -163,19 +163,22 @@ func TestLineResource(t *testing.T) {
 	if got := ts.read(typ, "vty 5 15"); got != nil {
 		t.Errorf("a line that is not there: %v", got)
 	}
-	for _, line := range []string{"con 0", "aux 0", "vty 0 4"} {
-		ts.apply(typ, nil, map[string]any{"line": line})
+	for _, config := range []map[string]any{
+		{"line": "con 0", "login_authentication": "console", "speed": 115200},
+		{"line": "aux 0"},
+	} {
+		ts.apply(typ, nil, config)
 	}
 	vty := ts.apply(typ, nil, map[string]any{"line": "vty 0 4", "privilege_level": 15, "transport_input": words("ssh")})
 	wantSent(t, f)
 
 	// The exec list gives the user 15, whatever the line says.
 	vty = ts.apply(typ, vty, map[string]any{"line": "vty 0 4", "privilege_level": 1, "exec_timeout": 90, "transport_input": words("telnet", "ssh"), "logging_synchronous": true})
-	wantSent(t, f, "line vty 0 4\nprivilege level 1\nexec-timeout 1 30\ntransport input ssh telnet\nlogging synchronous")
+	wantSent(t, f, "line vty 0 4\nno privilege level\nexec-timeout 1 30\ntransport input ssh telnet\nlogging synchronous")
 	wantAttrs(t, "changed", ts.refresh(typ, vty), map[string]any{"privilege_level": 1, "exec_timeout": 90, "transport_input": words("ssh", "telnet"), "logging_synchronous": true})
 	f.config = nil
-	vty = ts.apply(typ, vty, map[string]any{"line": "vty 0 4", "exec_timeout": 600, "logging_synchronous": false})
-	wantSent(t, f, "line vty 0 4\nexec-timeout 10 0\nno logging synchronous")
+	vty = ts.apply(typ, vty, map[string]any{"line": "vty 0 4", "transport_input": words("telnet", "ssh")})
+	wantSent(t, f, "line vty 0 4\nno exec-timeout\nno logging synchronous")
 
 	f.config = nil
 	for what, tc := range map[string]struct {
@@ -197,8 +200,8 @@ func TestLineResource(t *testing.T) {
 	}
 	f.config = nil
 	// Over SSH the console's speed may change.
-	ts.apply(typ, nil, map[string]any{"line": "con 0", "speed": 9600})
-	wantSent(t, f, "line con 0\nspeed 9600")
+	ts.apply(typ, nil, map[string]any{"line": "con 0", "login_authentication": "console"})
+	wantSent(t, f, "line con 0\nno speed")
 
 	// Over the console it may not, but the terminals may be closed.
 	f = cme00Router(t)
@@ -206,7 +209,7 @@ func TestLineResource(t *testing.T) {
 	_, diags := ts.tryApply(typ, nil, map[string]any{"line": "con 0", "speed": 9600})
 	wantError(t, "speed on the console", diags, "change it over SSH")
 	wantSent(t, f)
-	ts.apply(typ, nil, map[string]any{"line": "vty 0 4", "transport_input": words("none")})
+	ts.apply(typ, nil, map[string]any{"line": "vty 0 4", "privilege_level": 15, "transport_input": words("none")})
 	wantSent(t, f, "line vty 0 4\ntransport input none")
 }
 
@@ -219,13 +222,13 @@ func TestLineResourcePrivilege(t *testing.T) {
 			extra["enable_password"] = enable
 		}
 		ts := accessServer(t, f, extra)
-		_, diags := ts.tryApply("ios_line", nil, map[string]any{"line": "vty 0 4", "privilege_level": 1})
+		_, diags := ts.tryApply("ios_line", nil, map[string]any{"line": "vty 0 4", "privilege_level": 1, "transport_input": words("ssh")})
 		if refused {
 			wantError(t, "no enable password", diags, "has no enable_password")
 			wantSent(t, f)
 		} else {
 			failOnDiags(t, "with an enable password", diags)
-			wantSent(t, f, "line vty 0 4\nprivilege level 1")
+			wantSent(t, f, "line vty 0 4\nno privilege level")
 		}
 	}
 }

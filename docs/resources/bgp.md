@@ -42,7 +42,7 @@ resource "ios_bgp" "main" {
 
 - `hold_time` (Number) After how many seconds of silence a neighbor is given up: 3 or more. Set it with `keepalive`, or neither.
 - `keepalive` (Number) How often in seconds a keepalive is sent (`timers bgp`). Set it with `hold_time`, or neither.
-- `log_neighbor_changes` (Boolean) Whether neighbors going up and down are logged (`bgp log-neighbor-changes`). When omitted, it stays as the router has it.
+- `log_neighbor_changes` (Boolean) Whether neighbors going up and down are logged (`bgp log-neighbor-changes`). Defaults to false, which turns it off.
 - `neighbors` (Attributes Map) The neighbors, by their IPv4 address. Omit it for none. (see [below for nested schema](#nestedatt--neighbors))
 - `networks` (Set of String) The networks to announce (`network`), such as `192.0.2.0/24`, or `0.0.0.0/0` for the default route. Omit it for none.
 - `redistribute` (Set of String) Where further routes to announce come from: `connected`, `static`, `rip`, `ospf N` or `eigrp N`. Omit it for none.

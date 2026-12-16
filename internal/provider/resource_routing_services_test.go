@@ -181,7 +181,7 @@ func TestBGPResource(t *testing.T) {
 	state = ts.apply(typ, state, config)
 	ts.apply(typ, state, nil)
 	wantSent(t, f,
-		"router bgp 64500\ntimers bgp 15 30\nneighbor 192.0.2.2 remote-as 64501\nneighbor 192.0.2.2 next-hop-self\nnetwork 0.0.0.0\nnetwork 192.0.2.0\nredistribute connected",
+		"router bgp 64500\nno bgp log-neighbor-changes\ntimers bgp 15 30\nneighbor 192.0.2.2 remote-as 64501\nneighbor 192.0.2.2 next-hop-self\nnetwork 0.0.0.0\nnetwork 192.0.2.0\nredistribute connected",
 		"router bgp 64500\nneighbor 192.0.2.3 remote-as 64500\nno neighbor 192.0.2.2 remote-as 64501",
 		"no router bgp 64500")
 	unchanged(t, f, before)

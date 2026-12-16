@@ -5,12 +5,13 @@ import (
 	"fmt"
 	"regexp"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -53,27 +54,25 @@ func (r *voiceServiceVoIPResource) Metadata(_ context.Context, req resource.Meta
 func (r *voiceServiceVoIPResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	list := func(desc, must string, check func(string) error) schema.SetAttribute {
 		return schema.SetAttribute{
-			Optional:      true,
-			Computed:      true,
-			ElementType:   types.StringType,
-			Description:   desc,
-			PlanModifiers: []planmodifier.Set{setplanmodifier.UseStateForUnknown()},
-			Validators:    []validator.Set{eachString{desc: must, check: check}},
+			Optional:    true,
+			Computed:    true,
+			ElementType: types.StringType,
+			Description: desc,
+			Default:     setdefault.StaticValue(types.SetValueMust(types.StringType, []attr.Value{})),
+			Validators:  []validator.Set{eachString{desc: must, check: check}},
 		}
 	}
 	iface := func(desc string) schema.StringAttribute {
 		return schema.StringAttribute{
-			Optional:      true,
-			Computed:      true,
-			Description:   desc + " The full name, such as `FastEthernet0/0`. The router refuses to change it during a SIP call.",
-			PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-			Validators:    []validator.String{stringFunc{desc: "must be the full name of an interface", check: validateInterface}},
+			Optional:    true,
+			Description: desc + " The full name, such as `FastEthernet0/0`. The router refuses to change it during a SIP call.",
+			Validators:  []validator.String{stringFunc{desc: "must be the full name of an interface", check: validateInterface}},
 		}
 	}
 	resp.Schema = schema.Schema{
 		Description: "Manages the settings for all VoIP calls (`voice service voip`). " +
 			"There is one per router, so declare this resource once. " +
-			"**A setting that is left out stays as the router has it. A list that is given is the whole list**: what it does not hold is removed, also when the resource is created. " +
+			"**A setting that is left out is removed. A list is the whole list**: what it does not hold is removed, also when the resource is created. " +
 			"Destroying it removes all the settings below.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
@@ -88,11 +87,11 @@ func (r *voiceServiceVoIPResource) Schema(_ context.Context, _ resource.SchemaRe
 				"must be such as \"sip to h323\"", validateConnection),
 			"fax_protocol": schema.StringAttribute{
 				Optional: true,
-				Computed: true,
+
 				Description: "How faxes are sent, for dial peers that do not say (`fax protocol`), as IOS shows it: `none`, `cisco`, `pass-through g711ulaw`, or `t38` with all its parameters. " +
 					"One that is the router's default is not shown, and must be left out.",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-				Validators:    []validator.String{stringFunc{desc: "must be a fax protocol", check: validateFaxProtocol}},
+
+				Validators: []validator.String{stringFunc{desc: "must be a fax protocol", check: validateFaxProtocol}},
 			},
 			"bind_control_interface": iface("The interface whose address SIP signalling uses."),
 			"bind_media_interface":   iface("The interface whose address the audio of SIP calls uses."),

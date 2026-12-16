@@ -85,17 +85,19 @@ func TestVoiceServiceVoIPResource(t *testing.T) {
 	wantAttrs(t, "imported", imported, binds)
 	sets("imported", imported, []string{"172.16.34.19"}, calls)
 
-	// What the configuration leaves out is read, not changed.
-	state := ts.apply(typ, nil, map[string]any{"bind_media_interface": "FastEthernet0/0"})
+	// The configuration says all that the router has.
+	base := overlaid(binds, map[string]any{"id": nil, "trusted_addresses": stringSet("172.16.34.19"), "allow_connections": stringSet(calls...)})
+	state := ts.apply(typ, nil, base)
 	sets("adopted", ts.attrs(ts.resourceType(typ), state), []string{"172.16.34.19"}, calls)
 	if len(f.config) != 0 {
 		t.Errorf("adopting sent %q", f.config)
 	}
-	state = ts.apply(typ, state, map[string]any{"trusted_addresses": stringSet("172.16.34.19", "192.0.2.0/24"), "bind_media_interface": "Loopback0"})
+	base = overlaid(base, map[string]any{"trusted_addresses": stringSet("172.16.34.19", "192.0.2.0/24"), "bind_media_interface": "Loopback0"})
+	state = ts.apply(typ, state, base)
 	got := ts.refresh(typ, state)
 	wantAttrs(t, "changed", got, map[string]any{"bind_control_interface": "FastEthernet0/0", "bind_media_interface": "Loopback0"})
 	sets("changed", got, []string{"172.16.34.19", "192.0.2.0/24"}, calls)
-	state = ts.apply(typ, state, map[string]any{"trusted_addresses": stringSet(), "allow_connections": stringSet("sip to sip"), "fax_protocol": "none"})
+	state = ts.apply(typ, state, overlaid(base, map[string]any{"trusted_addresses": stringSet(), "allow_connections": stringSet("sip to sip"), "fax_protocol": "none"}))
 	wantAttrs(t, "fax", ts.refresh(typ, state), map[string]any{"fax_protocol": "none"})
 	sets("shrunk", ts.refresh(typ, state), nil, []string{"sip to sip"})
 	ts.apply(typ, state, nil)

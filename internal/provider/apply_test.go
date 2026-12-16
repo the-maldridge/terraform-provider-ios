@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -186,4 +187,17 @@ func (ts *testServer) attrs(typ tftypes.Type, dv *tfprotov6.DynamicValue) map[st
 		return nil
 	}
 	return asObject(ts.t, v)
+}
+
+// overlaid is base with the settings of changes; a nil one is left out.
+func overlaid(base, changes map[string]any) map[string]any {
+	out := maps.Clone(base)
+	for k, v := range changes {
+		if v == nil {
+			delete(out, k)
+		} else {
+			out[k] = v
+		}
+	}
+	return out
 }

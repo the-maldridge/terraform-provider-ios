@@ -11,8 +11,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -59,27 +59,23 @@ func (r *telephonyServiceResource) Metadata(_ context.Context, req resource.Meta
 func (r *telephonyServiceResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	text := func(desc, must string, check func(string) error) schema.StringAttribute {
 		return schema.StringAttribute{
-			Optional:      true,
-			Computed:      true,
-			Description:   desc,
-			PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-			Validators:    []validator.String{stringFunc{desc: must, check: check}},
+			Optional:    true,
+			Description: desc,
+			Validators:  []validator.String{stringFunc{desc: must, check: check}},
 		}
 	}
 	number := func(desc string, v validator.Int64) schema.Int64Attribute {
 		return schema.Int64Attribute{
-			Optional:      true,
-			Computed:      true,
-			Description:   desc,
-			PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
-			Validators:    []validator.Int64{v},
+			Optional:    true,
+			Description: desc,
+			Validators:  []validator.Int64{v},
 		}
 	}
 	resp.Schema = schema.Schema{
 		Description: "Manages the settings of CME, the router's phone system (`telephony-service`). " +
 			"There is one per router, so declare this resource once. " +
 			"Creating it when the router already has one adopts it. " +
-			"**A setting that is left out stays as the router has it.** " +
+			"**A setting that is left out is removed.** " +
 			"Phones show a change only after a reload, with the `ios_ephone_reload` action.\n\n" +
 			"Destroying it removes the whole phone system, so that is refused while the router has an ephone or ephone-dn. " +
 			"Give those a `depends_on` for this resource, and Terraform removes them first.",
@@ -93,7 +89,7 @@ func (r *telephonyServiceResource) Schema(_ context.Context, _ resource.SchemaRe
 			"max_dn":      number("The highest tag an ephone-dn can have. The router allows none until it is set. It cannot go below a tag in use.", positive{}),
 			"source_address": text("The address of the router that phones register with (`ip source-address`). Changing it cuts off phones until they have a new configuration.",
 				"must be an IPv4 address", validateIPv4),
-			"source_port":    number("The port phones register on. Defaults to 2000 on a router that has none. Needs `source_address`, here or on the router.", positive{}),
+			"source_port":    sourcePort(number("The port phones register on. Defaults to 2000. Needs `source_address`.", positive{})),
 			"system_message": text("The text phones show at the bottom of the screen when idle.", "must be plain text", validateText),
 			"cnf_file_location": text("Where the router keeps the configuration files of the phones, such as `flash:` or `system:/its/`.",
 				"must be plain text", validateText),
@@ -105,8 +101,8 @@ func (r *telephonyServiceResource) Schema(_ context.Context, _ resource.SchemaRe
 			}),
 			"time_zone":       number("The number of the phones' time zone, as `time-zone ?` lists them on the router.", positive{}),
 			"max_conferences": number("How many three-party conferences there can be at a time.", positive{}),
-			"conference_gain": number("The gain in decibels for outside callers in a conference: `-6`, `0`, `3` or `6`. Needs `max_conferences`, here or on the router.", conferenceGain{}),
-			"transfer_system": text("How phones transfer calls: `full-consult`, `full-blind`, `local-consult` or `blind`, and `full-consult dss`.", "must be a transfer method", validateTransferSystem),
+			"conference_gain": number("The gain in decibels for outside callers in a conference: `-6`, `0`, `3` or `6`. Needs `max_conferences`.", conferenceGain{}),
+			"transfer_system": transferSystem(text("How phones transfer calls: `full-consult`, `full-blind`, `local-consult` or `blind`, and `full-consult dss`.", "must be a transfer method", validateTransferSystem)),
 		},
 	}
 }
@@ -224,9 +220,9 @@ func (r *telephonyServiceResource) write(ctx context.Context, plan tfsdkGetter, 
 		TransferSystem:  m.TransferSystem.ValueString(),
 	}
 	err := useRouter(ctx, r.cfg, func(cl *session) error {
-		return cl.converge(ctx, "telephony-service", func(cfg client.Lines) (string, error) {
+		return cl.converge(ctx, "telephony-service", removeOnce(func(cfg client.Lines) (string, error) {
 			return client.BuildTelephonyServiceConfig(cfg, desired)
-		})
+		}, "no max-conferences", "no cnf-file", "no time-zone"))
 	})
 	if err != nil {
 		diags.AddError("Error writing telephony-service", err.Error())
@@ -237,7 +233,21 @@ func (r *telephonyServiceResource) write(ctx context.Context, plan tfsdkGetter, 
 		diags.AddError("Error reading telephony-service", fmt.Sprintf("after the change: %v", err))
 		return diags
 	}
+	planned := m
 	m = telephonyServiceState(*now)
+	// The router may show a default for what was removed.
+	if planned.MaxConferences.IsNull() {
+		m.MaxConferences, m.ConferenceGain = planned.MaxConferences, planned.ConferenceGain
+	}
+	if planned.CnfFileLocation.IsNull() {
+		m.CnfFileLocation = planned.CnfFileLocation
+	}
+	if planned.CnfFileType.IsNull() {
+		m.CnfFileType = planned.CnfFileType
+	}
+	if planned.TimeZone.IsNull() {
+		m.TimeZone = planned.TimeZone
+	}
 	diags.Append(state.Set(ctx, &m)...)
 	return diags
 }
@@ -270,5 +280,45 @@ func (r *telephonyServiceResource) Delete(ctx context.Context, _ resource.Delete
 	})
 	if err != nil {
 		resp.Diagnostics.AddError("Error removing telephony-service", err.Error())
+	}
+}
+
+// sourcePort is 2000 when left out, on a router with a source address.
+func sourcePort(a schema.Int64Attribute) schema.Int64Attribute {
+	a.Computed = true
+	a.PlanModifiers = []planmodifier.Int64{portOfAddress{}}
+	return a
+}
+
+// transferSystem has a default the router shows.
+func transferSystem(a schema.StringAttribute) schema.StringAttribute {
+	a.Computed, a.Default = true, stringdefault.StaticString(client.DefaultTransferSystem)
+	return a
+}
+
+type portOfAddress struct{}
+
+func (portOfAddress) Description(context.Context) string {
+	return "is the default port when left out and there is a source address"
+}
+
+func (m portOfAddress) MarkdownDescription(ctx context.Context) string { return m.Description(ctx) }
+
+func (portOfAddress) PlanModifyInt64(ctx context.Context, req planmodifier.Int64Request, resp *planmodifier.Int64Response) {
+	if !req.ConfigValue.IsNull() {
+		return
+	}
+	var address types.String
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("source_address"), &address)...)
+	switch {
+	case address.IsNull():
+		resp.PlanValue = types.Int64Null()
+	case !address.IsUnknown():
+		port, err := strconv.ParseInt(client.DefaultSourcePort, 10, 64)
+		if err != nil {
+			resp.Diagnostics.AddError("Invalid default port", err.Error())
+			return
+		}
+		resp.PlanValue = types.Int64Value(port)
 	}
 }

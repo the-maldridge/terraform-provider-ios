@@ -13,8 +13,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/mapplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/mapdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -67,9 +67,9 @@ func (r *aaaResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 			Description: desc + " The key is the name of the list, `default` for the one that counts where no other is named. " +
 				"The value is one to four methods, asked in order: the next one only when the one before gives no answer, not when it says no. " +
 				"A method is `group` and a server group, such as `group tacacs+`, or one of `" + strings.Join(known, "`, `") + "`. " +
-				"**A list that is not in the map is removed**; leave the whole attribute out to keep them all.",
-			PlanModifiers: []planmodifier.Map{mapplanmodifier.UseStateForUnknown()},
-			Validators:    []validator.Map{methodLists{known}},
+				"**A list that is not in the map is removed**, and leaving the attribute out removes them all.",
+			Default:    mapdefault.StaticValue(types.MapValueMust(methodsType, map[string]attr.Value{})),
+			Validators: []validator.Map{methodLists{known}},
 		}
 	}
 	resp.Schema = schema.Schema{
@@ -88,10 +88,10 @@ func (r *aaaResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 			"authentication_login": lists("How users prove who they are (`aaa authentication login`). Without a `default` list the router asks its local users, and lets anyone in on the console.", client.LoginMethods),
 			"authorization_exec":   lists("What users get once they are in (`aaa authorization exec`). Without one, the privilege of an `ios_user` does not count, only that of the line.", client.ExecMethods),
 			"authorization_console": schema.BoolAttribute{
-				Optional:      true,
-				Computed:      true,
-				Description:   "Whether `authorization_exec` counts on the console too (`aaa authorization console`). When omitted, it stays as the router has it.",
-				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+				Optional:    true,
+				Computed:    true,
+				Description: "Whether `authorization_exec` counts on the console too (`aaa authorization console`). Defaults to false.",
+				Default:     booldefault.StaticBool(false),
 			},
 		},
 	}

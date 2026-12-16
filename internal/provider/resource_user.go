@@ -11,7 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -65,11 +65,11 @@ func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				Validators:    []validator.String{stringFunc{desc: "must be a user name", check: validateUserName}},
 			},
 			"privilege": schema.Int64Attribute{
-				Optional:      true,
-				Computed:      true,
-				Description:   "The privilege level, from 0 to 15; 15 can do everything. When omitted, it stays as the router has it, and a new user gets 1.",
-				PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
-				Validators:    []validator.Int64{between{0, 15}},
+				Optional:    true,
+				Computed:    true,
+				Description: "The privilege level, from 0 to 15; 15 can do everything. Defaults to 1.",
+				Default:     int64default.StaticInt64(client.DefaultUserPrivilege),
+				Validators:  []validator.Int64{between{0, 15}},
 			},
 			"secret_hash": schema.StringAttribute{
 				Optional:  true,
@@ -78,7 +78,7 @@ func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				Description: "The hash of the secret. Every IOS takes an MD5-crypt one, as `openssl passwd -1 -salt XXXX` makes it, with a salt of four characters. " +
 					"Newer releases also take the `$8$` and `$9$` hashes their own configuration shows. " +
 					"Anyone who reads the state can try to guess the secret from it, so make that long and random. " +
-					"Needed for a new user. When omitted, the secret stays as the router has it. " +
+					"Needed for a new user. When omitted, the secret stays as the router has it: IOS cannot take a secret away without removing the user. " +
 					"It cannot be set for a user with a `password`: IOS does not replace one with a secret.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 				Validators:    []validator.String{stringFunc{desc: "must be a hash, such as $1$salt$hash", check: validateSecretHash}},

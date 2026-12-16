@@ -174,7 +174,11 @@ func BuildVoiceServiceVoIPConfig(current, desired VoiceServiceVoIP) string {
 	}
 	part("ip address trusted list", diff(current.TrustedAddresses, desired.TrustedAddresses, trustedLine))
 	part("", diff(current.AllowConnections, desired.AllowConnections, func(s string) string { return "allow-connections " + s }))
-	if desired.FaxProtocol != "" && desired.FaxProtocol != current.FaxProtocol {
+	switch desired.FaxProtocol {
+	case current.FaxProtocol:
+	case "":
+		part("", []string{"no fax protocol"})
+	default:
 		part("", []string{"fax protocol " + desired.FaxProtocol})
 	}
 	var binds []string
@@ -182,7 +186,11 @@ func BuildVoiceServiceVoIPConfig(current, desired VoiceServiceVoIP) string {
 		{"control", current.BindControl, desired.BindControl},
 		{"media", current.BindMedia, desired.BindMedia},
 	} {
-		if b.to != "" && b.to != b.from {
+		switch b.to {
+		case b.from:
+		case "":
+			binds = append(binds, "no bind "+b.kind+" source-interface "+b.from)
+		default:
 			binds = append(binds, "bind "+b.kind+" source-interface "+b.to)
 		}
 	}
@@ -193,22 +201,5 @@ func BuildVoiceServiceVoIPConfig(current, desired VoiceServiceVoIP) string {
 // BuildVoiceServiceVoIPClear returns the configuration that removes every
 // setting VoiceServiceVoIP has; "" when there are none.
 func BuildVoiceServiceVoIPClear(current VoiceServiceVoIP) string {
-	change := BuildVoiceServiceVoIPConfig(current, VoiceServiceVoIP{TrustedAddresses: []string{}, AllowConnections: []string{}})
-	lines := []string{}
-	if change != "" {
-		lines = append(lines, change)
-	}
-	if current.FaxProtocol != "" {
-		lines = append(lines, "voice service voip", "no fax protocol")
-	}
-	if current.BindControl != "" || current.BindMedia != "" {
-		lines = append(lines, "voice service voip", "sip")
-	}
-	if current.BindControl != "" {
-		lines = append(lines, "no bind control source-interface "+current.BindControl)
-	}
-	if current.BindMedia != "" {
-		lines = append(lines, "no bind media source-interface "+current.BindMedia)
-	}
-	return strings.Join(lines, "\n")
+	return BuildVoiceServiceVoIPConfig(current, VoiceServiceVoIP{TrustedAddresses: []string{}, AllowConnections: []string{}})
 }

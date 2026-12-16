@@ -87,9 +87,21 @@ func TestBuildVoiceServiceVoIPConfig(t *testing.T) {
 		"fax":           {VoiceServiceVoIP{FaxProtocol: "none"}, "voice service voip\nfax protocol none"},
 		"one bind":      {VoiceServiceVoIP{BindMedia: "FastEthernet0/0"}, "voice service voip\nsip\nbind media source-interface FastEthernet0/0"},
 	} {
-		if got := BuildVoiceServiceVoIPConfig(current, tc.desired); got != tc.want {
+		// The binds are settings that "" removes: keep them unless the
+		// case is about them.
+		desired := tc.desired
+		if desired.BindControl == "" {
+			desired.BindControl = current.BindControl
+		}
+		if desired.BindMedia == "" {
+			desired.BindMedia = current.BindMedia
+		}
+		if got := BuildVoiceServiceVoIPConfig(current, desired); got != tc.want {
 			t.Errorf("%s: got %q, want %q", name, got, tc.want)
 		}
+	}
+	if got, want := BuildVoiceServiceVoIPConfig(current, VoiceServiceVoIP{BindMedia: "Loopback0", FaxProtocol: ""}), "voice service voip\nsip\nno bind control source-interface Loopback0"; got != want {
+		t.Errorf("a bind left out: got %q, want %q", got, want)
 	}
 	if got, want := BuildVoiceServiceVoIPClear(current), "voice service voip\nip address trusted list\nno ipv4 192.0.2.1\nno ipv4 192.0.2.2\n"+
 		"voice service voip\nno allow-connections sip to sip\nvoice service voip\nsip\nno bind control source-interface Loopback0\nno bind media source-interface Loopback0"; got != want {
