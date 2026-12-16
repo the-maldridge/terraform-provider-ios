@@ -12,7 +12,7 @@ import (
 // emulateServices is emulateLines for settings that have one line each:
 // a new one replaces the old.
 func emulateServices(f *fakeRouter) {
-	heads := []string{"service password-encryption", "service timestamps log", "service timestamps debug", "scheduler allocate", "crypto pki token default removal timeout", "crypto pki token usbtoken0 removal timeout"}
+	heads := []string{"ip source-route", "service password-encryption", "service timestamps log", "service timestamps debug", "scheduler allocate", "crypto pki token default removal timeout", "crypto pki token usbtoken0 removal timeout"}
 	emulateLines(f)
 	add := f.onConfig
 	f.onConfig = func(input string) {
@@ -35,12 +35,12 @@ func TestServicesResource(t *testing.T) {
 	emulateServices(f)
 	ts := newTestServer(t, f)
 	all := map[string]any{"password_encryption": true, "timestamps_log": "datetime msec", "timestamps_debug": "datetime msec"}
-	wantAttrs(t, "imported", ts.read(typ, "x"), map[string]any{"id": "services", "password_encryption": true, "timestamps_log": "datetime msec", "timestamps_debug": "datetime msec"})
+	wantAttrs(t, "imported", ts.read(typ, "x"), map[string]any{"id": "services", "ip_source_route": true, "password_encryption": true, "timestamps_log": "datetime msec", "timestamps_debug": "datetime msec"})
 	state := ts.apply(typ, nil, all)
 	ts.apply(typ, nil, map[string]any{})
 	wantSent(t, f)
-	state = ts.apply(typ, state, map[string]any{"password_encryption": false, "timestamps_log": "datetime msec localtime show-timezone", "timestamps_debug": "none"})
-	wantSent(t, f, "no service password-encryption\nno service timestamps debug\nservice timestamps log datetime msec localtime show-timezone")
+	state = ts.apply(typ, state, map[string]any{"password_encryption": false, "ip_source_route": false, "timestamps_log": "datetime msec localtime show-timezone", "timestamps_debug": "none"})
+	wantSent(t, f, "no service password-encryption\nno ip source-route\nno service timestamps debug\nservice timestamps log datetime msec localtime show-timezone")
 	wantAttrs(t, "changed", ts.refresh(typ, state), map[string]any{"password_encryption": false, "timestamps_log": "datetime msec localtime show-timezone", "timestamps_debug": "none"})
 	f.config = nil
 	_, diags := ts.tryApply(typ, state, nil)

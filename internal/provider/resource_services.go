@@ -29,6 +29,7 @@ type servicesResource struct {
 type servicesModel struct {
 	ID                 types.String `tfsdk:"id"`
 	PasswordEncryption types.Bool   `tfsdk:"password_encryption"`
+	SourceRoute        types.Bool   `tfsdk:"ip_source_route"`
 	LogTimestamps      types.String `tfsdk:"timestamps_log"`
 	DebugTimestamps    types.String `tfsdk:"timestamps_debug"`
 }
@@ -55,7 +56,7 @@ func (r *servicesResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 		}
 	}
 	resp.Schema = schema.Schema{
-		Description: "Manages the general services of the router (`service`): whether it hides passwords in its configuration, and the time in front of its messages. " +
+		Description: "Manages the general services of the router (`service`): whether it hides passwords in its configuration, and the time in front of its messages; and whether it follows source routes. " +
 			"There is one per router, so declare this resource once. " +
 			"**A setting that is left out stays as the router has it**, and so do the other services.\n\n" +
 			"Destroying it changes nothing on the router, and says so in a warning.",
@@ -70,6 +71,13 @@ func (r *servicesResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				Computed: true,
 				Description: "Whether passwords are stored in type 7 form (`service password-encryption`). **That form can be turned back into the password** by anyone who reads the configuration: " +
 					"it only keeps passwords from being read over a shoulder. Turning it on changes the passwords that are there, and turning it off does not change them back.",
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+			},
+			"ip_source_route": schema.BoolAttribute{
+				Optional: true,
+				Computed: true,
+				Description: "Whether the router follows the route a packet's sender put in it (`ip source-route`). " +
+					"A sender can use that to get around the router's own routes, so leave it off unless something needs it.",
 				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 			},
 			"timestamps_log":   timestamps("log messages (`service timestamps log`)"),
@@ -120,6 +128,7 @@ func (r *servicesResource) read(ctx context.Context, diags *diag.Diagnostics) se
 	return servicesModel{
 		ID:                 types.StringValue(servicesID),
 		PasswordEncryption: types.BoolPointerValue(s.PasswordEncryption),
+		SourceRoute:        types.BoolPointerValue(s.SourceRoute),
 		LogTimestamps:      types.StringValue(s.LogTimestamps),
 		DebugTimestamps:    types.StringValue(s.DebugTimestamps),
 	}
@@ -137,6 +146,9 @@ func (r *servicesResource) write(ctx context.Context, plan tfsdkGetter, state tf
 	desired := client.Services{LogTimestamps: m.LogTimestamps.ValueString(), DebugTimestamps: m.DebugTimestamps.ValueString()}
 	if !m.PasswordEncryption.IsNull() && !m.PasswordEncryption.IsUnknown() {
 		desired.PasswordEncryption = m.PasswordEncryption.ValueBoolPointer()
+	}
+	if !m.SourceRoute.IsNull() && !m.SourceRoute.IsUnknown() {
+		desired.SourceRoute = m.SourceRoute.ValueBoolPointer()
 	}
 	err := useRouter(ctx, r.cfg, func(cl *session) error {
 		return cl.converge(ctx, "the services", func(cfg client.Lines) (string, error) {
@@ -171,5 +183,5 @@ func (r *servicesResource) Read(ctx context.Context, _ resource.ReadRequest, res
 // new passwords as they are, and messages without a time.
 func (r *servicesResource) Delete(_ context.Context, _ resource.DeleteRequest, resp *resource.DeleteResponse) {
 	resp.Diagnostics.AddWarning("The services stay as they are",
-		"Terraform no longer manages password encryption and the time stamps of the router, but it did not change them.")
+		"Terraform no longer manages password encryption, source routing and the time stamps of the router, but it did not change them.")
 }

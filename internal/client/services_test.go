@@ -17,12 +17,12 @@ func TestCanonicalTimestamps(t *testing.T) {
 }
 
 func TestServices(t *testing.T) {
-	cme00 := Services{PasswordEncryption: ptr(true), LogTimestamps: "datetime msec", DebugTimestamps: "datetime msec"}
+	cme00 := Services{PasswordEncryption: ptr(true), SourceRoute: ptr(true), LogTimestamps: "datetime msec", DebugTimestamps: "datetime msec"}
 	if got, err := RunningServices(cme00Config(t)); err != nil || !reflect.DeepEqual(got, cme00) {
 		t.Errorf("cme00: %+v, %v", got, err)
 	}
-	none := Services{PasswordEncryption: ptr(false), LogTimestamps: "none", DebugTimestamps: "none"}
-	if got, err := RunningServices(parse(t, "no service pad\nservice tcp-keepalives-in\nno service timestamps debug uptime\nno service timestamps log uptime\nno service password-encryption\n")); err != nil || !reflect.DeepEqual(got, none) {
+	none := Services{PasswordEncryption: ptr(false), SourceRoute: ptr(false), LogTimestamps: "none", DebugTimestamps: "none"}
+	if got, err := RunningServices(parse(t, "no service pad\nservice tcp-keepalives-in\nno service timestamps debug uptime\nno service timestamps log uptime\nno service password-encryption\nno ip source-route\n")); err != nil || !reflect.DeepEqual(got, none) {
 		t.Errorf("none: %+v, %v", got, err)
 	}
 	for _, line := range []string{"service", "service password-encr", "service timestamps", "service timestamps log", "service timestamps log datetime ms", "service timestamps debug up"} {
@@ -35,8 +35,9 @@ func TestServices(t *testing.T) {
 	}{
 		{cme00, cme00, ""},
 		{cme00, Services{}, ""},
-		{none, cme00, "service password-encryption\nservice timestamps debug datetime msec\nservice timestamps log datetime msec"},
-		{cme00, none, "no service password-encryption\nno service timestamps debug\nno service timestamps log"},
+		{cme00, Services{SourceRoute: ptr(false)}, "no ip source-route"},
+		{none, cme00, "service password-encryption\nip source-route\nservice timestamps debug datetime msec\nservice timestamps log datetime msec"},
+		{cme00, none, "no service password-encryption\nno ip source-route\nno service timestamps debug\nno service timestamps log"},
 		{cme00, Services{LogTimestamps: "datetime msec localtime"}, "service timestamps log datetime msec localtime"},
 	} {
 		if got := BuildServicesConfig(tc.current, tc.desired); got != tc.want {

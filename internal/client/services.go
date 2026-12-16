@@ -36,10 +36,14 @@ func CanonicalTimestamps(s string) string {
 	return out
 }
 
-// Services are the "service" settings of the router. Nil and "" leave a
-// setting as it is.
+const sourceRouteLine = "ip source-route"
+
+// Services are the "service" settings of the router, and source routing.
+// Nil and "" leave a setting as it is.
 type Services struct {
 	PasswordEncryption *bool
+	// SourceRoute is "ip source-route", which IOS 15 shows when it is on.
+	SourceRoute *bool
 	// LogTimestamps and DebugTimestamps are "uptime", "datetime" and its
 	// options, or NoTimestamps.
 	LogTimestamps, DebugTimestamps string
@@ -53,6 +57,12 @@ func RunningServices(cfg Lines) (s Services, err error) {
 	}
 	on := l != nil
 	s.PasswordEncryption = &on
+	route, err := cfg.One(sourceRouteLine)
+	if err != nil {
+		return s, err
+	}
+	routed := route != nil
+	s.SourceRoute = &routed
 	for kind, v := range map[string]*string{"log": &s.LogTimestamps, "debug": &s.DebugTimestamps} {
 		l, err := cfg.One("service timestamps " + kind)
 		if err != nil {
@@ -78,6 +88,13 @@ func BuildServicesConfig(current, desired Services) string {
 			no = ""
 		}
 		lines = append(lines, no+"service password-encryption")
+	}
+	if d := desired.SourceRoute; d != nil && *d != *current.SourceRoute {
+		if *d {
+			lines = append(lines, sourceRouteLine)
+		} else {
+			lines = append(lines, "no "+sourceRouteLine)
+		}
 	}
 	for _, t := range []struct{ kind, current, desired string }{
 		{"debug", current.DebugTimestamps, desired.DebugTimestamps},
