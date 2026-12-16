@@ -40,3 +40,4 @@
 - `ios_isdn_interface` takes `send_alerting`, `outgoing_display_ie`, `outgoing_connected_number` and `number_maps`.
 - `ios_interface` creates and removes loopbacks, and takes `nat`.
 - `ios_access_list`, `ios_nat_inside_source`, `ios_dhcp_pool`, `ios_dhcp_excluded_address` and `ios_bgp` resources.
+- `ios_interface`: `ipv4_address` takes `unnumbered` and an interface.

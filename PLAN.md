@@ -92,7 +92,7 @@ is on cme00, so none of it has run on a router.
 
 | Config | Resource | Notes |
 |---|---|---|
-| `interface LoopbackN`, `ip nat inside`/`outside` | `ios_interface` | A missing loopback is created, and destroy removes a loopback. |
+| `interface LoopbackN`, `ip nat inside`/`outside` | `ios_interface` | A missing loopback is created, and destroy removes a loopback. `ip unnumbered` is `ipv4_address = "unnumbered Loopback0"`. VERIFY that IOS takes it over a fixed address, and `ip address` over it. |
 | `access-list N ...`, `ip access-list standard`/`extended NAME` | `ios_access_list` | One resource per list. Appends are sent alone, other changes rewrite the list; one used by `ip access-group` or `access-class` is only appended to. VERIFY: whether IOS reorders host entries of standard lists. |
 | `ip nat inside source list N interface X [overload]` | `ios_nat_inside_source` | Static rules and pools are not supported. VERIFY: the question asked when a rule in use is removed, which the client answers "yes". |
 | `ip dhcp excluded-address`, `ip dhcp pool` | `ios_dhcp_excluded_address`, `ios_dhcp_pool` | `option` and the like are left alone. |

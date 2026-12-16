@@ -247,7 +247,7 @@ func TestGenericValidators(t *testing.T) {
 		ok, bad []string
 	}{
 		"network": {validateNetwork, []string{"0.0.0.0/0", "192.0.2.0/24"}, []string{"", "192.0.2.0", "192.0.2.1/24", "::/0"}},
-		"address": {validateInterfaceAddress, []string{"none", "dhcp", "192.0.2.1/24"}, []string{"", "192.0.2.1", "DHCP", "2001:db8::1/64"}},
+		"address": {validateInterfaceAddress, []string{"none", "dhcp", "192.0.2.1/24", "unnumbered Loopback0"}, []string{"", "unnumbered", "unnumbered lo0", "192.0.2.1", "DHCP", "2001:db8::1/64"}},
 		"server":  {validateServer, []string{"pool.ntp.org", "192.0.2.1"}, []string{"", "a b", "a\nend", "-a", "a?"}},
 		"domain":  {validateDomainName, []string{"example.net", "lab"}, []string{"", "a..b", ".a", "a b", "a\nend", strings.Repeat("a", 254)}},
 	} {

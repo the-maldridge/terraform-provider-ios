@@ -197,3 +197,22 @@ func TestLoopbackGuard(t *testing.T) {
 	wantError(t, "destroy", diags, "would cut the provider off")
 	wantSent(t, f, "interface Loopback7\nip address 192.0.2.7 255.255.255.255")
 }
+
+func TestUnnumberedInterface(t *testing.T) {
+	const typ = "ios_interface"
+	f, ts, _ := routingRouter(t)
+	ts.apply(typ, nil, map[string]any{"interface": "Loopback7", "ipv4_address": "192.0.2.7/32"})
+	borrow := map[string]any{"interface": "Loopback8", "ipv4_address": "unnumbered Loopback7"}
+	state := ts.apply(typ, nil, borrow)
+	wantAttrs(t, "borrowed", ts.refresh(typ, state), map[string]any{"ipv4_address": "unnumbered Loopback7"})
+	// The provider connects to the borrowed address.
+	resolveTo(t, "192.0.2.7")
+	_, diags := ts.tryApply(typ, state, map[string]any{"interface": "Loopback8", "ipv4_address": "none"})
+	wantError(t, "taking it away", diags, "would cut the provider off")
+	resolveTo(t, "203.0.113.250")
+	ts.apply(typ, state, map[string]any{"interface": "Loopback8", "ipv4_address": "none"})
+	wantSent(t, f,
+		"interface Loopback7\nip address 192.0.2.7 255.255.255.255",
+		"interface Loopback8\nip unnumbered Loopback7",
+		"interface Loopback8\nno ip unnumbered")
+}

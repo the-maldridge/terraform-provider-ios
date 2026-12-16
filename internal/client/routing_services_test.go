@@ -186,3 +186,28 @@ func TestLoopbackAndNATSide(t *testing.T) {
 	out, err = BuildInterfaceConfig(Interface{Name: "Vlan1", Address: NoAddress, NAT: NATOutside}, InterfaceSettings{NAT: NoNAT})
 	check(t, "off", out, err, "interface Vlan1\nno ip nat outside", "")
 }
+
+func TestUnnumbered(t *testing.T) {
+	cfg := syntheticConfig(t, "interface Loopback0\n ip address 192.0.2.1 255.255.255.0\ninterface Vlan1\n ip unnumbered Loopback0\n")
+	got, err := RunningInterface(cfg, "Vlan1")
+	if err != nil || got.Address != "unnumbered Loopback0" || got.Lender == nil {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	if !got.Holds([]netip.Addr{netip.MustParseAddr("192.0.2.1")}) {
+		t.Error("the borrowed address is not held")
+	}
+	for name, tc := range map[string]struct{ to, want string }{
+		"unchanged": {"unnumbered Loopback0", ""},
+		"other":     {"unnumbered Loopback1", "interface Vlan1\nip unnumbered Loopback1"},
+		"fixed":     {"198.51.100.1/24", "interface Vlan1\nip address 198.51.100.1 255.255.255.0"},
+		"none":      {NoAddress, "interface Vlan1\nno ip unnumbered"},
+	} {
+		out, err := BuildInterfaceConfig(*got, InterfaceSettings{Address: tc.to})
+		check(t, name, out, err, tc.want, "")
+	}
+	for _, block := range []string{" ip unnumbered\n", " ip unnumbered Loopback0 poll\n", " ip unnumbered Vlan1\n"} {
+		if i, err := RunningInterface(syntheticConfig(t, "interface Vlan1\n"+block), "Vlan1"); err == nil {
+			t.Errorf("%q was read: %+v", block, i)
+		}
+	}
+}

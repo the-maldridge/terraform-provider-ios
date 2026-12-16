@@ -10,3 +10,9 @@ resource "ios_interface" "loopback" {
   interface    = "Loopback0"
   ipv4_address = "192.0.2.1/32"
 }
+
+# A VLAN interface that uses the loopback's address.
+resource "ios_interface" "vlan1" {
+  interface    = "Vlan1"
+  ipv4_address = "unnumbered ${ios_interface.loopback.interface}"
+}

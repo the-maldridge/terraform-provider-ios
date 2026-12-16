@@ -58,6 +58,7 @@ func (r *interfaceResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			"Creating this resource takes over such an interface, and destroying it clears the settings below and shuts the interface down. " +
 			"Settings this resource does not have are left as they are.\n\n" +
 			"**The address the provider connects to is protected**: taking it off its interface, changing it or shutting that interface down is an error, and so is destroying the resource. " +
+			"The same goes for an unnumbered interface that uses that address. " +
 			"Use `terraform state rm` to stop managing that interface. " +
 			"The provider cannot tell when it reaches the router *through* another interface than the one with that address.",
 		Attributes: map[string]schema.Attribute{
@@ -80,9 +81,9 @@ func (r *interfaceResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			"ipv4_address": schema.StringAttribute{
 				Optional:      true,
 				Computed:      true,
-				Description:   "The address and the length of its network, such as `192.0.2.1/24`, `dhcp` to ask a DHCP server for one, or `none`. When omitted, it stays as the router has it. Secondary addresses are not managed.",
+				Description:   "The address and the length of its network, such as `192.0.2.1/24`, `dhcp` to ask a DHCP server for one, `unnumbered Loopback0` to use the address of another interface (`ip unnumbered`), or `none`. When omitted, it stays as the router has it. Secondary addresses are not managed.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-				Validators:    []validator.String{stringFunc{desc: "must be an IPv4 address with a length, dhcp or none", check: validateInterfaceAddress}},
+				Validators:    []validator.String{stringFunc{desc: "must be an IPv4 address with a length, dhcp, unnumbered and an interface, or none", check: validateInterfaceAddress}},
 			},
 			"shutdown": schema.BoolAttribute{
 				Optional:      true,
@@ -136,8 +137,11 @@ func validateInterfaceAddress(s string) error {
 	if s == client.NoAddress || s == client.DHCPAddress {
 		return nil
 	}
+	if from, ok := client.Unnumbered(s); ok {
+		return validateInterface(from)
+	}
 	if p, err := netip.ParsePrefix(s); err != nil || !p.Addr().Is4() {
-		return fmt.Errorf("%q must be an IPv4 address with the length of its network, such as 192.0.2.1/24, dhcp or none", s)
+		return fmt.Errorf("%q must be an IPv4 address with the length of its network, such as 192.0.2.1/24, dhcp, unnumbered Loopback0 or none", s)
 	}
 	return nil
 }
@@ -162,7 +166,7 @@ func hostAddresses(ctx context.Context, cfg *Config) ([]netip.Addr, error) {
 // guard is an error when changing the interface i to s would end the
 // provider's own session, or might. lease finds the address an interface
 // got from DHCP.
-func (r *interfaceResource) guard(ctx context.Context, i client.Interface, s client.InterfaceSettings, lease func() (netip.Addr, error)) error {
+func (r *interfaceResource) guard(ctx context.Context, i client.Interface, s client.InterfaceSettings, lease func(name string) (netip.Addr, error)) error {
 	if r.cfg.SerialDevice != "" {
 		// Nothing done to an interface cuts off the console.
 		return nil
@@ -175,10 +179,16 @@ func (r *interfaceResource) guard(ctx context.Context, i client.Interface, s cli
 		return fmt.Errorf("ios: cannot tell whether %s has the address the provider connects to, so its address and state are not changed; set the provider's host to an address: %w", i.Name, err)
 	}
 	holds := i.Holds(addrs)
-	if i.Address == client.DHCPAddress && !holds {
-		a, err := lease()
+	// The address may be one a DHCP server gave this interface, or the
+	// one it borrows from.
+	leased := &i
+	if i.Lender != nil {
+		leased = i.Lender
+	}
+	if leased.Address == client.DHCPAddress && !holds {
+		a, err := lease(leased.Name)
 		if err != nil {
-			return fmt.Errorf("ios: cannot tell which address %s got from DHCP, and so whether the provider connects to it; its address and state are not changed: %w", i.Name, err)
+			return fmt.Errorf("ios: cannot tell which address %s got from DHCP, and so whether the provider connects to it; the address and state of %s are not changed: %w", leased.Name, i.Name, err)
 		}
 		holds = a.IsValid() && slices.Contains(addrs, a)
 	}
@@ -254,7 +264,7 @@ func (r *interfaceResource) write(ctx context.Context, plan tfsdkGetter, state t
 				}
 				return client.BuildLoopbackConfig(name, desired)
 			}
-			if err := r.guard(ctx, *current, desired, func() (netip.Addr, error) { return interfaceLease(ctx, cl, name) }); err != nil {
+			if err := r.guard(ctx, *current, desired, func(of string) (netip.Addr, error) { return interfaceLease(ctx, cl, of) }); err != nil {
 				return "", err
 			}
 			return client.BuildInterfaceConfig(*current, desired)
@@ -315,12 +325,12 @@ func (r *interfaceResource) Delete(ctx context.Context, req resource.DeleteReque
 			}
 			cleared := client.ClearedInterface(*current)
 			if client.IsLoopback(name) {
-				if err := r.guard(ctx, *current, cleared, func() (netip.Addr, error) { return interfaceLease(ctx, cl, name) }); err != nil {
+				if err := r.guard(ctx, *current, cleared, func(of string) (netip.Addr, error) { return interfaceLease(ctx, cl, of) }); err != nil {
 					return "", err
 				}
 				return "no interface " + name, nil
 			}
-			if err := r.guard(ctx, *current, cleared, func() (netip.Addr, error) { return interfaceLease(ctx, cl, name) }); err != nil {
+			if err := r.guard(ctx, *current, cleared, func(of string) (netip.Addr, error) { return interfaceLease(ctx, cl, of) }); err != nil {
 				return "", err
 			}
 			return client.BuildInterfaceConfig(*current, cleared)

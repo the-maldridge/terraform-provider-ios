@@ -14,6 +14,16 @@ const NoAddress = "none"
 // one. InterfaceLease finds what it got.
 const DHCPAddress = "dhcp"
 
+// unnumberedPrefix starts the Address of an Interface that uses the
+// address of another one: "unnumbered Loopback0".
+const unnumberedPrefix = "unnumbered "
+
+// Unnumbered is the interface whose address an Address borrows; false
+// when it is not one that borrows.
+func Unnumbered(address string) (string, bool) {
+	return strings.CutPrefix(address, unnumberedPrefix)
+}
+
 // autoNegotiate is what Duplex and Speed are unless set.
 const autoNegotiate = "auto"
 
@@ -24,8 +34,11 @@ type Interface struct {
 	Name        string
 	Description string
 	// Address is the address and the length of its network,
-	// "192.0.2.1/24", NoAddress or DHCPAddress.
+	// "192.0.2.1/24", NoAddress, DHCPAddress or "unnumbered Loopback0".
 	Address string
+	// Lender is the interface an unnumbered one borrows its address
+	// from; nil for any other, or when it is not there.
+	Lender *Interface
 	// Secondary are the further addresses, which are only read.
 	Secondary []netip.Addr
 	Shutdown  bool
@@ -127,6 +140,35 @@ func RunningInterface(cfg Lines, name string) (*Interface, error) {
 			i.Address = p.String()
 		}
 	}
+	unnumbered, err := block.Children.One("ip unnumbered")
+	if err != nil {
+		return nil, err
+	}
+	if unnumbered != nil {
+		// "ip unnumbered Loopback0 poll" would lose its option.
+		f := unnumbered.Fields()
+		if len(f) != 3 || i.Address != NoAddress || f[2] == name {
+			return nil, halfRead(unnumbered.Text)
+		}
+		i.Address = unnumberedPrefix + f[2]
+		lender, err := cfg.One("interface", f[2])
+		if err != nil {
+			return nil, err
+		}
+		// One that borrows itself has nothing to lend, and reading it
+		// could go round for ever.
+		if lender != nil {
+			again, err := lender.Children.One("ip unnumbered")
+			if err != nil {
+				return nil, err
+			}
+			if again == nil {
+				if i.Lender, err = RunningInterface(cfg, f[2]); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
 	return i, nil
 }
 
@@ -141,6 +183,9 @@ func (i Interface) Holds(addrs []netip.Addr) bool {
 				return true
 			}
 		}
+	}
+	if i.Lender != nil {
+		return i.Lender.Holds(addrs)
 	}
 	return false
 }
@@ -165,10 +210,18 @@ func BuildInterfaceConfig(current Interface, desired InterfaceSettings) (string,
 	if desired.Address != "" && desired.Address != current.Address {
 		switch desired.Address {
 		case NoAddress:
-			lines = append(lines, "no ip address")
+			if _, ok := Unnumbered(current.Address); ok {
+				lines = append(lines, "no ip unnumbered")
+			} else {
+				lines = append(lines, "no ip address")
+			}
 		case DHCPAddress:
 			lines = append(lines, "ip address dhcp")
 		default:
+			if from, ok := Unnumbered(desired.Address); ok {
+				lines = append(lines, "ip unnumbered "+from)
+				break
+			}
 			p, err := netip.ParsePrefix(desired.Address)
 			if err != nil || !p.Addr().Is4() {
 				return "", fmt.Errorf("ios: %q is not an address and a length, such as 192.0.2.1/24", desired.Address)
