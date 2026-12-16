@@ -404,8 +404,7 @@ VERIFY:
     tested offline only, on purpose.
     VERIFY: changing a secret, type 8 and 9 hashes, other salt lengths,
     a secret for a user with a password (refused here, unsent), the other
-    management settings and the defaults of the SSH ones. Removing a user
-    may take its `ip ssh pubkey-chain` keys along.
+    management settings and the defaults of the SSH ones.
 21. `release-prep`: README, examples, `make docs`, CHANGELOG `v0.1.0`.
 22. `logging`: `ios_logging`, one resource so that a discriminator is made
     before what uses it and removed after. Run on cme00 through Terraform
@@ -420,13 +419,16 @@ VERIFY:
     `logging trap`, `service timestamps`.
 23. `ssh-pubkey`: `ios_ssh_pubkey`, one resource per key. A key is given in
     OpenSSH format and sent as `key-hash ssh-rsa` and the MD5 of the key
-    blob in capitals: both keys of cme00 were checked to be that. No
-    change has been sent to a router yet.
-    VERIFY: adding and removing a `key-hash`, and whether that needs
-    `exit` rather than `end`; a key for a user that does not exist; how
-    many keys a user can have; whether a user without keys stays in the
-    chain. Never send `no username` there: outside the chain it removes
+    blob in capitals. Run on cme00 through Terraform on 2026-12-16 (UTC):
+    two keys added to a temporary user and removed, and a login with one
+    of them and no password. `end` is enough to keep a key.
+    The router keeps an empty `username` in the chain after the last key
+    goes, and after the account goes. `no username` in the chain removes
+    it, but the provider never sends that: outside the chain it removes
     the account.
+    VERIFY: a key for a user that does not exist, more than two keys for
+    a user, and whether the keys of a removed account stay and work
+    again when it is made anew.
 
 Later, each with permission and over the console where it can cut
 access: the serial console transport, AAA and lines.
