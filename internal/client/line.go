@@ -1,0 +1,214 @@
+package client
+
+import (
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// What IOS has for a line unless set, and does not show.
+const (
+	DefaultExecTimeout = 600
+	defaultPrivilege   = 1
+)
+
+// TTYLine is a "line" of the router: the console, the auxiliary port, or
+// a range of virtual terminals. Not to be confused with Line.
+type TTYLine struct {
+	// Name is "con 0", "aux 0" or "vty 0 4".
+	Name string
+	// Login and Exec are the AAA lists that decide who may log in and
+	// as what; DefaultList unless set.
+	Login, Exec string
+	// PlainLogin is how the line logs in without AAA: "local", "line" for
+	// its own password, "" for a line that says nothing.
+	PlainLogin string
+	Privilege  int
+	// ExecTimeout is in seconds; 0 is never.
+	ExecTimeout int
+	// Input are the protocols that may connect, in alphabetical order;
+	// nil when the router does not say.
+	Input []string
+	// Speed is 0 for a virtual terminal.
+	Speed       int
+	Synchronous bool
+}
+
+// TTYSettings are what a line should have; "" or nil leaves the setting
+// as it is.
+type TTYSettings struct {
+	Login, Exec string
+	Privilege   *int
+	ExecTimeout *int
+	Input       []string
+	Speed       *int
+	Synchronous *bool
+}
+
+// IsVTY and IsConsole tell the kinds of line apart.
+func (l TTYLine) IsVTY() bool     { return strings.HasPrefix(l.Name, "vty ") }
+func (l TTYLine) IsConsole() bool { return strings.HasPrefix(l.Name, "con ") }
+
+// RunningTTYLines reads every line.
+func RunningTTYLines(cfg Lines) ([]TTYLine, error) {
+	found, err := cfg.Find("line")
+	if err != nil {
+		return nil, err
+	}
+	var all []TTYLine
+	for _, b := range found {
+		l, err := ttyLine(b)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, l)
+	}
+	return all, nil
+}
+
+func ttyLine(b *Line) (TTYLine, error) {
+	l := TTYLine{Login: DefaultList, Exec: DefaultList, Privilege: defaultPrivilege, ExecTimeout: DefaultExecTimeout}
+	f := b.Fields()
+	if len(f) < 2 {
+		return l, halfRead(b.Text)
+	}
+	l.Name = strings.Join(f[1:], " ")
+	if !l.IsVTY() {
+		l.Speed = DefaultBaud
+	}
+	// values returns the words after keywords, nil when there is no such
+	// line.
+	var err error
+	values := func(min, max int, keywords string) []string {
+		if err != nil {
+			return nil
+		}
+		var c *Line
+		if c, err = b.Children.One(keywords); err != nil || c == nil {
+			return nil
+		}
+		v := c.Fields()[len(strings.Fields(keywords)):]
+		if len(v) < min {
+			err = halfRead(c.Text)
+		} else if len(v) > max {
+			err = fmt.Errorf("ios: line %s has %q, which is more than this provider supports", l.Name, c.Text)
+		}
+		return v
+	}
+	number := func(s string) (n int) {
+		if err == nil {
+			if n, err = strconv.Atoi(s); err != nil || n < 0 {
+				err = fmt.Errorf("ios: cannot parse a number of line %s: %q", l.Name, s)
+			}
+		}
+		return n
+	}
+	// "login" alone and "login local" belong to a router without AAA.
+	switch v := values(0, 2, "login"); {
+	case err != nil || v == nil:
+	case len(v) == 0:
+		l.PlainLogin = "line"
+	case v[0] == "authentication" && len(v) == 2:
+		l.Login = v[1]
+	case v[0] == "authentication" || strings.HasPrefix("authentication", v[0]):
+		err = halfRead("login " + strings.Join(v, " "))
+	default:
+		l.PlainLogin = v[0]
+	}
+	if v := values(1, 1, "authorization exec"); err == nil && v != nil {
+		l.Exec = v[0]
+	}
+	if v := values(1, 1, "privilege level"); err == nil && v != nil {
+		l.Privilege = number(v[0])
+	}
+	if v := values(2, 2, "exec-timeout"); err == nil && v != nil {
+		l.ExecTimeout = 60*number(v[0]) + number(v[1])
+	}
+	if v := values(1, 99, "transport input"); err == nil && v != nil {
+		l.Input = slices.Sorted(slices.Values(v))
+	}
+	if v := values(1, 1, "speed"); err == nil && v != nil {
+		l.Speed = number(v[0])
+	}
+	if v := values(0, 0, "logging synchronous"); err == nil && v != nil {
+		l.Synchronous = true
+	}
+	return l, err
+}
+
+// FindTTYLine returns the line called name. A name that is not there is
+// an error that says which are: "vty 0 4" cannot be told from a range
+// that was split.
+func FindTTYLine(all []TTYLine, name string) (TTYLine, error) {
+	var names []string
+	for _, l := range all {
+		if l.Name == name {
+			return l, nil
+		}
+		names = append(names, strconv.Quote(l.Name))
+	}
+	return TTYLine{}, fmt.Errorf("ios: the router has no line %q; it has %s", name, strings.Join(names, ", "))
+}
+
+// With is the line there is once s is applied.
+func (l TTYLine) With(s TTYSettings) TTYLine {
+	if s.Login != "" {
+		l.Login = s.Login
+	}
+	if s.Exec != "" {
+		l.Exec = s.Exec
+	}
+	if s.Privilege != nil {
+		l.Privilege = *s.Privilege
+	}
+	if s.ExecTimeout != nil {
+		l.ExecTimeout = *s.ExecTimeout
+	}
+	if s.Input != nil {
+		l.Input = slices.Sorted(slices.Values(s.Input))
+	}
+	if s.Speed != nil {
+		l.Speed = *s.Speed
+	}
+	if s.Synchronous != nil {
+		l.Synchronous = *s.Synchronous
+	}
+	return l
+}
+
+// BuildTTYLineConfig returns the configuration that takes a line from
+// current to desired; "" when there is nothing to change.
+func BuildTTYLineConfig(current TTYLine, desired TTYSettings) string {
+	want := current.With(desired)
+	var lines []string
+	if want.Login != current.Login {
+		lines = append(lines, "login authentication "+want.Login)
+	}
+	if want.Exec != current.Exec {
+		lines = append(lines, "authorization exec "+want.Exec)
+	}
+	if want.Privilege != current.Privilege {
+		lines = append(lines, fmt.Sprintf("privilege level %d", want.Privilege))
+	}
+	if want.ExecTimeout != current.ExecTimeout {
+		lines = append(lines, fmt.Sprintf("exec-timeout %d %d", want.ExecTimeout/60, want.ExecTimeout%60))
+	}
+	if !slices.Equal(want.Input, current.Input) {
+		lines = append(lines, "transport input "+strings.Join(want.Input, " "))
+	}
+	if want.Speed != current.Speed {
+		lines = append(lines, fmt.Sprintf("speed %d", want.Speed))
+	}
+	if want.Synchronous != current.Synchronous {
+		if want.Synchronous {
+			lines = append(lines, "logging synchronous")
+		} else {
+			lines = append(lines, "no logging synchronous")
+		}
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return "line " + current.Name + "\n" + strings.Join(lines, "\n")
+}

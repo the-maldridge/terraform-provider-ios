@@ -137,6 +137,10 @@ Recorded from cme00 (2811, 15.1(4)M12a) unless PLAN.md says VERIFY.
   console session is logged out by `abandonConsole`.
 - **The console has no hang-up.** Every wait on it needs a limit
   (`Client.limit`), since Terraform's requests carry no deadline.
+- **Lockout.** A change to AAA or to a line goes through
+  `client.CheckChange`, which asks `Access.Check` whether the provider
+  could still get in. Teach it any new setting that decides who may log
+  in.
 - **Pager and width.** `terminal length 0` and `terminal width 511` are
   sent on every login. They last for the session only.
 - **Secrets in logs.** `redactConfig` hides `password`, `secret`, `key`,

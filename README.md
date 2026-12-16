@@ -5,6 +5,7 @@ the serial console with [bowden](https://github.com/the-maldridge/bowden). Early
 
 Resources:
 
+- `ios_aaa`: who may log in, and with which privilege.
 - `ios_application_service`: a script that handles calls, and its parameters.
 - `ios_card_type`: whether a T1/E1 card runs as T1 or E1.
 - `ios_controller_t1`: a T1 controller and the PRI on it.
@@ -17,6 +18,7 @@ Resources:
 - `ios_interface`: the address, state and description of an interface.
 - `ios_isdn_interface`: the ISDN settings of a PRI.
 - `ios_isdn_switch_type`: the default ISDN switch type.
+- `ios_line`: the settings of the console or of the terminals SSH uses.
 - `ios_logging`: where the router's messages go, and filters for them.
 - `ios_management_services`: SSH settings, and the SCP and web servers.
 - `ios_network_clock`: where the voice hardware takes its clock from.

@@ -31,6 +31,15 @@ type testServer struct {
 
 func newTestServer(t *testing.T, f *fakeRouter) *testServer {
 	t.Helper()
+	return newTestServerAs(t, f, map[string]string{"host": "fake", "username": "u", "password": "p"})
+}
+
+// newTestServerAs is newTestServer with a provider configuration.
+func newTestServerAs(t *testing.T, f *fakeRouter, config map[string]string) *testServer {
+	t.Helper()
+	// Close the session after each operation so tests do not leave idle
+	// timers running.
+	config["session_idle_timeout"] = "0s"
 	ctx := context.Background()
 	server, err := providerserver.NewProtocol6WithError(&iosProvider{version: "test", dial: f.dial})()
 	if err != nil {
@@ -41,12 +50,7 @@ func newTestServer(t *testing.T, f *fakeRouter) *testServer {
 		t.Fatal(err)
 	}
 	resp, err := server.ConfigureProvider(ctx, &tfprotov6.ConfigureProviderRequest{
-		Config: dynamicValue(t, schemas.Provider.ValueType(), map[string]string{
-			"host": "fake", "username": "u", "password": "p",
-			// Close the session after each operation so tests do not
-			// leave idle timers running.
-			"session_idle_timeout": "0s",
-		}),
+		Config: dynamicValue(t, schemas.Provider.ValueType(), config),
 	})
 	if err != nil {
 		t.Fatal(err)

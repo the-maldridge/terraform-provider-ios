@@ -96,14 +96,17 @@ header (which changes with every save: `! Last configuration change at
 become a resource later; skipping one must never hide a line the
 provider manages.
 
-### Deferred: lockout risk
+### Lockout risk
 
-`aaa new-model`, `aaa authentication`/`authorization`, `line con 0`,
-`line vty 0 4` (`privilege level 15`, `transport input ssh`). A mistake
-there cuts off the provider's own access, so these need the serial
-console transport back first (fastiron's, with the IOS console login
-`Username:`/`Password:` and `Press RETURN to get started`), and are
-done over the console.
+| Config | Resource | Notes |
+|---|---|---|
+| `aaa new-model`, `aaa authentication login`, `aaa authorization exec`, `aaa authorization console` | `ios_aaa` | Singleton, with the lists as maps, so that all of it can be ordered and checked at once. |
+| `line con 0`, `line aux 0`, `line vty 0 4` | `ios_line` | Adopts a line: lists, `privilege level`, `exec-timeout`, `transport input`, `speed`, `logging synchronous`. Line passwords and access classes are left alone. |
+
+A mistake there cuts off the provider's own access. Both work out from
+the running config whether the provider could still log in at privilege
+15 after the change (`internal/client/access.go`), and neither undoes
+anything when destroyed. Test changes for one way in over the other.
 
 ### Actions
 
@@ -443,8 +446,15 @@ VERIFY:
     VERIFY: a message in the middle of a command's echo, a refused
     `enable`, and a console at 9600 baud.
 
-Later, each with permission and over the console where it can cut
-access: AAA and lines.
+25. `aaa-lines`: `ios_aaa` and `ios_line`. Built and tested offline only.
+    VERIFY on cme00: that `no aaa authentication login NAME` and `no aaa
+    authorization exec NAME` need no methods; that sending a list again
+    replaces it; that `login authentication default`, `authorization exec
+    default`, `privilege level 1` and `exec-timeout 10 0` disappear from
+    the running config; the order IOS shows protocols of `transport
+    input` in. The rules in `access.go` are from Cisco documentation:
+    only what cme00 has now (`local` lists, a user at 15) is seen to
+    work. Turning `aaa new-model` on cannot be tried there.
 
 ## 4. Hardware requests
 

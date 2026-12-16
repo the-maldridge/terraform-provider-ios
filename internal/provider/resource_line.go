@@ -1,0 +1,349 @@
+package provider
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	"github.com/the-maldridge/terraform-provider-ios/internal/client"
+)
+
+var (
+	_ resource.ResourceWithConfigure      = (*lineResource)(nil)
+	_ resource.ResourceWithImportState    = (*lineResource)(nil)
+	_ resource.ResourceWithValidateConfig = (*lineResource)(nil)
+)
+
+type lineResource struct {
+	cfg *Config
+}
+
+type lineModel struct {
+	ID          types.String `tfsdk:"id"`
+	Line        types.String `tfsdk:"line"`
+	Login       types.String `tfsdk:"login_authentication"`
+	Exec        types.String `tfsdk:"authorization_exec"`
+	Privilege   types.Int64  `tfsdk:"privilege_level"`
+	ExecTimeout types.Int64  `tfsdk:"exec_timeout"`
+	Input       types.Set    `tfsdk:"transport_input"`
+	Speed       types.Int64  `tfsdk:"speed"`
+	Synchronous types.Bool   `tfsdk:"logging_synchronous"`
+}
+
+// NewLineResource returns the ios_line resource.
+func NewLineResource() resource.Resource { return &lineResource{} }
+
+func (r *lineResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = req.ProviderTypeName + "_line"
+}
+
+func (r *lineResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	number := func(desc string, v validator.Int64) schema.Int64Attribute {
+		return schema.Int64Attribute{
+			Optional:      true,
+			Computed:      true,
+			Description:   desc,
+			PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
+			Validators:    []validator.Int64{v},
+		}
+	}
+	list := func(desc, name string) schema.StringAttribute {
+		return schema.StringAttribute{
+			Optional:      true,
+			Computed:      true,
+			Description:   desc + " `default` is the list of lines that name none. Any other must exist in `" + name + "` of `ios_aaa`: refer to that resource with `depends_on`.",
+			PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			Validators:    []validator.String{stringFunc{desc: "must be one word", check: validateWord}},
+		}
+	}
+	resp.Schema = schema.Schema{
+		Description: "Manages the settings of a line: the console, the auxiliary port, or a range of the virtual terminals SSH sessions use. " +
+			"The line must already be there, with the range as the running config has it. Creating this resource takes it over. " +
+			"**A setting that is left out stays as the router has it**, and so does everything this resource has no setting for, such as access classes and line passwords.\n\n" +
+			lockoutText + "\n\n" +
+			"Destroying it changes nothing on the router, and says so in a warning.",
+		Attributes: map[string]schema.Attribute{
+			"id": schema.StringAttribute{
+				Computed:      true,
+				Description:   "The name of the line.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"line": schema.StringAttribute{
+				Required:      true,
+				Description:   "The line as the running config names it: `con 0`, `aux 0`, or a range such as `vty 0 4`. Changing it leaves the old line as it is and takes over the new one.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				Validators:    []validator.String{stringFunc{desc: "must be a line such as con 0 or vty 0 4", check: validateLine}},
+			},
+			"login_authentication": list("The list that decides who may log in (`login authentication`).", "authentication_login"),
+			"authorization_exec":   list("The list that decides the privilege of who logs in (`authorization exec`).", "authorization_exec"),
+			"privilege_level": number("The privilege of who logs in, from 0 to 15, unless the `authorization_exec` list says otherwise (`privilege level`). "+
+				"**With 15, everyone who gets in on the line can do everything.**", between{0, 15}),
+			"exec_timeout": number("After how many seconds without input a session ends (`exec-timeout`): at least 60, or 0 for never. The router's own default is 600.", execTimeout{}),
+			"transport_input": schema.SetAttribute{
+				ElementType:   types.StringType,
+				Optional:      true,
+				Computed:      true,
+				Description:   "The protocols that may connect (`transport input`): `ssh`, `telnet`, or `all` or `none` on its own. Not for the console. Not set when the router does not show it: its default depends on the release.",
+				PlanModifiers: []planmodifier.Set{setplanmodifier.UseStateForUnknown()},
+				Validators:    []validator.Set{transports{}},
+			},
+			"speed": number("The speed of the console or auxiliary port in bit/s, such as 9600. Not for virtual terminals. "+
+				"Over the console it cannot be changed, as the session would end; over SSH, remember to change the `serial_baud` of providers that use the console.", baudRate{}),
+			"logging_synchronous": schema.BoolAttribute{
+				Optional:      true,
+				Computed:      true,
+				Description:   "Whether the prompt and what has been typed are shown again after a log message (`logging synchronous`). The provider does not need it.",
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+			},
+		},
+	}
+}
+
+func (r *lineResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
+	r.cfg = providerConfig(req.ProviderData, &resp.Diagnostics)
+}
+
+func (r *lineResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+}
+
+func (r *lineResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var m lineModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &m)...)
+	if resp.Diagnostics.HasError() || m.Line.IsUnknown() {
+		return
+	}
+	kind, _, _ := strings.Cut(m.Line.ValueString(), " ")
+	if kind == "vty" && !m.Speed.IsNull() {
+		resp.Diagnostics.AddAttributeError(path.Root("speed"), "Invalid setting", "a virtual terminal has no speed")
+	}
+	if kind == "con" && !m.Input.IsNull() {
+		resp.Diagnostics.AddAttributeError(path.Root("transport_input"), "Invalid setting", "nothing connects to the console over the network")
+	}
+}
+
+func (r *lineResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	resp.Diagnostics.Append(r.write(ctx, req.Plan, &resp.State)...)
+}
+
+func (r *lineResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	resp.Diagnostics.Append(r.write(ctx, req.Plan, &resp.State)...)
+}
+
+var lineNameRe = regexp.MustCompile(`^(con 0|aux 0|vty [0-9]{1,4}( [0-9]{1,4})?)$`)
+
+func validateLine(s string) error {
+	if !lineNameRe.MatchString(s) {
+		return fmt.Errorf("%q must be con 0, aux 0, or a range such as vty 0 4", s)
+	}
+	return nil
+}
+
+// execTimeout accepts 0, or a time that is not so short that a session
+// ends between two commands.
+type execTimeout struct{}
+
+// maxExecTimeout is 35791 minutes and 59 seconds, the most IOS takes.
+const maxExecTimeout = 35791*60 + 59
+
+func (execTimeout) Description(context.Context) string {
+	return fmt.Sprintf("must be 0 or from 60 to %d", maxExecTimeout)
+}
+
+func (v execTimeout) MarkdownDescription(ctx context.Context) string { return v.Description(ctx) }
+
+func (v execTimeout) ValidateInt64(ctx context.Context, req validator.Int64Request, resp *validator.Int64Response) {
+	if n := req.ConfigValue.ValueInt64(); n != 0 && (n < 60 || n > maxExecTimeout) {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid value", fmt.Sprintf("%s %s (got %d)", req.Path, v.Description(ctx), n))
+	}
+}
+
+// baudRates are the console speeds of IOS routers.
+var baudRates = []int64{300, 600, 1200, 2400, 4800, 9600, 14400, 19200, 28800, 38400, 57600, 115200}
+
+type baudRate struct{}
+
+func (baudRate) Description(context.Context) string {
+	return "must be one of " + strings.Trim(fmt.Sprint(baudRates), "[]")
+}
+
+func (v baudRate) MarkdownDescription(ctx context.Context) string { return v.Description(ctx) }
+
+func (v baudRate) ValidateInt64(ctx context.Context, req validator.Int64Request, resp *validator.Int64Response) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	if n := req.ConfigValue.ValueInt64(); !slices.Contains(baudRates, n) {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid value", fmt.Sprintf("%s %s (got %d)", req.Path, v.Description(ctx), n))
+	}
+}
+
+// transports checks the protocols of "transport input".
+type transports struct{}
+
+func (transports) Description(context.Context) string {
+	return "must be ssh, telnet or both, or all or none on its own"
+}
+
+func (v transports) MarkdownDescription(ctx context.Context) string { return v.Description(ctx) }
+
+func (v transports) ValidateSet(ctx context.Context, req validator.SetRequest, resp *validator.SetResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	elems := req.ConfigValue.Elements()
+	bad := len(elems) == 0
+	for _, e := range elems {
+		s, ok := e.(types.String)
+		if !ok || s.IsUnknown() {
+			continue
+		}
+		switch s.ValueString() {
+		case "ssh", "telnet":
+		case "all", "none":
+			bad = bad || len(elems) > 1
+		default:
+			bad = true
+		}
+	}
+	if bad {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid value", fmt.Sprintf("%s %s", req.Path, v.Description(ctx)))
+	}
+}
+
+func lineState(ctx context.Context, l client.TTYLine, diags *diag.Diagnostics) lineModel {
+	m := lineModel{
+		ID:          types.StringValue(l.Name),
+		Line:        types.StringValue(l.Name),
+		Login:       types.StringValue(l.Login),
+		Exec:        types.StringValue(l.Exec),
+		Privilege:   types.Int64Value(int64(l.Privilege)),
+		ExecTimeout: types.Int64Value(int64(l.ExecTimeout)),
+		Input:       types.SetNull(types.StringType),
+		Synchronous: types.BoolValue(l.Synchronous),
+	}
+	if l.Input != nil {
+		m.Input = setOfStrings(ctx, types.StringType, l.Input, diags)
+	}
+	if !l.IsVTY() {
+		m.Speed = types.Int64Value(int64(l.Speed))
+	}
+	return m
+}
+
+// write is Create and Update.
+func (r *lineResource) write(ctx context.Context, plan tfsdkGetter, state tfsdkSetter) (diags diag.Diagnostics) {
+	var m lineModel
+	diags.Append(plan.Get(ctx, &m)...)
+	if diags.HasError() {
+		return diags
+	}
+	// A value that is not known is one the configuration leaves to the
+	// router: nil.
+	number := func(v types.Int64) *int {
+		if v.IsNull() || v.IsUnknown() {
+			return nil
+		}
+		n := int(v.ValueInt64())
+		return &n
+	}
+	name := m.Line.ValueString()
+	desired := client.TTYSettings{
+		Login: m.Login.ValueString(), Exec: m.Exec.ValueString(),
+		Privilege: number(m.Privilege), ExecTimeout: number(m.ExecTimeout), Speed: number(m.Speed),
+	}
+	if !m.Input.IsNull() && setKnown(m.Input) {
+		desired.Input = stringsFromSet(ctx, m.Input, &diags)
+	}
+	if !m.Synchronous.IsNull() && !m.Synchronous.IsUnknown() {
+		desired.Synchronous = m.Synchronous.ValueBoolPointer()
+	}
+	var got client.TTYLine
+	err := useRouter(ctx, r.cfg, func(cl *session) error {
+		return cl.converge(ctx, "line "+name, func(cfg client.Lines) (string, error) {
+			before, err := r.cfg.access(cfg)
+			if err != nil {
+				return "", err
+			}
+			if got, err = client.FindTTYLine(before.Lines, name); err != nil {
+				return "", err
+			}
+			change := client.BuildTTYLineConfig(got, desired)
+			if change == "" {
+				return "", nil
+			}
+			want := got.With(desired)
+			if !before.AAA.NewModel && (want.Login != got.Login || want.Exec != got.Exec) {
+				return "", errors.New("ios: a line has lists only with AAA, which is off; ios_aaa turns it on")
+			}
+			if want.Speed != got.Speed && before.Console && got.IsConsole() {
+				return "", errors.New("ios: the provider is on the console, and changing its speed would end the session; change it over SSH")
+			}
+			after := before.WithLine(want)
+			if err := client.CheckLists(after.AAA, []client.TTYLine{want}); err != nil {
+				return "", err
+			}
+			return change, client.CheckChange(before, after)
+		})
+	})
+	if err != nil {
+		diags.AddError("Error writing line", err.Error())
+		return diags
+	}
+	// The last thing converge did was to find the line as it is now.
+	m = lineState(ctx, got, &diags)
+	diags.Append(state.Set(ctx, &m)...)
+	return diags
+}
+
+func (r *lineResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var id types.String
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &id)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	var lines []client.TTYLine
+	err := useRouter(ctx, r.cfg, func(cl *session) error {
+		cfg, err := cl.runningConfig(ctx)
+		if err != nil {
+			return err
+		}
+		lines, err = client.RunningTTYLines(cfg)
+		return err
+	})
+	if err != nil {
+		resp.Diagnostics.AddError("Error reading line", err.Error())
+		return
+	}
+	l, err := client.FindTTYLine(lines, id.ValueString())
+	if err != nil {
+		resp.State.RemoveResource(ctx)
+		return
+	}
+	m := lineState(ctx, l, &resp.Diagnostics)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
+}
+
+// Delete leaves the line as it is: its defaults let in more than most
+// configurations, or nobody.
+func (r *lineResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var id types.String
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &id)...)
+	resp.Diagnostics.AddWarning("The line stays as it is",
+		fmt.Sprintf("Terraform no longer manages line %s of the router, but it did not change it.", id.ValueString()))
+}

@@ -282,6 +282,7 @@ func (p *iosProvider) Configure(ctx context.Context, req provider.ConfigureReque
 
 func (p *iosProvider) Resources(context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
+		NewAAAResource,
 		NewApplicationServiceResource,
 		NewCardTypeResource,
 		NewControllerT1Resource,
@@ -294,6 +295,7 @@ func (p *iosProvider) Resources(context.Context) []func() resource.Resource {
 		NewInterfaceResource,
 		NewISDNInterfaceResource,
 		NewISDNSwitchTypeResource,
+		NewLineResource,
 		NewLoggingResource,
 		NewManagementServicesResource,
 		NewNetworkClockResource,

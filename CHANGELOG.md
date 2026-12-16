@@ -25,3 +25,4 @@
 - `ios_logging` resource.
 - `ios_ssh_pubkey` resource, which takes keys in OpenSSH format.
 - Work over the router's serial console instead of SSH: `serial_device` and `serial_baud`.
+- `ios_aaa` and `ios_line` resources, which refuse changes that would lock the provider out.
