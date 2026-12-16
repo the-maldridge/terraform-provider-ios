@@ -18,6 +18,13 @@ resource "ios_voice_port" "lobby" {
   port            = "1/0/3"
   description     = "Lobby phone"
   connection_plar = "2500"
+
+  # What the phone that is called sees.
+  station_id_name   = "LOBBY"
+  station_id_number = "2103"
+
+  # Send this phone the caller's number and name.
+  caller_id = true
 }
 ```
 
@@ -30,9 +37,12 @@ resource "ios_voice_port" "lobby" {
 
 ### Optional
 
+- `caller_id` (Boolean) Whether the phone on an analog port is sent the caller's number and name (`caller-id enable`). Defaults to false, as on the router.
 - `connection_plar` (String) The number called as soon as the phone is lifted, without a dial tone (`connection plar`). Omit it for none. A port with another kind of `connection`, such as `trunk`, is an error.
 - `description` (String) A description. Omit it for none.
 - `output_attenuation` (Number) By how many dB the sound sent out of the port is lowered, from -6 to 14; a negative number makes it louder. Omit it for the router's default. That default is not the same for every card, and setting it is an error, since the router does not print it.
+- `station_id_name` (String) The name sent as the caller ID of calls from this port (`station-id name`). Omit it for none.
+- `station_id_number` (String) The number sent as the caller ID of calls from this port (`station-id number`). Omit it for none.
 
 ### Read-Only
 

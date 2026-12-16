@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -32,6 +33,26 @@ type ControllerT1 struct {
 	// PRITimeslots is the timeslots of the PRI, as Timeslots writes
 	// them; "" for no PRI.
 	PRITimeslots string
+	// DS0Groups are the channel-associated signalling groups by number.
+	// Unlike a PRI, each makes a voice port of its own.
+	DS0Groups map[int]DS0Group
+	// Shutdown is always set by RunningControllerT1. In a desired
+	// ControllerT1, nil leaves it as it is.
+	Shutdown *bool
+}
+
+// DS0Group is a "ds0-group" of a T1 controller.
+type DS0Group struct {
+	// Timeslots is as Timeslots writes them.
+	Timeslots string
+	// Type is the signalling, everything after "type": "fxs-loop-start",
+	// "e&m-fgd dtmf dnis".
+	Type string
+}
+
+// DS0VoicePort is the voice port a ds0-group of the controller has.
+func DS0VoicePort(controller string, group int) string {
+	return controller + ":" + strconv.Itoa(group)
 }
 
 // PRIVoicePort is the voice port the PRI of the controller has.
@@ -115,6 +136,32 @@ func RunningControllerT1(cfg Lines, controller string) (*ControllerT1, error) {
 		}
 		*s.value = v
 	}
+	groups, err := block.Children.Find("ds0-group")
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range groups {
+		// "ds0-group 0 timeslots 1 type fxs-loop-start"
+		f := l.Fields()
+		if len(f) < 6 || f[2] != "timeslots" || f[4] != "type" {
+			return nil, halfRead(l.Text)
+		}
+		n, err := strconv.Atoi(f[1])
+		ts, err2 := Timeslots(f[3])
+		if _, again := c.DS0Groups[n]; err != nil || err2 != nil || again {
+			return nil, halfRead(l.Text)
+		}
+		if c.DS0Groups == nil {
+			c.DS0Groups = map[int]DS0Group{}
+		}
+		c.DS0Groups[n] = DS0Group{Timeslots: ts, Type: l.After(5)}
+	}
+	shutdown, err := block.Children.One("shutdown")
+	if err != nil {
+		return nil, err
+	}
+	down := shutdown != nil
+	c.Shutdown = &down
 	// IOS takes "framing sf" and prints "framing SF".
 	c.Framing, c.LineCode = strings.ToLower(c.Framing), strings.ToLower(c.LineCode)
 	if slots != "" {
@@ -150,11 +197,13 @@ func dialPeersOn(cfg Lines, port string) ([]string, error) {
 // change.
 //
 // "pri-group" makes the D channel's interface and voice port, and
-// removing it removes them. IOS wants the voice port shut down first,
-// and then takes it off every dial peer without a word. So removing a
-// PRI that a dial peer uses is an error here. Other timeslots also take
-// a removal, after which the dial peers get their port back; settings of
-// the interface and the voice port are lost.
+// "ds0-group" a voice port; removing the group removes them. For a PRI,
+// IOS wants the voice port shut down first, and then takes it off every
+// dial peer without a word. A ds0-group is treated the same way (VERIFY).
+// So removing a group that a dial peer uses is an error here. Changing a
+// group also takes a removal, after which the dial peers get their port
+// back; settings of the interface and the voice port are lost. Every
+// group that goes does so before any is made, so timeslots can move.
 func BuildControllerT1Config(cfg Lines, desired ControllerT1) (string, error) {
 	current, err := RunningControllerT1(cfg, desired.Controller)
 	if err != nil {
@@ -181,34 +230,63 @@ func BuildControllerT1Config(cfg Lines, desired ControllerT1) (string, error) {
 	set("framing", current.Framing, desired.Framing)
 	set("linecode", current.LineCode, desired.LineCode)
 	set("clock source", current.ClockSource, desired.ClockSource)
-
-	var after []string
-	if current.PRITimeslots != desired.PRITimeslots {
-		if current.PRITimeslots != "" {
-			port := PRIVoicePort(desired.Controller)
-			peers, err := dialPeersOn(cfg, port)
-			if err != nil {
-				return "", err
-			}
-			if desired.PRITimeslots == "" && len(peers) > 0 {
-				return "", fmt.Errorf("ios: %s still uses voice port %s, which goes with the PRI of %s; remove or change it first", strings.Join(peers, ", "), port, header)
-			}
-			for _, p := range peers {
-				after = append(after, p, "port "+port)
-			}
-			voicePort, err := cfg.One("voice-port", port)
-			if err != nil {
-				return "", err
-			}
-			if voicePort != nil {
-				lines = slices.Concat(lines, []string{"voice-port " + port, "shutdown", header})
-			}
-			lines = append(lines, "no pri-group timeslots "+current.PRITimeslots)
-		}
-		if desired.PRITimeslots != "" {
-			lines = append(lines, "pri-group timeslots "+desired.PRITimeslots)
+	if desired.Shutdown != nil && *desired.Shutdown != *current.Shutdown {
+		if *desired.Shutdown {
+			lines = append(lines, "shutdown")
+		} else {
+			lines = append(lines, "no shutdown")
 		}
 	}
+
+	var add, after []string
+	// remove takes away a group and the voice port port it made, which
+	// goes for good unless the group is made again.
+	remove := func(line, port string, again bool) error {
+		peers, err := dialPeersOn(cfg, port)
+		if err != nil {
+			return err
+		}
+		if !again && len(peers) > 0 {
+			return fmt.Errorf("ios: %s still uses voice port %s, which goes with \"%s\" of %s; remove or change it first", strings.Join(peers, ", "), port, line, header)
+		}
+		for _, p := range peers {
+			after = append(after, p, "port "+port)
+		}
+		voicePort, err := cfg.One("voice-port", port)
+		if err != nil {
+			return err
+		}
+		if voicePort != nil {
+			lines = append(lines, "voice-port "+port, "shutdown", header)
+		}
+		lines = append(lines, "no "+line)
+		return nil
+	}
+	if from, to := current.PRITimeslots, desired.PRITimeslots; from != to {
+		if from != "" {
+			if err := remove("pri-group timeslots "+from, PRIVoicePort(desired.Controller), to != ""); err != nil {
+				return "", err
+			}
+		}
+		if to != "" {
+			add = append(add, "pri-group timeslots "+to)
+		}
+	}
+	for _, n := range slices.Sorted(maps.Keys(current.DS0Groups)) {
+		to, again := desired.DS0Groups[n]
+		if again && to == current.DS0Groups[n] {
+			continue
+		}
+		if err := remove(fmt.Sprintf("ds0-group %d", n), DS0VoicePort(desired.Controller, n), again); err != nil {
+			return "", err
+		}
+	}
+	for _, n := range slices.Sorted(maps.Keys(desired.DS0Groups)) {
+		if to := desired.DS0Groups[n]; to != current.DS0Groups[n] {
+			add = append(add, fmt.Sprintf("ds0-group %d timeslots %s type %s", n, to.Timeslots, to.Type))
+		}
+	}
+	lines = append(lines, add...)
 	if len(lines) == 0 {
 		return "", nil
 	}
@@ -217,7 +295,8 @@ func BuildControllerT1Config(cfg Lines, desired ControllerT1) (string, error) {
 
 // BuildControllerT1Clear returns the configuration that takes a T1
 // controller back to its defaults; "" when it has them or is not there.
-// The cable length stays: it fits the cable, and IOS always has one.
+// The cable length stays, since it fits the cable and IOS always has one,
+// and so does "shutdown".
 func BuildControllerT1Clear(cfg Lines, controller string) (string, error) {
 	current, err := RunningControllerT1(cfg, controller)
 	if err != nil || current == nil {

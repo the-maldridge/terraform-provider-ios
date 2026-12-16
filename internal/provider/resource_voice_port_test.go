@@ -46,6 +46,9 @@ func TestVoicePortResource(t *testing.T) {
 	wantAttrs(t, "updated", ts.read(typ, "1/0/1"), map[string]any{"description": nil, "connection_plar": "26"})
 	state = ts.apply(typ, state, map[string]any{"port": "1/0/1", "connection_plar": "26", "output_attenuation": 0})
 	wantAttrs(t, "attenuated", ts.refresh(typ, state), map[string]any{"output_attenuation": 0})
+	state = ts.apply(typ, state, map[string]any{"port": "1/0/1", "connection_plar": "26", "output_attenuation": 0,
+		"station_id_name": "FRONT DOOR", "station_id_number": "25", "caller_id": true})
+	wantAttrs(t, "caller ID", ts.refresh(typ, state), map[string]any{"station_id_name": "FRONT DOOR", "station_id_number": "25", "caller_id": true})
 	ts.apply(typ, state, nil)
 	ts.apply(typ, state, nil)
 	if want := []string{
@@ -53,7 +56,8 @@ func TestVoicePortResource(t *testing.T) {
 		"voice-port 1/0/1\ndescription Back door\nconnection plar 26",
 		"voice-port 1/0/1\nno description",
 		"voice-port 1/0/1\noutput attenuation 0",
-		"voice-port 1/0/1\nno connection plar 26\nno output attenuation",
+		"voice-port 1/0/1\nstation-id name FRONT DOOR\nstation-id number 25\ncaller-id enable",
+		"voice-port 1/0/1\nno connection plar 26\nno output attenuation\nno station-id name\nno station-id number\nno caller-id enable",
 	}; !slices.Equal(f.config, want) {
 		t.Errorf("sent %q, want %q", f.config, want)
 	}

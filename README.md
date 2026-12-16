@@ -8,7 +8,7 @@ Resources:
 - `ios_aaa`: who may log in, and with which privilege.
 - `ios_application_service`: a script that handles calls, and its parameters.
 - `ios_card_type`: whether a T1/E1 card runs as T1 or E1.
-- `ios_controller_t1`: a T1 controller and the PRI on it.
+- `ios_controller_t1`: a T1 controller and the PRI or DS0 groups on it.
 - `ios_dial_peer_pots`: a dial peer to a voice port, such as an analog phone or a PRI.
 - `ios_dial_peer_voip`: a dial peer to another system over IP, or to an application.
 - `ios_domain_name`: the router's domain name.
@@ -33,7 +33,7 @@ Resources:
 - `ios_tftp_server_file`: a file the router serves over TFTP.
 - `ios_user`: a local user account.
 - `ios_voice_class_codec`: a list of codecs for VoIP dial peers.
-- `ios_voice_port`: the description, automatic number and volume of an analog or PRI port.
+- `ios_voice_port`: the description, automatic number, volume and caller ID of a voice port.
 - `ios_voice_service_voip`: who may place VoIP calls, which calls connect, how faxes are sent, and the interfaces SIP uses.
 - `ios_voice_translation_profile`: which rules rewrite which number of a call.
 - `ios_voice_translation_rule`: rules that rewrite phone numbers.

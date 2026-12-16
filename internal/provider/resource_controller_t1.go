@@ -4,12 +4,16 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/mapdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -37,7 +41,17 @@ type controllerT1Model struct {
 	LineCode     types.String `tfsdk:"linecode"`
 	ClockSource  types.String `tfsdk:"clock_source"`
 	PRITimeslots types.String `tfsdk:"pri_group_timeslots"`
+
+	DS0Groups map[string]ds0GroupModel `tfsdk:"ds0_groups"`
+	Shutdown  types.Bool               `tfsdk:"shutdown"`
 }
+
+type ds0GroupModel struct {
+	Timeslots types.String `tfsdk:"timeslots"`
+	Type      types.String `tfsdk:"type"`
+}
+
+var ds0GroupType = types.ObjectType{AttrTypes: map[string]attr.Type{"timeslots": types.StringType, "type": types.StringType}}
 
 // NewControllerT1Resource returns the ios_controller_t1 resource.
 func NewControllerT1Resource() resource.Resource {
@@ -50,10 +64,12 @@ func (r *controllerT1Resource) Metadata(_ context.Context, req resource.Metadata
 
 func (r *controllerT1Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages a T1 controller (`controller T1`), and the PRI on it. " +
-			"`ios_card_type` makes the controllers, so creating this resource takes over one that must already be there, and destroying it clears the settings below except `cablelength`. " +
+		Description: "Manages a T1 controller (`controller T1`), and the PRI or DS0 groups on it. " +
+			"`ios_card_type` makes the controllers, so creating this resource takes over one that must already be there, and destroying it clears the settings below except `cablelength` and `shutdown`. " +
 			"Settings this resource does not have, such as `channel-group`, are left as they are. " +
 			"Most changes interrupt the trunk.\n\n" +
+			"Each DS0 group brings a voice port named after its number (`0/0/0:0` for group 0), which goes when it goes. " +
+			"As with a PRI, removing a group whose voice port a dial peer still uses is an error.\n\n" +
 			"A PRI brings an interface (`Serial0/0/0:23`) and a voice port (`0/0/0:23`), which go when it goes. " +
 			"The router would then also take the voice port off every dial peer without a word, so removing a PRI that a dial peer still uses is an error. " +
 			"Build the name of the voice port from this resource, as in the example, and Terraform removes the dial peers first.",
@@ -92,6 +108,33 @@ func (r *controllerT1Resource) Schema(_ context.Context, _ resource.SchemaReques
 					"but other settings of the PRI's interface and voice port go back to their defaults: " +
 					"run another apply to restore what Terraform manages there.",
 				Validators: []validator.String{stringFunc{desc: "must be timeslots with 24", check: validateTimeslots}},
+			},
+			"ds0_groups": schema.MapNestedAttribute{
+				Optional: true,
+				Computed: true,
+				Default:  mapdefault.StaticValue(types.MapValueMust(ds0GroupType, map[string]attr.Value{})),
+				Description: "The DS0 groups (`ds0-group`), by their number from 0 to 23: channel-associated signalling, such as towards a channel bank. " +
+					"Omit it for none. To change a group, the router has to remove it and make it again. Dial peers keep their port, " +
+					"but other settings of the group's voice port go back to their defaults: run another apply to restore what Terraform manages there.",
+				Validators: []validator.Map{ds0Keys{}},
+				NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
+					"timeslots": schema.StringAttribute{
+						Required:    true,
+						Description: "The timeslots of the group, such as `1` or `1-4`.",
+						Validators:  []validator.String{stringFunc{desc: "must be timeslots", check: validateDS0Timeslots}},
+					},
+					"type": schema.StringAttribute{
+						Required:    true,
+						Description: "The signalling, as IOS shows it after `type`, such as `fxs-loop-start` or `e&m-wink-start`.",
+						Validators:  []validator.String{stringFunc{desc: "must be a signalling type", check: validateDS0Type}},
+					},
+				}},
+			},
+			"shutdown": schema.BoolAttribute{
+				Optional:      true,
+				Computed:      true,
+				Description:   "Whether the controller is shut down. When omitted, it stays as the router has it.",
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 			},
 		},
 	}
@@ -166,8 +209,50 @@ func validateTimeslots(s string) error {
 	return nil
 }
 
+// validateDS0Timeslots takes only what the router prints.
+func validateDS0Timeslots(s string) error {
+	want, err := client.Timeslots(s)
+	if err != nil {
+		return err
+	}
+	if want != s {
+		return fmt.Errorf("%q must be written as %q", s, want)
+	}
+	return nil
+}
+
+var ds0TypeRe = regexp.MustCompile(`^[a-z0-9&-]+( [a-z0-9&-]+)*$`)
+
+func validateDS0Type(s string) error {
+	if !ds0TypeRe.MatchString(s) {
+		return fmt.Errorf("%q must be a signalling type, such as fxs-loop-start", s)
+	}
+	return nil
+}
+
+// ds0Keys checks that the keys of ds0_groups are group numbers.
+type ds0Keys struct{}
+
+func (ds0Keys) Description(context.Context) string { return "keys must be 0 to 23" }
+
+func (v ds0Keys) MarkdownDescription(ctx context.Context) string { return v.Description(ctx) }
+
+func (ds0Keys) ValidateMap(_ context.Context, req validator.MapRequest, resp *validator.MapResponse) {
+	for k := range req.ConfigValue.Elements() {
+		if n, err := strconv.Atoi(k); err != nil || n < 0 || n > 23 || strconv.Itoa(n) != k {
+			resp.Diagnostics.AddAttributeError(req.Path, "Invalid DS0 group number", fmt.Sprintf("%q must be a number from 0 to 23", k))
+		}
+	}
+}
+
 func controllerT1State(c client.ControllerT1) controllerT1Model {
+	groups := map[string]ds0GroupModel{}
+	for n, g := range c.DS0Groups {
+		groups[strconv.Itoa(n)] = ds0GroupModel{Timeslots: types.StringValue(g.Timeslots), Type: types.StringValue(g.Type)}
+	}
 	return controllerT1Model{
+		DS0Groups:    groups,
+		Shutdown:     types.BoolPointerValue(c.Shutdown),
 		ID:           types.StringValue(c.Controller),
 		Controller:   types.StringValue(c.Controller),
 		Description:  stringOrNull(c.Description),
@@ -194,6 +279,19 @@ func (r *controllerT1Resource) write(ctx context.Context, plan tfsdkGetter, stat
 		LineCode:     m.LineCode.ValueString(),
 		ClockSource:  m.ClockSource.ValueString(),
 		PRITimeslots: m.PRITimeslots.ValueString(),
+		DS0Groups:    map[int]client.DS0Group{},
+	}
+	for k, g := range m.DS0Groups {
+		// ds0Keys has checked that it is a number.
+		n, err := strconv.Atoi(k)
+		if err != nil {
+			diags.AddError("Invalid DS0 group number", err.Error())
+			return diags
+		}
+		desired.DS0Groups[n] = client.DS0Group{Timeslots: g.Timeslots.ValueString(), Type: g.Type.ValueString()}
+	}
+	if !m.Shutdown.IsUnknown() {
+		desired.Shutdown = m.Shutdown.ValueBoolPointer()
 	}
 	err := useRouter(ctx, r.cfg, func(cl *session) error {
 		return cl.converge(ctx, "controller T1 "+desired.Controller, func(cfg client.Lines) (string, error) {

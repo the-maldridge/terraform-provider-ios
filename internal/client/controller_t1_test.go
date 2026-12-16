@@ -20,15 +20,16 @@ func TestTimeslots(t *testing.T) {
 
 func TestRunningControllerT1(t *testing.T) {
 	cfg := cme00Config(t)
+	up := false
 	for name, want := range map[string]*ControllerT1{
-		"0/0/0": {Controller: "0/0/0", Description: "T1 Tie to TDM Core", CableLength: "short 110", Framing: "esf", LineCode: "b8zs", ClockSource: "line", PRITimeslots: "1-4,24"},
-		"0/0/1": {Controller: "0/0/1", CableLength: "short 110", Framing: "esf", LineCode: "b8zs", ClockSource: "line"},
+		"0/0/0": {Controller: "0/0/0", Description: "T1 Tie to TDM Core", CableLength: "short 110", Framing: "esf", LineCode: "b8zs", ClockSource: "line", PRITimeslots: "1-4,24", Shutdown: &up},
+		"0/0/1": {Controller: "0/0/1", CableLength: "short 110", Framing: "esf", LineCode: "b8zs", ClockSource: "line", Shutdown: &up},
 		"0/0/2": nil,
 	} {
 		got, err := RunningControllerT1(cfg, name)
 		if err != nil {
 			t.Errorf("%s: %v", name, err)
-		} else if (got == nil) != (want == nil) || got != nil && *got != *want {
+		} else if (got == nil) != (want == nil) || got != nil && !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: got %+v, want %+v", name, got, want)
 		}
 	}
@@ -45,6 +46,11 @@ func TestRunningControllerT1Forms(t *testing.T) {
 		" pri-group\n":                             "cannot parse",
 		" clock\n":                                 "cannot parse",
 		" framing\n":                               "cannot parse",
+		" ds0-group 0 timeslots 1\n":               "cannot parse",
+		" ds0-group 0 timeslots 1 type\n":          "cannot parse",
+		" ds0-group x timeslots 1 type none\n":     "cannot parse",
+		" ds0-group 0 timeslots 99 type none\n":    "cannot parse",
+		" ds0-group\n":                             "cannot parse",
 		" cablelength\n":                           "cannot parse",
 		" description\n":                           "cannot parse",
 	} {
@@ -59,7 +65,7 @@ func TestRunningControllerT1Forms(t *testing.T) {
 			}
 			continue
 		}
-		if err != nil || *got != (ControllerT1{Controller: "1/0", CableLength: "long 0db", Framing: "sf", LineCode: "ami", ClockSource: "internal"}) {
+		if err != nil || !reflect.DeepEqual(got, &ControllerT1{Controller: "1/0", CableLength: "long 0db", Framing: "sf", LineCode: "ami", ClockSource: "internal", Shutdown: new(bool)}) {
 			t.Errorf("%q: got %+v, %v", block, got, err)
 		}
 	}
@@ -97,6 +103,54 @@ func TestBuildControllerT1Config(t *testing.T) {
 	for _, name := range []string{"0/0/1", "0/0/2"} {
 		if got, err := BuildControllerT1Clear(cfg, name); err != nil || got != "" {
 			t.Errorf("clearing %s: %q, %v", name, got, err)
+		}
+	}
+}
+
+// The config here is SYNTHETIC.
+func TestControllerT1DS0Groups(t *testing.T) {
+	cfg, err := ParseRunningConfig("controller T1 1/0\n ds0-group 0 timeslots 1 type fxs-loop-start\n ds0-group 1 timeslots 2-3 type e&m-fgd dtmf dnis\n shutdown\n!\n" +
+		"voice-port 1/0:0\n!\nvoice-port 1/0:1\n!\ndial-peer voice 100 pots\n port 1/0:0\n!\nend\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := RunningControllerT1(cfg, "1/0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, second := DS0Group{"1", "fxs-loop-start"}, DS0Group{"2-3", "e&m-fgd dtmf dnis"}
+	if want := map[int]DS0Group{0: first, 1: second}; !reflect.DeepEqual(got.DS0Groups, want) || !*got.Shutdown {
+		t.Fatalf("got %+v", got)
+	}
+	up := false
+	with := func(groups map[int]DS0Group) ControllerT1 {
+		c := *got
+		c.DS0Groups = groups
+		return c
+	}
+	noShut := *got
+	noShut.Shutdown = &up
+	kept := *got
+	kept.Shutdown = nil
+	for name, tc := range map[string]struct {
+		desired   ControllerT1
+		want, err string
+	}{
+		"unchanged":     {desired: *got},
+		"shutdown kept": {desired: kept},
+		"no shutdown":   {desired: noShut, want: "controller T1 1/0\nno shutdown"},
+		"add":           {desired: with(map[int]DS0Group{0: first, 1: second, 2: {"4", "none"}}), want: "controller T1 1/0\nds0-group 2 timeslots 4 type none"},
+		"remove":        {desired: with(map[int]DS0Group{0: first}), want: "controller T1 1/0\nvoice-port 1/0:1\nshutdown\ncontroller T1 1/0\nno ds0-group 1"},
+		"change in use": {desired: with(map[int]DS0Group{0: {"1", "fxs-ground-start"}, 1: second}), want: "controller T1 1/0\nvoice-port 1/0:0\nshutdown\ncontroller T1 1/0\nno ds0-group 0\nds0-group 0 timeslots 1 type fxs-ground-start\ndial-peer voice 100 pots\nport 1/0:0"},
+		"remove in use": {desired: with(map[int]DS0Group{1: second}), err: "dial-peer voice 100 pots still uses voice port 1/0:0"},
+	} {
+		out, err := BuildControllerT1Config(cfg, tc.desired)
+		if tc.err != "" {
+			if err == nil || !strings.Contains(err.Error(), tc.err) {
+				t.Errorf("%s: error = %v, want one with %q", name, err, tc.err)
+			}
+		} else if err != nil || out != tc.want {
+			t.Errorf("%s: got %q, %v, want %q", name, out, err, tc.want)
 		}
 	}
 }

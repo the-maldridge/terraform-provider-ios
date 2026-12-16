@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -33,6 +34,9 @@ type voicePortModel struct {
 	Description    types.String `tfsdk:"description"`
 	ConnectionPLAR types.String `tfsdk:"connection_plar"`
 	Attenuation    types.Int64  `tfsdk:"output_attenuation"`
+	StationName    types.String `tfsdk:"station_id_name"`
+	StationNumber  types.String `tfsdk:"station_id_number"`
+	CallerID       types.Bool   `tfsdk:"caller_id"`
 }
 
 // NewVoicePortResource returns the ios_voice_port resource.
@@ -80,6 +84,22 @@ func (r *voicePortResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 					"That default is not the same for every card, and setting it is an error, since the router does not print it.",
 				Validators: []validator.Int64{between{-6, 14}},
 			},
+			"station_id_name": schema.StringAttribute{
+				Optional:    true,
+				Description: "The name sent as the caller ID of calls from this port (`station-id name`). Omit it for none.",
+				Validators:  []validator.String{stringFunc{desc: "must be plain text", check: validateText}},
+			},
+			"station_id_number": schema.StringAttribute{
+				Optional:    true,
+				Description: "The number sent as the caller ID of calls from this port (`station-id number`). Omit it for none.",
+				Validators:  []validator.String{stringFunc{desc: "must be a phone number", check: validatePLARNumber}},
+			},
+			"caller_id": schema.BoolAttribute{
+				Optional:    true,
+				Computed:    true,
+				Default:     booldefault.StaticBool(false),
+				Description: "Whether the phone on an analog port is sent the caller's number and name (`caller-id enable`). Defaults to false, as on the router.",
+			},
 		},
 	}
 }
@@ -110,7 +130,10 @@ func (r *voicePortResource) write(ctx context.Context, plan tfsdkGetter, state t
 	if diags.HasError() {
 		return diags
 	}
-	desired := client.VoicePort{Port: m.Port.ValueString(), Description: m.Description.ValueString(), ConnectionPLAR: m.ConnectionPLAR.ValueString()}
+	desired := client.VoicePort{
+		Port: m.Port.ValueString(), Description: m.Description.ValueString(), ConnectionPLAR: m.ConnectionPLAR.ValueString(),
+		StationName: m.StationName.ValueString(), StationNumber: m.StationNumber.ValueString(), CallerID: m.CallerID.ValueBool(),
+	}
 	if !m.Attenuation.IsNull() {
 		desired.OutputAttenuation = strconv.FormatInt(m.Attenuation.ValueInt64(), 10)
 	}
@@ -175,6 +198,9 @@ func (r *voicePortResource) Read(ctx context.Context, req resource.ReadRequest, 
 		Port:           types.StringValue(p.Port),
 		Description:    stringOrNull(p.Description),
 		ConnectionPLAR: stringOrNull(p.ConnectionPLAR),
+		StationName:    stringOrNull(p.StationName),
+		StationNumber:  stringOrNull(p.StationNumber),
+		CallerID:       types.BoolValue(p.CallerID),
 	}
 	// RunningVoicePort has checked that it is a number.
 	if n, err := strconv.ParseInt(p.OutputAttenuation, 10, 64); err == nil {

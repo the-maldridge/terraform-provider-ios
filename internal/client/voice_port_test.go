@@ -31,8 +31,8 @@ func TestRunningVoicePortForms(t *testing.T) {
 		err   string
 	}{
 		"all": {
-			block: "voice-port 1/0/1\n cptone GB\n description Front  door\n connection plar 25\n output attenuation -3\n shutdown\n",
-			want:  VoicePort{Port: "1/0/1", Description: "Front  door", ConnectionPLAR: "25", OutputAttenuation: "-3"},
+			block: "voice-port 1/0/1\n cptone GB\n description Front  door\n station-id name FRONT  DOOR\n station-id number 25\n caller-id enable\n connection plar 25\n output attenuation -3\n shutdown\n",
+			want:  VoicePort{Port: "1/0/1", Description: "Front  door", ConnectionPLAR: "25", OutputAttenuation: "-3", StationName: "FRONT  DOOR", StationNumber: "25", CallerID: true},
 		},
 		"header cut":      {block: "voice-po\n", err: `"voice-po"`},
 		"description cut": {block: "voice-port 1/0/1\n description\n", err: `"description"`},
@@ -40,6 +40,8 @@ func TestRunningVoicePortForms(t *testing.T) {
 		"plar cut":        {block: "voice-port 1/0/1\n connection plar\n", err: `"connection plar"`},
 		"attenuation cut": {block: "voice-port 1/0/1\n output attenuation\n", err: `"output attenuation"`},
 		"attenuation odd": {block: "voice-port 1/0/1\n output attenuation x\n", err: `"output attenuation x"`},
+		"station cut":     {block: "voice-port 1/0/1\n station-id name\n", err: `"station-id name"`},
+		"caller-id odd":   {block: "voice-port 1/0/1\n caller-id enable type 2\n", err: "more than"},
 		"trunk":           {block: "voice-port 1/0/1\n connection trunk 25\n", err: "only"},
 		"opx":             {block: "voice-port 1/0/1\n connection plar opx 25\n", err: "only"},
 	} {
@@ -69,13 +71,15 @@ func TestBuildVoicePortConfig(t *testing.T) {
 		current, desired VoicePort
 		want             string
 	}{
-		"nothing":   {bare, bare, ""},
-		"unchanged": {full, full, ""},
-		"set":       {bare, full, "voice-port 1/0/1\ndescription Front door\nconnection plar 25"},
-		"change":    {full, VoicePort{Port: "1/0/1", Description: "Front door", ConnectionPLAR: "26"}, "voice-port 1/0/1\nconnection plar 26"},
-		"attenuate": {bare, VoicePort{Port: "1/0/1", OutputAttenuation: "0"}, "voice-port 1/0/1\noutput attenuation 0"},
-		"default":   {VoicePort{Port: "1/0/1", OutputAttenuation: "0"}, bare, "voice-port 1/0/1\nno output attenuation"},
-		"clear":     {full, bare, "voice-port 1/0/1\nno description\nno connection plar 25"},
+		"nothing":      {bare, bare, ""},
+		"unchanged":    {full, full, ""},
+		"set":          {bare, full, "voice-port 1/0/1\ndescription Front door\nconnection plar 25"},
+		"change":       {full, VoicePort{Port: "1/0/1", Description: "Front door", ConnectionPLAR: "26"}, "voice-port 1/0/1\nconnection plar 26"},
+		"attenuate":    {bare, VoicePort{Port: "1/0/1", OutputAttenuation: "0"}, "voice-port 1/0/1\noutput attenuation 0"},
+		"default":      {VoicePort{Port: "1/0/1", OutputAttenuation: "0"}, bare, "voice-port 1/0/1\nno output attenuation"},
+		"clear":        {full, bare, "voice-port 1/0/1\nno description\nno connection plar 25"},
+		"caller ID":    {bare, VoicePort{Port: "1/0/1", StationName: "FRONT DOOR", StationNumber: "25", CallerID: true}, "voice-port 1/0/1\nstation-id name FRONT DOOR\nstation-id number 25\ncaller-id enable"},
+		"no caller ID": {VoicePort{Port: "1/0/1", StationName: "A", StationNumber: "25", CallerID: true}, bare, "voice-port 1/0/1\nno station-id name\nno station-id number\nno caller-id enable"},
 	} {
 		if got := BuildVoicePortConfig(tc.current, tc.desired); got != tc.want {
 			t.Errorf("%s: got %q, want %q", name, got, tc.want)

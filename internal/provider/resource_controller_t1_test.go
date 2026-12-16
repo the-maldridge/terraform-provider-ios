@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // emulateTrunk makes f treat T1 controllers, their PRIs and what uses
@@ -33,7 +35,7 @@ func emulateTrunk(f *fakeRouter) {
 		// that take two.
 		key := func(line string) string {
 			w := strings.Fields(strings.TrimPrefix(strings.TrimSpace(line), "no "))
-			if slices.Contains([]string{"isdn", "clock", "ip"}, w[0]) {
+			if slices.Contains([]string{"isdn", "clock", "ip", "ds0-group"}, w[0]) {
 				return w[0] + " " + w[1]
 			}
 			return w[0]
@@ -55,6 +57,26 @@ func emulateTrunk(f *fakeRouter) {
 				if key(lines[i]) == key(line) {
 					at, has = i, true
 				}
+			}
+			if isT1 && strings.HasPrefix(key(line), "ds0-group ") {
+				w := strings.Fields(strings.TrimPrefix(line, "no "))
+				port := "voice-port " + ctl + ":" + w[1]
+				if !strings.HasPrefix(line, "no ") {
+					lines = slices.Insert(lines, at, " "+line)
+					lines = slices.Insert(lines, slices.Index(lines, "end"), port, "!")
+					continue
+				}
+				ps, pe := block(port)
+				lines = slices.Delete(lines, ps, pe+1)
+				start, end = block(in)
+				for i := start + 1; i < end; i++ {
+					if key(lines[i]) == key(line) {
+						lines = slices.Delete(lines, i, i+1)
+						break
+					}
+				}
+				lines = slices.DeleteFunc(lines, func(l string) bool { return l == " port "+ctl+":"+w[1] })
+				continue
 			}
 			if isT1 && key(line) == "pri-group" {
 				iface, port := newBlock(ctl)
@@ -154,6 +176,44 @@ func TestControllerT1Resource(t *testing.T) {
 
 	_, diags = ts.tryApply(typ, nil, map[string]any{"controller": "0/0/2"})
 	wantError(t, "missing controller", diags, "has no controller T1 0/0/2")
+}
+
+func TestControllerT1DS0Resource(t *testing.T) {
+	const typ = "ios_controller_t1"
+	f := cme00Router(t)
+	emulateTrunk(f)
+	before := f.shows["show running-config"]
+	ts := newTestServer(t, f)
+	groupType := tftypes.Object{AttributeTypes: map[string]tftypes.Type{"timeslots": tftypes.String, "type": tftypes.String}}
+	group := func(slots, kind string) tftypes.Value {
+		return tftypes.NewValue(groupType, map[string]tftypes.Value{
+			"timeslots": tftypes.NewValue(tftypes.String, slots), "type": tftypes.NewValue(tftypes.String, kind),
+		})
+	}
+	config := func(shutdown bool, groups map[string]tftypes.Value) map[string]any {
+		return map[string]any{"controller": "0/0/1", "ds0_groups": groups, "shutdown": shutdown}
+	}
+
+	state := ts.apply(typ, nil, config(true, map[string]tftypes.Value{"0": group("1", "fxs-loop-start"), "1": group("2", "fxs-loop-start")}))
+	state = ts.apply(typ, state, config(false, map[string]tftypes.Value{"0": group("1", "fxs-ground-start")}))
+	ts.refresh(typ, state)
+	got := ts.read(typ, "0/0/1")
+	var groups map[string]tftypes.Value
+	if err := got["ds0_groups"].As(&groups); err != nil || len(groups) != 1 {
+		t.Errorf("ds0_groups = %v, %v", got["ds0_groups"], err)
+	}
+	wantAttrs(t, "updated", got, map[string]any{"shutdown": false})
+	ts.apply(typ, state, nil)
+	if want := []string{
+		"controller T1 0/0/1\nshutdown\nds0-group 0 timeslots 1 type fxs-loop-start\nds0-group 1 timeslots 2 type fxs-loop-start",
+		"controller T1 0/0/1\nno shutdown\nvoice-port 0/0/1:0\nshutdown\ncontroller T1 0/0/1\nno ds0-group 0\nvoice-port 0/0/1:1\nshutdown\ncontroller T1 0/0/1\nno ds0-group 1\nds0-group 0 timeslots 1 type fxs-ground-start",
+		"controller T1 0/0/1\nvoice-port 0/0/1:0\nshutdown\ncontroller T1 0/0/1\nno ds0-group 0",
+	}; !slices.Equal(f.config, want) {
+		t.Errorf("sent %q", f.config)
+	}
+	if f.shows["show running-config"] != before {
+		t.Error("the rest of the running config changed")
+	}
 }
 
 func TestISDNInterfaceResource(t *testing.T) {

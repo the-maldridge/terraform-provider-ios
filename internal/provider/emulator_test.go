@@ -33,7 +33,7 @@ func emulateBlocks(f *fakeRouter, keyword string) {
 		if w[0] == "no" || w[0] == "default" {
 			w = w[1:]
 		}
-		if slices.Contains([]string{"session", "rule", "translate", "translation-profile"}, w[0]) {
+		if slices.Contains([]string{"session", "rule", "translate", "translation-profile", "station-id"}, w[0]) {
 			return w[0] + " " + w[1]
 		}
 		if w[0] == "codec" && len(w) > 2 && w[1] == "preference" {

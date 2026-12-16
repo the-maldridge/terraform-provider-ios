@@ -34,3 +34,5 @@
 - `ios_dial_peer_pots` and `ios_dial_peer_voip`: `translation_profile_incoming`, `translation_profile_outgoing` and `huntstop`; `ios_dial_peer_voip`: `voice_class_codec`.
 - `ios_voice_service_voip`: `fax_protocol`. `ios_voice_port`: `output_attenuation`.
 - `ios_enable_secret` resource, which also removes a readable `enable password`.
+- `ios_controller_t1` takes DS0 groups (`ds0_groups`) and `shutdown`.
+- `ios_voice_port` takes `station_id_name`, `station_id_number` and `caller_id`.

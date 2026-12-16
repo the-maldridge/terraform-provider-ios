@@ -18,6 +18,12 @@ type VoicePort struct {
 	// OutputAttenuation is in dB, as IOS prints it. "0" is a setting: some
 	// cards have another default, which is not printed.
 	OutputAttenuation string
+	// StationName and StationNumber are "station-id name" and
+	// "station-id number": the caller ID of calls from the port.
+	StationName, StationNumber string
+	// CallerID is "caller-id enable": an analog phone is sent the
+	// caller's number and name.
+	CallerID bool
 }
 
 // RunningVoicePort returns the voice port named port, or nil when there
@@ -52,6 +58,31 @@ func RunningVoicePort(cfg Lines, port string) (*VoicePort, error) {
 			return nil, halfRead(attenuation.Text)
 		}
 		p.OutputAttenuation = f[2]
+	}
+	for _, s := range []struct {
+		keyword string
+		value   *string
+	}{{"station-id name", &p.StationName}, {"station-id number", &p.StationNumber}} {
+		l, err := block.Children.One(s.keyword)
+		if err != nil {
+			return nil, err
+		}
+		if l != nil {
+			if *s.value = l.After(2); *s.value == "" {
+				return nil, halfRead(l.Text)
+			}
+		}
+	}
+	callerID, err := block.Children.One("caller-id enable")
+	if err != nil {
+		return nil, err
+	}
+	if callerID != nil {
+		// Options would be lost by writing the plain line.
+		if len(callerID.Fields()) != 2 {
+			return nil, fmt.Errorf("ios: voice-port %s has %q, which is more than this provider supports", port, callerID.Text)
+		}
+		p.CallerID = true
 	}
 	connection, err := block.Children.One("connection")
 	if err != nil || connection == nil {
@@ -92,6 +123,25 @@ func BuildVoicePortConfig(current, desired VoicePort) string {
 			lines = append(lines, "no output attenuation")
 		} else {
 			lines = append(lines, "output attenuation "+desired.OutputAttenuation)
+		}
+	}
+	for _, s := range []struct{ keyword, from, to string }{
+		{"station-id name", current.StationName, desired.StationName},
+		{"station-id number", current.StationNumber, desired.StationNumber},
+	} {
+		switch {
+		case s.from == s.to:
+		case s.to == "":
+			lines = append(lines, "no "+s.keyword)
+		default:
+			lines = append(lines, s.keyword+" "+s.to)
+		}
+	}
+	if current.CallerID != desired.CallerID {
+		if desired.CallerID {
+			lines = append(lines, "caller-id enable")
+		} else {
+			lines = append(lines, "no caller-id enable")
 		}
 	}
 	if len(lines) == 0 {
