@@ -470,10 +470,10 @@ VERIFY:
     before afterwards. A new `service timestamps` line replaces the old
     one; off shows as `no service timestamps debug uptime`. `no scheduler
     allocate` shows as just that: it is off, not a default. cme00 refuses
-    `scheduler allocate 4000 1000` although Cisco documentation allows
-    it, so the provider leaves the range to the router.
-    VERIFY: changing the scheduler values (no second pair the router
-    takes is known), the range of the token timeout, which is from Cisco
+    `scheduler allocate 4000 1000`: its `?` gives 20000 to 60000 and 1000
+    to 8000, narrower than Cisco documentation, so the provider checks
+    the widest range and leaves the rest to the router.
+    VERIFY: changing the scheduler values, the range of the token timeout, which is from Cisco
     documentation, and turning `service password-encryption` off.
 
 ## 4. Hardware requests

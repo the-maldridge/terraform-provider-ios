@@ -44,7 +44,7 @@ func (r *schedulerResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 	resp.Schema = schema.Schema{
 		Description: "Manages how the router divides its processor between traffic and everything else (`scheduler allocate`). " +
 			"There is one per router, so declare this resource once. Destroying it turns the allocation off (`no scheduler allocate`), which is not what routers come with: theirs is often 20000 and 1000. " +
-			"Which values the router takes depends on the release; one it does not take is an error, and changes nothing.",
+			"Which values a router takes depends on the model and release: `scheduler allocate ?` in configuration mode lists them. One it does not take is an error, and changes nothing.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
@@ -53,13 +53,13 @@ func (r *schedulerResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			},
 			"interrupt_time": schema.Int64Attribute{
 				Required:    true,
-				Description: "How many microseconds the router may spend on traffic in one go, such as 20000.",
-				Validators:  []validator.Int64{positive{}},
+				Description: "How many microseconds the router may spend on traffic in one go, up to 60000. A 2811 with IOS 15.1 takes 20000 and more, others take less: at least 400.",
+				Validators:  []validator.Int64{between{400, 60000}},
 			},
 			"process_time": schema.Int64Attribute{
 				Required:    true,
-				Description: "How many microseconds its processes get after that at least, such as 1000. **With too few, the router hardly answers when there is much traffic.**",
-				Validators:  []validator.Int64{positive{}},
+				Description: "How many microseconds its processes get after that at least, up to 8000. A 2811 with IOS 15.1 takes 1000 and more, others take less: at least 100. **With too few, the router hardly answers when there is much traffic.**",
+				Validators:  []validator.Int64{between{100, 8000}},
 			},
 		},
 	}

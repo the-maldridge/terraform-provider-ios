@@ -98,8 +98,8 @@ func TestServicesValidation(t *testing.T) {
 		{"ios_services", map[string]any{"timestamps_log": "datetime  msec"}, "must be written as"},
 		{"ios_services", map[string]any{"timestamps_log": "uptime msec"}, "must be uptime, none"},
 		{"ios_services", map[string]any{"timestamps_log": ""}, "must be uptime, none"},
-		{"ios_scheduler", map[string]any{"interrupt_time": 0, "process_time": 1000}, "must be 1 or more"},
-		{"ios_scheduler", map[string]any{"interrupt_time": 20000, "process_time": 0}, "must be 1 or more"},
+		{"ios_scheduler", map[string]any{"interrupt_time": 399, "process_time": 1000}, "must be from 400 to 60000"},
+		{"ios_scheduler", map[string]any{"interrupt_time": 20000, "process_time": 8001}, "must be from 100 to 8000"},
 		{"ios_pki_token", map[string]any{"token": "default", "removal_timeout": 481}, "must be from 0 to 480"},
 		{"ios_pki_token", map[string]any{"token": "a b", "removal_timeout": 0}, "must be the name of a token"},
 	} {
