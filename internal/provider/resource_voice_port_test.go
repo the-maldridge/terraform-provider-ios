@@ -120,3 +120,16 @@ func TestLineNames(t *testing.T) {
 		}
 	}
 }
+
+// A D channel without "isdn incoming-voice" reads as "none", and "none"
+// plans no line into being.
+func TestISDNNoIncomingVoice(t *testing.T) {
+	const typ = "ios_isdn_interface"
+	f := &fakeRouter{shows: map[string]string{"show running-config": "!\nisdn switch-type primary-ni\n!\ninterface Serial0/0/0:23\n no ip address\n isdn switch-type primary-ni\n!\nend\n"}}
+	ts := newTestServer(t, f)
+	wantAttrs(t, "read", ts.read(typ, "Serial0/0/0:23"), map[string]any{"incoming_voice": "none"})
+	ts.apply(typ, nil, map[string]any{"interface": "Serial0/0/0:23", "incoming_voice": "none", "protocol_emulate": "user", "cdp": true})
+	if len(f.config) != 0 {
+		t.Errorf("adopting sent %q", f.config)
+	}
+}

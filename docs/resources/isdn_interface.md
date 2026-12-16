@@ -49,7 +49,7 @@ resource "ios_isdn_interface" "pbx" {
 - `calling_name` (Boolean) Whether the caller's name is sent along (`isdn supp-service name calling`).
 - `cdp` (Boolean) Whether CDP runs on the interface. Defaults to false.
 - `description` (String) A description. Omit it for none.
-- `incoming_voice` (String) How incoming voice calls are handled: `voice`, or `modem` to send them to the modems. Defaults to `voice`.
+- `incoming_voice` (String) How incoming voice calls are handled: `voice`, `modem` to send them to the modems, or `none` for no `isdn incoming-voice` line, as on a D channel that takes data calls. Defaults to `voice`.
 - `negotiate_bchan` (Boolean) Whether the router takes another B channel than the one it asked for (`isdn negotiate-bchan`). One with options, such as `resend-setup`, is an error.
 - `number_maps` (List of String) The numbering plan and type given to numbers (`isdn map address`), each as IOS shows it after `address`, such as `.* plan isdn type national`, in the router's order. Omit it for none.
 - `outgoing_connected_number` (Boolean) Whether the connected number is sent; false is `no isdn outgoing ie connected-number`.

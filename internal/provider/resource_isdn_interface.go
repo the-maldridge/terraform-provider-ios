@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"regexp"
@@ -30,6 +31,9 @@ var (
 type isdnInterfaceResource struct {
 	cfg *Config
 }
+
+// noIncomingVoice is incoming_voice of a D channel without the line.
+const noIncomingVoice = "none"
 
 type isdnInterfaceModel struct {
 	ID            types.String `tfsdk:"id"`
@@ -92,13 +96,14 @@ func (r *isdnInterfaceResource) Schema(_ context.Context, _ resource.SchemaReque
 				Validators: []validator.String{stringFunc{desc: "must be an ISDN switch type", check: validateSwitchType}},
 			},
 			"incoming_voice": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Default:     stringdefault.StaticString(client.DefaultIncomingVoice),
-				Description: "How incoming voice calls are handled: `voice`, or `modem` to send them to the modems. Defaults to `voice`.",
+				Optional: true,
+				Computed: true,
+				Default:  stringdefault.StaticString(client.DefaultIncomingVoice),
+				Description: "How incoming voice calls are handled: `voice`, `modem` to send them to the modems, or `none` for no `isdn incoming-voice` line, " +
+					"as on a D channel that takes data calls. Defaults to `voice`.",
 				Validators: []validator.String{stringFunc{desc: "must be voice or modem", check: func(s string) error {
-					if s != "voice" && s != "modem" {
-						return fmt.Errorf("%q must be voice or modem", s)
+					if s != "voice" && s != "modem" && s != noIncomingVoice {
+						return fmt.Errorf("%q must be voice, modem or none", s)
 					}
 					return nil
 				}}},
@@ -203,7 +208,7 @@ func isdnInterfaceState(i client.ISDNInterface) isdnInterfaceModel {
 		ID:            types.StringValue(i.Interface),
 		Interface:     types.StringValue(i.Interface),
 		SwitchType:    stringOrNull(i.SwitchType),
-		IncomingVoice: stringOrNull(i.IncomingVoice),
+		IncomingVoice: types.StringValue(cmp.Or(i.IncomingVoice, noIncomingVoice)),
 		CDP:           types.BoolValue(i.CDP),
 		Description:   stringOrNull(i.Description),
 		Emulate:       types.StringValue(i.Emulate),
@@ -226,7 +231,7 @@ func (r *isdnInterfaceResource) write(ctx context.Context, plan tfsdkGetter, sta
 	desired := client.ISDNInterface{
 		Interface:     m.Interface.ValueString(),
 		SwitchType:    m.SwitchType.ValueString(),
-		IncomingVoice: m.IncomingVoice.ValueString(),
+		IncomingVoice: strings.TrimPrefix(m.IncomingVoice.ValueString(), noIncomingVoice),
 		CDP:           m.CDP.ValueBool(),
 		Description:   m.Description.ValueString(),
 		Emulate:       m.Emulate.ValueString(),
