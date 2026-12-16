@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/the-maldridge/bowden/transcript"
 )
 
 // The exchange is SYNTHETIC: IOS prints no prompt while it reads a
@@ -16,11 +18,12 @@ func TestSendBanner(t *testing.T) {
 		cmd("# Keep out", "", ""),
 		cmd("", "", ""),
 		cmd("rtr1#", "", ""),
+		[]transcript.Event{w("why\x16?\n"), r("why?\r\n")},
 		cmd("~", "", "rtr1(config)#"),
 		cmd("end", "", "rtr1#"),
 		logout(),
 	), func(t *testing.T, ctx context.Context, cl *Client) {
-		change := BuildBannerConfig("motd", "", "# Keep out\n\nrtr1#\n")
+		change := BuildBannerConfig("motd", "", "# Keep out\n\nrtr1#\nwhy?\n")
 		if _, err := cl.SendConfig(ctx, change); err != nil {
 			t.Fatal(err)
 		}

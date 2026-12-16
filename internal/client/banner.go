@@ -84,7 +84,7 @@ func (cl *Client) sendBanner(ctx context.Context, kind, text string) error {
 		return fmt.Errorf("the router rejected \"banner %s\": %s", kind, m.Text)
 	}
 	for _, line := range append(strings.Split(strings.TrimSuffix(text, "\n"), "\n"), delim) {
-		if err := ch.SendLine(ctx, line); err != nil {
+		if err := cl.typeLine(ctx, ch, line); err != nil {
 			// Control-C gives up on the banner (VERIFY), lest what is
 			// typed next becomes part of it.
 			_ = ch.Write(context.WithoutCancel(ctx), []byte{3})
@@ -92,5 +92,20 @@ func (cl *Client) sendBanner(ctx context.Context, kind, text string) error {
 		}
 	}
 	_, err = cl.s.WaitPrompt(ctx)
+	return err
+}
+
+// typeLine types a line of a banner and waits for its echo. IOS takes "?"
+// for a call for help and drops it, even here, unless control-V comes
+// first; the echo does not show the control-V.
+func (cl *Client) typeLine(ctx context.Context, ch *channel.Channel, line string) error {
+	if !strings.Contains(line, "?") {
+		return ch.SendLine(ctx, line)
+	}
+	ch.Discard()
+	if err := ch.Write(ctx, []byte(strings.ReplaceAll(line, "?", "\x16?")+cl.newline())); err != nil {
+		return err
+	}
+	_, err := ch.Expect(ctx, channel.Contains(regexp.QuoteMeta(line)))
 	return err
 }

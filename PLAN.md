@@ -157,9 +157,14 @@ when it is at its default, which would make a `Default` needed.
 
 ### Banners
 
-Typing a banner is tested only against a synthetic exchange. VERIFY:
-that IOS echoes each line while it reads the text, an empty one
-included; that the text reads back as typed; that control-C gives up.
+Verified on sneakynet-tandem (15.0) over SSH, 2026-12-16: a login banner
+was created, replaced and removed; IOS echoes each line while it reads
+the text, an empty one included; blank lines, indentation, "!" and "end"
+lines read back as typed. A typed "?" is dropped unless control-V comes
+first, which the echo does not show.
+
+VERIFY: that control-C gives up on a banner half typed; typing one over
+the console.
 
 ### Lockout risk
 
