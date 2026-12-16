@@ -16,3 +16,10 @@ resource "ios_dial_peer_voip" "greeting" {
   outbound_service    = "greeting"
   session_target      = "loopback:rtp"
 }
+
+# Incoming calls to 551 and 552 get their own codec.
+resource "ios_dial_peer_voip" "inbound" {
+  tag                    = 100
+  incoming_called_number = "55[12]"
+  codec                  = "g711alaw"
+}

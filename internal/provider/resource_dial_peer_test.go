@@ -49,7 +49,8 @@ func TestDialPeerPOTSResource(t *testing.T) {
 	}
 
 	state := ts.apply(typ, nil, map[string]any{"tag": 2150, "destination_pattern": "2150", "port": "1/0/0", "description": "Work shop"})
-	state = ts.apply(typ, state, map[string]any{"tag": 2150, "destination_pattern": "215.", "port": "1/0/0", "forward_digits": "2", "direct_inward_dial": true})
+	state = ts.apply(typ, state, map[string]any{"tag": 2150, "destination_pattern": "215.", "port": "1/0/0", "forward_digits": "2", "direct_inward_dial": true, "incoming_called_number": "21.."})
+	wantAttrs(t, "incoming", ts.refresh(typ, state), map[string]any{"incoming_called_number": "21.."})
 	wantAttrs(t, "updated", ts.read(typ, "2150"), map[string]any{
 		"description": nil, "destination_pattern": "215.", "port": "1/0/0", "forward_digits": "2", "direct_inward_dial": true,
 	})
@@ -59,8 +60,8 @@ func TestDialPeerPOTSResource(t *testing.T) {
 	ts.apply(typ, state, nil)
 	if want := []string{
 		"dial-peer voice 2150 pots\ndescription Work shop\ndestination-pattern 2150\nport 1/0/0",
-		"dial-peer voice 2150 pots\nno description Work shop\ndestination-pattern 215.\nforward-digits 2\ndirect-inward-dial",
-		"dial-peer voice 2150 pots\ndefault forward-digits",
+		"dial-peer voice 2150 pots\nno description Work shop\ndestination-pattern 215.\nincoming called-number 21..\nforward-digits 2\ndirect-inward-dial",
+		"dial-peer voice 2150 pots\nno incoming called-number 21..\ndefault forward-digits",
 		"no dial-peer voice 2150 pots",
 	}; !slices.Equal(f.config, want) {
 		t.Errorf("sent %q, want %q", f.config, want)

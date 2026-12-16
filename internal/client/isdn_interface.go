@@ -27,6 +27,18 @@ type ISDNInterface struct {
 	// "isdn negotiate-bchan". RunningISDNInterface always sets them; nil in
 	// a desired ISDNInterface leaves the setting.
 	CallingName, NegotiateB *bool
+	// SendAlerting is "isdn send-alerting".
+	SendAlerting *bool
+	// DisplayIE and ConnectedNumber are whether the display and the
+	// connected number information elements are sent. Both are, unless a
+	// "no isdn outgoing ..." line says otherwise (VERIFY for every switch
+	// type). As with CallingName, they and SendAlerting are always set
+	// when read, and nil leaves them in a desired ISDNInterface.
+	DisplayIE, ConnectedNumber *bool
+	// NumberMaps are what follows "isdn map address", in the router's
+	// order: ".* plan isdn type national". Never nil when read; nil in a
+	// desired ISDNInterface leaves them, and empty removes them.
+	NumberMaps []string
 }
 
 // The values of "isdn protocol-emulate". A PRI is the user side unless
@@ -90,7 +102,7 @@ func RunningISDNInterface(cfg Lines, name string) (*ISDNInterface, error) {
 	for _, s := range []struct {
 		line string
 		into **bool
-	}{{callingNameLine, &i.CallingName}, {negotiateBLine, &i.NegotiateB}} {
+	}{{callingNameLine, &i.CallingName}, {negotiateBLine, &i.NegotiateB}, {sendAlertingLine, &i.SendAlerting}} {
 		l, err := block.Children.One(s.line)
 		if err != nil {
 			return nil, err
@@ -103,12 +115,40 @@ func RunningISDNInterface(cfg Lines, name string) (*ISDNInterface, error) {
 		on := l != nil
 		*s.into = &on
 	}
+	for _, s := range []struct {
+		line string
+		into **bool
+	}{{displayIELine, &i.DisplayIE}, {connectedNumberLine, &i.ConnectedNumber}} {
+		l, err := block.Children.One("no " + s.line)
+		if err != nil {
+			return nil, err
+		}
+		sent := l == nil
+		*s.into = &sent
+	}
+	maps, err := block.Children.Find(numberMapLine)
+	if err != nil {
+		return nil, err
+	}
+	i.NumberMaps = []string{}
+	for _, l := range maps {
+		// An address alone says nothing about it.
+		if len(l.Fields()) < 5 {
+			return nil, halfRead(l.Text)
+		}
+		i.NumberMaps = append(i.NumberMaps, l.After(3))
+	}
 	return i, nil
 }
 
 const (
 	callingNameLine = "isdn supp-service name calling"
 	negotiateBLine  = "isdn negotiate-bchan"
+
+	sendAlertingLine    = "isdn send-alerting"
+	displayIELine       = "isdn outgoing display-ie"
+	connectedNumberLine = "isdn outgoing ie connected-number"
+	numberMapLine       = "isdn map address"
 )
 
 // BuildISDNInterfaceConfig returns the configuration that takes the
@@ -138,14 +178,39 @@ func BuildISDNInterfaceConfig(current, desired ISDNInterface) string {
 	for _, s := range []struct {
 		line     string
 		from, to *bool
-	}{{callingNameLine, current.CallingName, desired.CallingName}, {negotiateBLine, current.NegotiateB, desired.NegotiateB}} {
-		on := s.from != nil && *s.from
+		// def is what a new PRI has.
+		def bool
+	}{
+		{callingNameLine, current.CallingName, desired.CallingName, false},
+		{negotiateBLine, current.NegotiateB, desired.NegotiateB, false},
+		{sendAlertingLine, current.SendAlerting, desired.SendAlerting, false},
+		{displayIELine, current.DisplayIE, desired.DisplayIE, true},
+		{connectedNumberLine, current.ConnectedNumber, desired.ConnectedNumber, true},
+	} {
+		on := s.def
+		if s.from != nil {
+			on = *s.from
+		}
 		switch {
 		case s.to == nil || *s.to == on:
 		case *s.to:
 			lines = append(lines, s.line)
 		default:
 			lines = append(lines, "no "+s.line)
+		}
+	}
+	if desired.NumberMaps != nil {
+		// The router keeps them in the order they came, so everything
+		// from the first difference on is made again.
+		same := 0
+		for same < len(current.NumberMaps) && same < len(desired.NumberMaps) && current.NumberMaps[same] == desired.NumberMaps[same] {
+			same++
+		}
+		for _, m := range current.NumberMaps[same:] {
+			lines = append(lines, "no "+numberMapLine+" "+m)
+		}
+		for _, m := range desired.NumberMaps[same:] {
+			lines = append(lines, numberMapLine+" "+m)
 		}
 	}
 	if current.CDP != desired.CDP {
@@ -173,8 +238,9 @@ func BuildISDNInterfaceClear(cfg Lines, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	off := false
+	off, on := false, true
 	return BuildISDNInterfaceConfig(*current, ISDNInterface{
 		Interface: name, SwitchType: global, IncomingVoice: DefaultIncomingVoice, Emulate: EmulateUser, CallingName: &off, NegotiateB: &off,
+		SendAlerting: &off, DisplayIE: &on, ConnectedNumber: &on, NumberMaps: []string{},
 	}), nil
 }

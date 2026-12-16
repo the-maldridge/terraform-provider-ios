@@ -31,6 +31,7 @@ type dialPeerPOTSModel struct {
 	Tag                types.Int64  `tfsdk:"tag"`
 	Description        types.String `tfsdk:"description"`
 	DestinationPattern types.String `tfsdk:"destination_pattern"`
+	IncomingCalled     types.String `tfsdk:"incoming_called_number"`
 	Port               types.String `tfsdk:"port"`
 	ForwardDigits      types.String `tfsdk:"forward_digits"`
 	DirectInwardDial   types.Bool   `tfsdk:"direct_inward_dial"`
@@ -109,16 +110,17 @@ func (r *dialPeerPOTSResource) write(ctx context.Context, plan tfsdkGetter, stat
 		return diags
 	}
 	p := client.DialPeer{
-		Tag:                int(m.Tag.ValueInt64()),
-		Kind:               client.DialPeerPOTS,
-		Description:        m.Description.ValueString(),
-		DestinationPattern: m.DestinationPattern.ValueString(),
-		TranslationIn:      m.TranslationIn.ValueString(),
-		TranslationOut:     m.TranslationOut.ValueString(),
-		Huntstop:           m.Huntstop.ValueBool(),
-		Port:               m.Port.ValueString(),
-		ForwardDigits:      m.ForwardDigits.ValueString(),
-		DirectInwardDial:   m.DirectInwardDial.ValueBool(),
+		Tag:                  int(m.Tag.ValueInt64()),
+		Kind:                 client.DialPeerPOTS,
+		Description:          m.Description.ValueString(),
+		DestinationPattern:   m.DestinationPattern.ValueString(),
+		IncomingCalledNumber: m.IncomingCalled.ValueString(),
+		TranslationIn:        m.TranslationIn.ValueString(),
+		TranslationOut:       m.TranslationOut.ValueString(),
+		Huntstop:             m.Huntstop.ValueBool(),
+		Port:                 m.Port.ValueString(),
+		ForwardDigits:        m.ForwardDigits.ValueString(),
+		DirectInwardDial:     m.DirectInwardDial.ValueBool(),
 	}
 	if err := writeDialPeer(ctx, r.cfg, p); err != nil {
 		diags.AddError("Error writing dial peer", err.Error())
@@ -157,6 +159,7 @@ func (r *dialPeerPOTSResource) Read(ctx context.Context, req resource.ReadReques
 		Tag:                types.Int64Value(int64(p.Tag)),
 		Description:        stringOrNull(p.Description),
 		DestinationPattern: stringOrNull(p.DestinationPattern),
+		IncomingCalled:     stringOrNull(p.IncomingCalledNumber),
 		TranslationIn:      stringOrNull(p.TranslationIn),
 		TranslationOut:     stringOrNull(p.TranslationOut),
 		Huntstop:           types.BoolValue(p.Huntstop),

@@ -28,6 +28,12 @@ resource "ios_isdn_interface" "pbx" {
   switch_type      = "primary-ni"
   protocol_emulate = "network"
   calling_name     = true
+  send_alerting    = true
+  number_maps      = [".* plan isdn type national"]
+
+  # A PBX that cannot take these.
+  outgoing_display_ie       = false
+  outgoing_connected_number = false
 }
 ```
 
@@ -45,7 +51,11 @@ resource "ios_isdn_interface" "pbx" {
 - `description` (String) A description. Omit it for none.
 - `incoming_voice` (String) How incoming voice calls are handled: `voice`, or `modem` to send them to the modems. Defaults to `voice`.
 - `negotiate_bchan` (Boolean) Whether the router takes another B channel than the one it asked for (`isdn negotiate-bchan`). One with options, such as `resend-setup`, is an error. When omitted, it stays as the router has it.
+- `number_maps` (List of String) The numbering plan and type given to numbers (`isdn map address`), each as IOS shows it after `address`, such as `.* plan isdn type national`, in the router's order. An empty list removes them all. When omitted, they stay as the router has them.
+- `outgoing_connected_number` (Boolean) Whether the connected number is sent; false is `no isdn outgoing ie connected-number`. When omitted, it stays as the router has it.
+- `outgoing_display_ie` (Boolean) Whether the display information element is sent; false is `no isdn outgoing display-ie`. When omitted, it stays as the router has it.
 - `protocol_emulate` (String) The side of the line the router plays (`isdn protocol-emulate`): `user`, as towards a carrier and the router's default, or `network`, as towards a PBX. One end of the line must be each, or no calls pass. When omitted, it stays as the router has it.
+- `send_alerting` (Boolean) Whether the caller is told that the phone rings before the call is answered (`isdn send-alerting`). When omitted, it stays as the router has it.
 - `switch_type` (String) The switch type, such as `primary-ni`. A new PRI starts with the one of `ios_isdn_switch_type`, but does not follow it later. When omitted, it stays as the router has it.
 
 ### Read-Only

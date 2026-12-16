@@ -35,6 +35,10 @@ func emulateTrunk(f *fakeRouter) {
 		// that take two.
 		key := func(line string) string {
 			w := strings.Fields(strings.TrimPrefix(strings.TrimSpace(line), "no "))
+			// There are several maps, and several things go out.
+			if len(w) > 1 && w[0] == "isdn" && (w[1] == "map" || w[1] == "outgoing") {
+				return strings.Join(w, " ")
+			}
 			if slices.Contains([]string{"isdn", "clock", "ip", "ds0-group"}, w[0]) {
 				return w[0] + " " + w[1]
 			}
@@ -113,7 +117,7 @@ func emulateTrunk(f *fakeRouter) {
 			if line == "framing sf" {
 				line = "framing SF"
 			}
-			if (!strings.HasPrefix(line, "no ") || line == "no cdp enable") && !slices.Contains(hidden, line) {
+			if (!strings.HasPrefix(line, "no ") || line == "no cdp enable" || strings.HasPrefix(line, "no isdn outgoing")) && !strings.HasPrefix(line, "isdn outgoing") && !slices.Contains(hidden, line) {
 				lines = slices.Insert(lines, at, " "+line)
 			}
 		}
@@ -221,7 +225,8 @@ func TestISDNInterfaceResource(t *testing.T) {
 	f := cme00Router(t)
 	emulateTrunk(f)
 	ts := newTestServer(t, f)
-	initial := map[string]any{"id": name, "interface": name, "switch_type": "primary-ni", "incoming_voice": "voice", "cdp": false, "protocol_emulate": "user", "calling_name": false, "negotiate_bchan": false, "description": nil}
+	initial := map[string]any{"id": name, "interface": name, "switch_type": "primary-ni", "incoming_voice": "voice", "cdp": false, "protocol_emulate": "user", "calling_name": false, "negotiate_bchan": false, "description": nil,
+		"send_alerting": false, "outgoing_display_ie": true, "outgoing_connected_number": true}
 	wantAttrs(t, "imported", ts.read(typ, name), initial)
 	if got := ts.read(typ, "Serial0/0/1:23"); got != nil {
 		t.Errorf("Serial0/0/1:23 = %v, want none", got)
@@ -236,14 +241,17 @@ func TestISDNInterfaceResource(t *testing.T) {
 	}
 	wantAttrs(t, "adopted", ts.attrs(ts.resourceType(typ), state), initial)
 	state = ts.apply(typ, state, map[string]any{"interface": name, "switch_type": "primary-5ess", "incoming_voice": "modem", "cdp": true,
-		"protocol_emulate": "network", "calling_name": true, "negotiate_bchan": true, "description": "To a PBX"})
+		"protocol_emulate": "network", "calling_name": true, "negotiate_bchan": true, "description": "To a PBX",
+		"send_alerting": true, "outgoing_display_ie": false, "outgoing_connected_number": false,
+		"number_maps": []tftypes.Value{tftypes.NewValue(tftypes.String, ".* plan isdn type national")}})
 	wantAttrs(t, "changed", ts.refresh(typ, state), map[string]any{"switch_type": "primary-5ess", "incoming_voice": "modem", "cdp": true,
-		"protocol_emulate": "network", "calling_name": true, "negotiate_bchan": true, "description": "To a PBX"})
+		"protocol_emulate": "network", "calling_name": true, "negotiate_bchan": true, "description": "To a PBX",
+		"send_alerting": true, "outgoing_display_ie": false, "outgoing_connected_number": false})
 	ts.apply(typ, state, nil)
 	wantAttrs(t, "cleared", ts.read(typ, name), initial)
 	if want := []string{
-		"interface Serial0/0/0:23\ndescription To a PBX\nisdn switch-type primary-5ess\nisdn incoming-voice modem\nisdn protocol-emulate network\nisdn supp-service name calling\nisdn negotiate-bchan\ncdp enable",
-		"interface Serial0/0/0:23\nno description\nisdn switch-type primary-ni\nisdn incoming-voice voice\nisdn protocol-emulate user\nno isdn supp-service name calling\nno isdn negotiate-bchan\nno cdp enable",
+		"interface Serial0/0/0:23\ndescription To a PBX\nisdn switch-type primary-5ess\nisdn incoming-voice modem\nisdn protocol-emulate network\nisdn supp-service name calling\nisdn negotiate-bchan\nisdn send-alerting\nno isdn outgoing display-ie\nno isdn outgoing ie connected-number\nisdn map address .* plan isdn type national\ncdp enable",
+		"interface Serial0/0/0:23\nno description\nisdn switch-type primary-ni\nisdn incoming-voice voice\nisdn protocol-emulate user\nno isdn supp-service name calling\nno isdn negotiate-bchan\nno isdn send-alerting\nisdn outgoing display-ie\nisdn outgoing ie connected-number\nno isdn map address .* plan isdn type national\nno cdp enable",
 	}; !slices.Equal(f.config, want) {
 		t.Errorf("sent %q, want %q", f.config, want)
 	}

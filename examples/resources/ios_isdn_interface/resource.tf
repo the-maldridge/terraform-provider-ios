@@ -10,4 +10,10 @@ resource "ios_isdn_interface" "pbx" {
   switch_type      = "primary-ni"
   protocol_emulate = "network"
   calling_name     = true
+  send_alerting    = true
+  number_maps      = [".* plan isdn type national"]
+
+  # A PBX that cannot take these.
+  outgoing_display_ie       = false
+  outgoing_connected_number = false
 }

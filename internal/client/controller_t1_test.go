@@ -159,7 +159,8 @@ func TestControllerT1DS0Groups(t *testing.T) {
 func TestISDNInterface(t *testing.T) {
 	got, err := RunningISDNInterface(cme00Config(t), "Serial0/0/0:23")
 	on, off := true, false
-	if want := (&ISDNInterface{Interface: "Serial0/0/0:23", SwitchType: "primary-ni", IncomingVoice: "voice", Emulate: "user", CallingName: &off, NegotiateB: &off}); err != nil || !reflect.DeepEqual(got, want) {
+	if want := (&ISDNInterface{Interface: "Serial0/0/0:23", SwitchType: "primary-ni", IncomingVoice: "voice", Emulate: "user", CallingName: &off, NegotiateB: &off,
+		SendAlerting: &off, DisplayIE: &on, ConnectedNumber: &on, NumberMaps: []string{}}); err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("cme00: %+v, %v, want %+v", got, err, want)
 	}
 	const name = "Serial1/0:23"
@@ -167,8 +168,11 @@ func TestISDNInterface(t *testing.T) {
 		" isdn switch-type primary-5ess\n isdn incoming-voice modem\n":               "interface Serial1/0:23\nisdn switch-type primary-ni\nisdn incoming-voice voice\nno cdp enable",
 		" isdn switch-type primary-ni\n no cdp enable\n":                             "interface Serial1/0:23\nisdn incoming-voice voice",
 		" isdn switch-type primary-ni\n isdn incoming-voice voice\n no cdp enable\n": "",
-		" description To a  PBX\n isdn switch-type primary-ni\n isdn protocol-emulate network\n isdn incoming-voice voice\n isdn supp-service name calling\n isdn negotiate-bchan\n no cdp enable\n": "interface Serial1/0:23\nno description\n" +
-			"isdn protocol-emulate user\nno isdn supp-service name calling\nno isdn negotiate-bchan",
+		" description To a  PBX\n isdn switch-type primary-ni\n isdn protocol-emulate network\n isdn incoming-voice voice\n isdn supp-service name calling\n isdn negotiate-bchan\n isdn send-alerting\n no isdn outgoing display-ie\n no isdn outgoing ie connected-number \n isdn map address .* plan isdn type national\n no cdp enable\n": "interface Serial1/0:23\nno description\n" +
+			"isdn protocol-emulate user\nno isdn supp-service name calling\nno isdn negotiate-bchan\nno isdn send-alerting\nisdn outgoing display-ie\nisdn outgoing ie connected-number\nno isdn map address .* plan isdn type national",
+		" isdn map address .*\n":               "error",
+		" isdn map\n":                          "error",
+		" no isdn outgoing ie\n":               "error",
 		" isdn negotiate-bchan resend-setup\n": "error",
 		" isdn protocol-emulate\n":             "error",
 		" isdn protocol-emulate netw\n":        "error",
@@ -195,6 +199,14 @@ func TestISDNInterface(t *testing.T) {
 		if got, err := BuildISDNInterfaceClear(cfg, "Serial1/1:23"); err != nil || got != "" {
 			t.Errorf("missing interface: %q, %v", got, err)
 		}
+	}
+	maps := func(m ...string) ISDNInterface { return ISDNInterface{Interface: name, NumberMaps: m} }
+	a, b, c := "1.* plan isdn type national", "2.* plan isdn type local", "3.* transparent"
+	if got, want := BuildISDNInterfaceConfig(maps(a, b), maps(a, c, b)), "interface Serial1/0:23\nno isdn map address "+b+"\nisdn map address "+c+"\nisdn map address "+b; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if got := BuildISDNInterfaceConfig(maps(a), maps()); got != "" {
+		t.Errorf("maps left to the router: %q", got)
 	}
 	// What is left to the router is not touched.
 	set := ISDNInterface{Interface: name, Description: "PBX", Emulate: "network", CallingName: &on, NegotiateB: &on}

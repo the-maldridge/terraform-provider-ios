@@ -45,6 +45,12 @@ func dialPeerAttributes() map[string]schema.Attribute {
 				"Omit it for a dial peer that only takes incoming calls.",
 			Validators: []validator.String{stringFunc{desc: "must be a destination pattern", check: validatePattern}},
 		},
+		"incoming_called_number": schema.StringAttribute{
+			Optional: true,
+			Description: "The called numbers whose incoming calls this dial peer takes (`incoming called-number`), written like `destination_pattern`. " +
+				"Omit it for none.",
+			Validators: []validator.String{stringFunc{desc: "must be a destination pattern", check: validatePattern}},
+		},
 		"translation_profile_incoming": schema.StringAttribute{
 			Optional:    true,
 			Description: "The name of an `ios_voice_translation_profile` for calls that come in here. Omit it for none.",

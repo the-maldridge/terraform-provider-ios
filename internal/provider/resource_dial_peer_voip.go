@@ -32,6 +32,7 @@ type dialPeerVoIPModel struct {
 	Tag                types.Int64  `tfsdk:"tag"`
 	Description        types.String `tfsdk:"description"`
 	DestinationPattern types.String `tfsdk:"destination_pattern"`
+	IncomingCalled     types.String `tfsdk:"incoming_called_number"`
 	OutboundService    types.String `tfsdk:"outbound_service"`
 	SessionProtocol    types.String `tfsdk:"session_protocol"`
 	SessionTarget      types.String `tfsdk:"session_target"`
@@ -118,18 +119,19 @@ func (r *dialPeerVoIPResource) write(ctx context.Context, plan tfsdkGetter, stat
 		return diags
 	}
 	p := client.DialPeer{
-		Tag:                int(m.Tag.ValueInt64()),
-		Kind:               client.DialPeerVoIP,
-		Description:        m.Description.ValueString(),
-		DestinationPattern: m.DestinationPattern.ValueString(),
-		TranslationIn:      m.TranslationIn.ValueString(),
-		TranslationOut:     m.TranslationOut.ValueString(),
-		Huntstop:           m.Huntstop.ValueBool(),
-		OutboundService:    m.OutboundService.ValueString(),
-		SessionProtocol:    m.SessionProtocol.ValueString(),
-		SessionTarget:      m.SessionTarget.ValueString(),
-		Codec:              m.Codec.ValueString(),
-		NoVAD:              !m.VAD.ValueBool(),
+		Tag:                  int(m.Tag.ValueInt64()),
+		Kind:                 client.DialPeerVoIP,
+		Description:          m.Description.ValueString(),
+		DestinationPattern:   m.DestinationPattern.ValueString(),
+		IncomingCalledNumber: m.IncomingCalled.ValueString(),
+		TranslationIn:        m.TranslationIn.ValueString(),
+		TranslationOut:       m.TranslationOut.ValueString(),
+		Huntstop:             m.Huntstop.ValueBool(),
+		OutboundService:      m.OutboundService.ValueString(),
+		SessionProtocol:      m.SessionProtocol.ValueString(),
+		SessionTarget:        m.SessionTarget.ValueString(),
+		Codec:                m.Codec.ValueString(),
+		NoVAD:                !m.VAD.ValueBool(),
 	}
 	if !m.CodecClass.IsNull() {
 		p.CodecClass = strconv.FormatInt(m.CodecClass.ValueInt64(), 10)
@@ -171,6 +173,7 @@ func (r *dialPeerVoIPResource) Read(ctx context.Context, req resource.ReadReques
 		Tag:                types.Int64Value(int64(p.Tag)),
 		Description:        stringOrNull(p.Description),
 		DestinationPattern: stringOrNull(p.DestinationPattern),
+		IncomingCalled:     stringOrNull(p.IncomingCalledNumber),
 		TranslationIn:      stringOrNull(p.TranslationIn),
 		TranslationOut:     stringOrNull(p.TranslationOut),
 		Huntstop:           types.BoolValue(p.Huntstop),

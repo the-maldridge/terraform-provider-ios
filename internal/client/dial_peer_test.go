@@ -74,7 +74,7 @@ func TestRunningDialPeerForms(t *testing.T) {
 	}{
 		"other settings": {
 			block: "dial-peer voice 5 voip\n preference 1\n service in\n service out out-bound\n incoming called-number .\n dtmf-relay rtp-nte\n",
-			want:  DialPeer{Tag: 5, Kind: "voip", OutboundService: "out"},
+			want:  DialPeer{Tag: 5, Kind: "voip", OutboundService: "out", IncomingCalledNumber: "."},
 		},
 		"incoming service only": {block: "dial-peer voice 5 voip\n service in\n", want: DialPeer{Tag: 5, Kind: "voip"}},
 		"another kind":          {block: "dial-peer voice 5 mmoip\n", want: DialPeer{Tag: 5, Kind: "mmoip"}},
@@ -161,6 +161,26 @@ func TestBuildDialPeerDelete(t *testing.T) {
 	} {
 		if got, err := BuildDialPeerDelete(cfg, tc.tag, tc.kind); err != nil || got != tc.want {
 			t.Errorf("%d %s: %q, %v, want %q", tc.tag, tc.kind, got, err, tc.want)
+		}
+	}
+}
+
+// The config here is SYNTHETIC.
+func TestDialPeerIncomingCalledNumber(t *testing.T) {
+	cfg, err := ParseRunningConfig("dial-peer voice 1 voip\n incoming called-number 55[12]\n!\ndial-peer voice 2 pots\n incoming called-number .\n!\nend\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for tag, want := range map[int]string{1: "55[12]", 2: "."} {
+		p, err := RunningDialPeer(cfg, tag)
+		if err != nil || p.IncomingCalledNumber != want {
+			t.Fatalf("%d: %+v, %v", tag, p, err)
+		}
+		gone := *p
+		gone.IncomingCalledNumber = ""
+		out, err := BuildDialPeerConfig(p, gone)
+		if line := "\nno incoming called-number " + want; err != nil || !strings.HasSuffix(out, line) {
+			t.Errorf("%d: %q, %v", tag, out, err)
 		}
 	}
 }

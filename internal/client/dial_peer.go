@@ -20,6 +20,9 @@ type DialPeer struct {
 
 	Description        string
 	DestinationPattern string
+	// IncomingCalledNumber is the pattern of the called numbers whose
+	// incoming calls this dial peer takes.
+	IncomingCalledNumber string
 	// TranslationIn and TranslationOut are the names of translation
 	// profiles.
 	TranslationIn, TranslationOut string
@@ -52,6 +55,7 @@ var dialPeerWords = []struct {
 	value         func(*DialPeer) *string
 }{
 	{"destination-pattern", "", func(p *DialPeer) *string { return &p.DestinationPattern }},
+	{"incoming called-number", "", func(p *DialPeer) *string { return &p.IncomingCalledNumber }},
 	{"translation-profile incoming", "", func(p *DialPeer) *string { return &p.TranslationIn }},
 	{"translation-profile outgoing", "", func(p *DialPeer) *string { return &p.TranslationOut }},
 	{"port", DialPeerPOTS, func(p *DialPeer) *string { return &p.Port }},

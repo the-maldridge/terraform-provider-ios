@@ -4,13 +4,16 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -39,6 +42,10 @@ type isdnInterfaceModel struct {
 	Emulate       types.String `tfsdk:"protocol_emulate"`
 	CallingName   types.Bool   `tfsdk:"calling_name"`
 	NegotiateB    types.Bool   `tfsdk:"negotiate_bchan"`
+	SendAlerting  types.Bool   `tfsdk:"send_alerting"`
+	DisplayIE     types.Bool   `tfsdk:"outgoing_display_ie"`
+	Connected     types.Bool   `tfsdk:"outgoing_connected_number"`
+	NumberMaps    types.List   `tfsdk:"number_maps"`
 }
 
 // NewISDNInterfaceResource returns the ios_isdn_interface resource.
@@ -110,8 +117,20 @@ func (r *isdnInterfaceResource) Schema(_ context.Context, _ resource.SchemaReque
 			},
 			"protocol_emulate": choice("The side of the line the router plays (`isdn protocol-emulate`): `user`, as towards a carrier and the router's default, or `network`, as towards a PBX. "+
 				"One end of the line must be each, or no calls pass. When omitted, it stays as the router has it.", client.EmulateUser, client.EmulateNetwork),
-			"calling_name":    flag("Whether the caller's name is sent along (`isdn supp-service name calling`)."),
-			"negotiate_bchan": flag("Whether the router takes another B channel than the one it asked for (`isdn negotiate-bchan`). One with options, such as `resend-setup`, is an error."),
+			"calling_name":              flag("Whether the caller's name is sent along (`isdn supp-service name calling`)."),
+			"negotiate_bchan":           flag("Whether the router takes another B channel than the one it asked for (`isdn negotiate-bchan`). One with options, such as `resend-setup`, is an error."),
+			"send_alerting":             flag("Whether the caller is told that the phone rings before the call is answered (`isdn send-alerting`)."),
+			"outgoing_display_ie":       flag("Whether the display information element is sent; false is `no isdn outgoing display-ie`."),
+			"outgoing_connected_number": flag("Whether the connected number is sent; false is `no isdn outgoing ie connected-number`."),
+			"number_maps": schema.ListAttribute{
+				Optional:    true,
+				Computed:    true,
+				ElementType: types.StringType,
+				Description: "The numbering plan and type given to numbers (`isdn map address`), each as IOS shows it after `address`, " +
+					"such as `.* plan isdn type national`, in the router's order. An empty list removes them all. When omitted, they stay as the router has them.",
+				PlanModifiers: []planmodifier.List{listplanmodifier.UseStateForUnknown()},
+				Validators:    []validator.List{numberMapList{}},
+			},
 		},
 	}
 }
@@ -141,6 +160,45 @@ func validateISDNInterface(s string) error {
 	return nil
 }
 
+func stringList(s []string) types.List {
+	values := make([]attr.Value, len(s))
+	for i, v := range s {
+		values[i] = types.StringValue(v)
+	}
+	return types.ListValueMust(types.StringType, values)
+}
+
+// numberMapList checks the entries of number_maps.
+type numberMapList struct{}
+
+func (numberMapList) Description(context.Context) string {
+	return "each entry must be an address and what it is mapped to"
+}
+
+func (v numberMapList) MarkdownDescription(ctx context.Context) string { return v.Description(ctx) }
+
+func (numberMapList) ValidateList(_ context.Context, req validator.ListRequest, resp *validator.ListResponse) {
+	for i, e := range req.ConfigValue.Elements() {
+		s, ok := e.(types.String)
+		if !ok || s.IsUnknown() {
+			continue
+		}
+		if err := validateNumberMap(s.ValueString()); err != nil {
+			resp.Diagnostics.AddAttributeError(req.Path.AtListIndex(i), "Invalid number map", err.Error())
+		}
+	}
+}
+
+func validateNumberMap(s string) error {
+	if err := validateText(s); err != nil {
+		return err
+	}
+	if len(strings.Fields(s)) < 2 {
+		return fmt.Errorf("%q must be an address and what it is mapped to, such as \".* plan isdn type national\"", s)
+	}
+	return nil
+}
+
 func isdnInterfaceState(i client.ISDNInterface) isdnInterfaceModel {
 	return isdnInterfaceModel{
 		ID:            types.StringValue(i.Interface),
@@ -152,6 +210,10 @@ func isdnInterfaceState(i client.ISDNInterface) isdnInterfaceModel {
 		Emulate:       types.StringValue(i.Emulate),
 		CallingName:   types.BoolPointerValue(i.CallingName),
 		NegotiateB:    types.BoolPointerValue(i.NegotiateB),
+		SendAlerting:  types.BoolPointerValue(i.SendAlerting),
+		DisplayIE:     types.BoolPointerValue(i.DisplayIE),
+		Connected:     types.BoolPointerValue(i.ConnectedNumber),
+		NumberMaps:    stringList(i.NumberMaps),
 	}
 }
 
@@ -171,6 +233,18 @@ func (r *isdnInterfaceResource) write(ctx context.Context, plan tfsdkGetter, sta
 		Emulate:       m.Emulate.ValueString(),
 		CallingName:   boolOrNil(m.CallingName),
 		NegotiateB:    boolOrNil(m.NegotiateB),
+
+		SendAlerting:    boolOrNil(m.SendAlerting),
+		DisplayIE:       boolOrNil(m.DisplayIE),
+		ConnectedNumber: boolOrNil(m.Connected),
+	}
+	if !m.NumberMaps.IsUnknown() && !m.NumberMaps.IsNull() {
+		// Not nil even when empty, which leaves them alone.
+		desired.NumberMaps = []string{}
+		diags.Append(m.NumberMaps.ElementsAs(ctx, &desired.NumberMaps, false)...)
+		if diags.HasError() {
+			return diags
+		}
 	}
 	err := useRouter(ctx, r.cfg, func(cl *session) error {
 		return cl.converge(ctx, "interface "+desired.Interface, func(cfg client.Lines) (string, error) {
