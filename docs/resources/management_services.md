@@ -4,14 +4,14 @@ page_title: "ios_management_services Resource - terraform-provider-ios"
 subcategory: ""
 description: |-
   Manages the SSH settings of the router and its SCP and web servers. There is one per router, so declare this resource once. A setting that is left out stays as the router has it. Nothing here turns SSH off: the provider logs in over it.
-  Destroying it changes nothing on the router, and says so in a warning: the defaults of IOS are less safe than most configurations, with SSH version 1 allowed.
+  Destroying it removes the settings below: SSH returns to the defaults of IOS, which allow version 1, and the SCP and web servers are turned off.
 ---
 
 # ios_management_services (Resource)
 
 Manages the SSH settings of the router and its SCP and web servers. There is one per router, so declare this resource once. **A setting that is left out stays as the router has it.** Nothing here turns SSH off: the provider logs in over it.
 
-Destroying it changes nothing on the router, and says so in a warning: the defaults of IOS are less safe than most configurations, with SSH version 1 allowed.
+**Destroying it removes the settings below**: SSH returns to the defaults of IOS, which allow version 1, and the SCP and web servers are turned off.
 
 ## Example Usage
 

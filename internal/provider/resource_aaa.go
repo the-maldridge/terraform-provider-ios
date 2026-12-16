@@ -78,7 +78,7 @@ func (r *aaaResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 			"Servers and their groups, accounting and the other kinds of lists are left as they are.\n\n" +
 			lockoutText + "\n\n" +
 			"A list a line uses cannot be removed: change the line first, in an apply of its own. " +
-			"Destroying the resource changes nothing on the router, and says so in a warning: without AAA, lines fall back to settings this provider does not manage.",
+			"**Destroying the resource turns AAA off** (`no aaa new-model`), which removes every list. Lines then log in as their own settings say, which can lock you out.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
@@ -266,9 +266,18 @@ func (r *aaaResource) Read(ctx context.Context, _ resource.ReadRequest, resp *re
 	resp.Diagnostics.Append(resp.State.Set(ctx, m)...)
 }
 
-// Delete leaves the router as it is: "no aaa new-model" takes every list
-// along and changes how every line logs in.
-func (r *aaaResource) Delete(_ context.Context, _ resource.DeleteRequest, resp *resource.DeleteResponse) {
-	resp.Diagnostics.AddWarning("AAA stays as it is",
-		"Terraform no longer manages AAA on the router, but it did not change it: turning it off could lock everyone out.")
+// Delete turns AAA off.
+func (r *aaaResource) Delete(ctx context.Context, _ resource.DeleteRequest, resp *resource.DeleteResponse) {
+	err := useRouter(ctx, r.cfg, func(cl *session) error {
+		return cl.converge(ctx, "AAA", func(cfg client.Lines) (string, error) {
+			current, err := client.RunningAAA(cfg)
+			if err != nil {
+				return "", err
+			}
+			return client.BuildAAADelete(current), nil
+		})
+	})
+	if err != nil {
+		resp.Diagnostics.AddError("Error turning AAA off", err.Error())
+	}
 }

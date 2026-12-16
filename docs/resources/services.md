@@ -4,14 +4,14 @@ page_title: "ios_services Resource - terraform-provider-ios"
 subcategory: ""
 description: |-
   Manages the general services of the router (service): whether it hides passwords in its configuration, and the time in front of its messages; and whether it follows source routes. There is one per router, so declare this resource once. A setting that is left out stays as the router has it, and so do the other services. The exception is ip_source_route, which the resource owns: left out, it is off.
-  Destroying it turns source routing off and leaves the rest as it is, and says so in a warning.
+  Destroying it removes all the settings below from the router.
 ---
 
 # ios_services (Resource)
 
 Manages the general services of the router (`service`): whether it hides passwords in its configuration, and the time in front of its messages; and whether it follows source routes. There is one per router, so declare this resource once. **A setting that is left out stays as the router has it**, and so do the other services. The exception is `ip_source_route`, which the resource owns: left out, it is off.
 
-Destroying it turns source routing off and leaves the rest as it is, and says so in a warning.
+**Destroying it removes all the settings below** from the router.
 
 ## Example Usage
 

@@ -3,10 +3,9 @@ package provider
 import (
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
-
-	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 )
 
 // Hashes of made-up secrets.
@@ -83,9 +82,9 @@ func TestUserOwnAccount(t *testing.T) {
 		state := ts.apply(typ, nil, map[string]any{"name": name, "privilege": 15})
 		_, diags := ts.tryApply(typ, state, map[string]any{"name": name, "privilege": 14})
 		wantError(t, "lowered", diags, "could lock the provider out")
-		_, diags = ts.tryApply(typ, state, nil)
-		wantError(t, "removed", diags, "would lock the provider out")
 		wantSent(t, f)
+		ts.apply(typ, state, nil)
+		wantSent(t, f, "no username "+name)
 	}
 }
 
@@ -122,11 +121,19 @@ func TestManagementServicesResource(t *testing.T) {
 	}
 	state = ts.apply(typ, state, map[string]any{"ssh_timeout": 90})
 	wantAttrs(t, "changed", ts.refresh(typ, state), map[string]any{"ssh_timeout": 90, "ssh_version": 2, "scp_server": true})
-	_, diags := ts.tryApply(typ, state, nil)
-	if len(diags) != 1 || diags[0].Severity != tfprotov6.DiagnosticSeverityWarning {
-		t.Errorf("destroy: %v, want one warning", diags)
-	}
 	wantSent(t, f, "ip ssh time-out 90")
+	// "no X" takes the line that sets X away.
+	f.onConfig = func(input string) {
+		for _, line := range strings.Split(input, "\n") {
+			gone := strings.TrimPrefix(line, "no ")
+			lines := strings.Split(f.shows["show running-config"], "\n")
+			lines = slices.DeleteFunc(lines, func(l string) bool { return l == gone || strings.HasPrefix(l, gone+" ") })
+			f.shows["show running-config"] = strings.Join(lines, "\n")
+		}
+	}
+	f.config = nil
+	ts.apply(typ, state, nil)
+	wantSent(t, f, "no ip ssh version\nno ip ssh time-out\nno ip ssh authentication-retries\nno ip scp server enable")
 }
 
 func TestUserValidators(t *testing.T) {

@@ -72,7 +72,7 @@ func (r *managementServicesResource) Schema(_ context.Context, _ resource.Schema
 			"There is one per router, so declare this resource once. " +
 			"**A setting that is left out stays as the router has it.** " +
 			"Nothing here turns SSH off: the provider logs in over it.\n\n" +
-			"Destroying it changes nothing on the router, and says so in a warning: the defaults of IOS are less safe than most configurations, with SSH version 1 allowed.",
+			"**Destroying it removes the settings below**: SSH returns to the defaults of IOS, which allow version 1, and the SCP and web servers are turned off.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
@@ -215,9 +215,18 @@ func (r *managementServicesResource) Read(ctx context.Context, _ resource.ReadRe
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
 
-// Delete leaves the router as it is: every setting always has a value,
-// and the defaults allow SSH version 1.
-func (r *managementServicesResource) Delete(_ context.Context, _ resource.DeleteRequest, resp *resource.DeleteResponse) {
-	resp.Diagnostics.AddWarning("The management services stay as they are",
-		"Terraform no longer manages the SSH settings and the SCP and web servers of the router, but it did not change them.")
+// Delete returns SSH to its defaults and turns the servers off.
+func (r *managementServicesResource) Delete(ctx context.Context, _ resource.DeleteRequest, resp *resource.DeleteResponse) {
+	err := useRouter(ctx, r.cfg, func(cl *session) error {
+		return cl.converge(ctx, "the management services", func(cfg client.Lines) (string, error) {
+			current, err := client.RunningManagementServices(cfg)
+			if err != nil {
+				return "", err
+			}
+			return client.BuildManagementServicesDelete(current), nil
+		})
+	})
+	if err != nil {
+		resp.Diagnostics.AddError("Error removing the management services", err.Error())
+	}
 }

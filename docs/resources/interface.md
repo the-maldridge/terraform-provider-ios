@@ -4,14 +4,14 @@ page_title: "ios_interface Resource - terraform-provider-ios"
 subcategory: ""
 description: |-
   Manages the settings of an interface of the router. A loopback that is not there is created, and destroying the resource removes a loopback, with every setting it has. Other interfaces must already be there: this does not create VLAN interfaces or subinterfaces. Creating this resource takes over such an interface, and destroying it clears the settings below and shuts the interface down. Settings this resource does not have are left as they are.
-  The address the provider connects to is protected: taking it off its interface, changing it or shutting that interface down is an error, and so is destroying the resource. The same goes for an unnumbered interface that uses that address. Use terraform state rm to stop managing that interface. The provider cannot tell when it reaches the router through another interface than the one with that address.
+  The address the provider connects to is protected: taking it off its interface, changing it or shutting that interface down is an error. Destroying the resource does not check this, and can cut the provider off. The same goes for an unnumbered interface that uses that address. Use terraform state rm to stop managing that interface. The provider cannot tell when it reaches the router through another interface than the one with that address.
 ---
 
 # ios_interface (Resource)
 
 Manages the settings of an interface of the router. A loopback that is not there is created, and destroying the resource removes a loopback, with every setting it has. Other interfaces must already be there: this does not create VLAN interfaces or subinterfaces. Creating this resource takes over such an interface, and destroying it clears the settings below and shuts the interface down. Settings this resource does not have are left as they are.
 
-**The address the provider connects to is protected**: taking it off its interface, changing it or shutting that interface down is an error, and so is destroying the resource. The same goes for an unnumbered interface that uses that address. Use `terraform state rm` to stop managing that interface. The provider cannot tell when it reaches the router *through* another interface than the one with that address.
+**The address the provider connects to is protected**: taking it off its interface, changing it or shutting that interface down is an error. Destroying the resource does not check this, and can cut the provider off. The same goes for an unnumbered interface that uses that address. Use `terraform state rm` to stop managing that interface. The provider cannot tell when it reaches the router *through* another interface than the one with that address.
 
 ## Example Usage
 
@@ -60,10 +60,10 @@ resource "ios_interface" "voice_loopback" {
 
 - `description` (String) A description. Omit it for none.
 - `duplex` (String) The duplex mode: `auto`, `full` or `half`. `full` and `half` need a fixed `speed`. When omitted, it stays as the router has it. Changing it interrupts the link.
-- `h323_source_address` (String) The address the H.323 gateway sends from (`h323-gateway voip bind srcaddr`), or `none`. When omitted, it stays as the router has it.
+- `h323_source_address` (String) The address the H.323 gateway sends from (`h323-gateway voip bind srcaddr`), or `none`. Defaults to `none`, which removes the line.
 - `ipv4_address` (String) The address and the length of its network, such as `192.0.2.1/24`, `dhcp` to ask a DHCP server for one, `unnumbered Loopback0` to use the address of another interface (`ip unnumbered`), or `none`. When omitted, it stays as the router has it. Secondary addresses are not managed.
 - `nat` (String) The side of address translation the interface is on (`ip nat`): `inside`, `outside` or `none`. See `ios_nat_inside_source`. When omitted, it stays as the router has it.
-- `portfast` (Boolean) Whether a switch port passes traffic as soon as it is up (`spanning-tree portfast`). Only for ports with one host: elsewhere it can make a loop. When omitted, it stays as the router has it.
+- `portfast` (Boolean) Whether a switch port passes traffic as soon as it is up (`spanning-tree portfast`). Only for ports with one host: elsewhere it can make a loop. Defaults to false, which removes the line.
 - `shutdown` (Boolean) Whether the interface is shut down. When omitted, it stays as the router has it.
 - `speed` (String) The speed in Mbit/s: `auto`, `10`, `100` or `1000`. When omitted, it stays as the router has it. Changing it interrupts the link.
 

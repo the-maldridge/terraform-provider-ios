@@ -61,7 +61,7 @@ func (r *servicesResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			"There is one per router, so declare this resource once. " +
 			"**A setting that is left out stays as the router has it**, and so do the other services. " +
 			"The exception is `ip_source_route`, which the resource owns: left out, it is off.\n\n" +
-			"Destroying it turns source routing off and leaves the rest as it is, and says so in a warning.",
+			"**Destroying it removes all the settings below** from the router.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
@@ -179,9 +179,7 @@ func (r *servicesResource) Read(ctx context.Context, _ resource.ReadRequest, res
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
 
-// Delete turns source routing off, which the resource owns. It leaves
-// the rest: without the services the router would show new passwords as
-// they are, and messages without a time.
+// Delete removes every setting of the resource.
 func (r *servicesResource) Delete(ctx context.Context, _ resource.DeleteRequest, resp *resource.DeleteResponse) {
 	off := false
 	err := useRouter(ctx, r.cfg, func(cl *session) error {
@@ -190,13 +188,12 @@ func (r *servicesResource) Delete(ctx context.Context, _ resource.DeleteRequest,
 			if err != nil {
 				return "", err
 			}
-			return client.BuildServicesConfig(current, client.Services{SourceRoute: &off}), nil
+			return client.BuildServicesConfig(current, client.Services{
+				PasswordEncryption: &off, SourceRoute: &off, LogTimestamps: client.NoTimestamps, DebugTimestamps: client.NoTimestamps,
+			}), nil
 		})
 	})
 	if err != nil {
-		resp.Diagnostics.AddError("Error turning source routing off", err.Error())
-		return
+		resp.Diagnostics.AddError("Error removing the services", err.Error())
 	}
-	resp.Diagnostics.AddWarning("The services stay as they are",
-		"Terraform turned source routing off. It no longer manages password encryption and the time stamps of the router, and did not change them.")
 }

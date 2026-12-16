@@ -165,11 +165,11 @@ func TestControllerT1Resource(t *testing.T) {
 	if want := []string{
 		"controller T1 0/0/1\ndescription Spare\nframing sf\nlinecode ami\nclock source internal\npri-group timeslots 1-2,24",
 		"controller T1 0/0/1\nno description\nframing esf\nlinecode b8zs\nclock source line\nvoice-port 0/0/1:23\nshutdown\ncontroller T1 0/0/1\nno pri-group timeslots 1-2,24\npri-group timeslots 1-3,24",
-		"controller T1 0/0/1\nvoice-port 0/0/1:23\nshutdown\ncontroller T1 0/0/1\nno pri-group timeslots 1-3,24",
+		"controller T1 0/0/1\nvoice-port 0/0/1:23\nshutdown\ncontroller T1 0/0/1\nno pri-group timeslots 1-3,24\ncontroller T1 0/0/1\nno cablelength",
 	}; !slices.Equal(f.config, want) {
 		t.Errorf("sent %q, want %q", f.config, want)
 	}
-	if f.shows["show running-config"] != before {
+	if f.shows["show running-config"] != withoutCableLength(before) {
 		t.Error("the rest of the running config changed")
 	}
 
@@ -211,11 +211,11 @@ func TestControllerT1DS0Resource(t *testing.T) {
 	if want := []string{
 		"controller T1 0/0/1\nshutdown\nds0-group 0 timeslots 1 type fxs-loop-start\nds0-group 1 timeslots 2 type fxs-loop-start",
 		"controller T1 0/0/1\nno shutdown\nvoice-port 0/0/1:0\nshutdown\ncontroller T1 0/0/1\nno ds0-group 0\nvoice-port 0/0/1:1\nshutdown\ncontroller T1 0/0/1\nno ds0-group 1\nds0-group 0 timeslots 1 type fxs-ground-start",
-		"controller T1 0/0/1\nvoice-port 0/0/1:0\nshutdown\ncontroller T1 0/0/1\nno ds0-group 0",
+		"controller T1 0/0/1\nvoice-port 0/0/1:0\nshutdown\ncontroller T1 0/0/1\nno ds0-group 0\ncontroller T1 0/0/1\nno cablelength",
 	}; !slices.Equal(f.config, want) {
 		t.Errorf("sent %q", f.config)
 	}
-	if f.shows["show running-config"] != before {
+	if f.shows["show running-config"] != withoutCableLength(before) {
 		t.Error("the rest of the running config changed")
 	}
 }
@@ -280,4 +280,13 @@ func TestTrunkValidators(t *testing.T) {
 			}
 		}
 	}
+}
+
+// withoutCableLength is cfg once the length of controller 0/0/1 is gone.
+func withoutCableLength(cfg string) string {
+	head, tail, found := strings.Cut(cfg, "controller T1 0/0/1")
+	if !found {
+		return cfg
+	}
+	return head + "controller T1 0/0/1" + strings.Replace(tail, " cablelength short 110\n", "", 1)
 }

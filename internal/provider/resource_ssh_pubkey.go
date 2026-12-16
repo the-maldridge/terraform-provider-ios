@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -150,25 +149,6 @@ func (r *sshPubkeyResource) ModifyPlan(ctx context.Context, req resource.ModifyP
 	}
 }
 
-// guardSSHKey is an error when removing the key could lock the provider
-// out.
-func guardSSHKey(cfg *Config, k client.SSHKey) error {
-	if cfg.Password != "" || !strings.EqualFold(k.User, cfg.Username) {
-		return nil
-	}
-	if cfg.SSHAgent {
-		return fmt.Errorf("ios: the provider logs in as %s with a key from the SSH agent, which may be this one; give it a password, or a private_key_file instead of the agent, to remove the key", k.User)
-	}
-	mine, err := client.PrivateKeyHash(cfg.PrivateKeyFile)
-	if err != nil {
-		return fmt.Errorf("ios: cannot tell whether the provider logs in with this key: %w", err)
-	}
-	if mine == k.Hash {
-		return fmt.Errorf("ios: the provider logs in as %s with this key; removing it would lock the provider out", k.User)
-	}
-	return nil
-}
-
 // set adds the key (present) or removes it.
 func (r *sshPubkeyResource) set(ctx context.Context, k client.SSHKey, present bool) error {
 	return useRouter(ctx, r.cfg, func(cl *session) error {
@@ -237,9 +217,6 @@ func (r *sshPubkeyResource) Delete(ctx context.Context, req resource.DeleteReque
 		return
 	}
 	k, err := client.ParseSSHKeyID(id.ValueString())
-	if err == nil {
-		err = guardSSHKey(r.cfg, k)
-	}
 	if err == nil {
 		err = r.set(ctx, k, false)
 	}

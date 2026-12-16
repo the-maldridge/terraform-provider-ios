@@ -86,3 +86,25 @@ func BuildManagementServicesConfig(current, desired ManagementServices) string {
 	service("ip http secure-server", current.HTTPS, desired.HTTPS)
 	return strings.Join(lines, "\n")
 }
+
+// BuildManagementServicesDelete returns the configuration that removes
+// the settings; "" when the router has none. It does not turn SSH off.
+func BuildManagementServicesDelete(current ManagementServices) string {
+	var lines []string
+	for _, s := range []struct {
+		set  bool
+		line string
+	}{
+		{current.SSHVersion != nil, "ip ssh version"},
+		{*current.SSHTimeout != DefaultSSHTimeout, "ip ssh time-out"},
+		{*current.SSHRetries != DefaultSSHRetries, "ip ssh authentication-retries"},
+		{*current.SCP, "ip scp server enable"},
+		{*current.HTTP, "ip http server"},
+		{*current.HTTPS, "ip http secure-server"},
+	} {
+		if s.set {
+			lines = append(lines, "no "+s.line)
+		}
+	}
+	return strings.Join(lines, "\n")
+}

@@ -132,3 +132,16 @@ func BuildAAAConfig(current AAA, desired AAASettings) string {
 	}
 	return strings.Join(append(set, drop...), "\n")
 }
+
+// BuildAAADelete returns the configuration that turns AAA off, which
+// takes every list along; "" when it is off.
+func BuildAAADelete(current AAA) string {
+	if !current.NewModel {
+		return ""
+	}
+	out := "no aaa new-model"
+	if current.Console {
+		out = "no aaa authorization console\n" + out
+	}
+	return out
+}

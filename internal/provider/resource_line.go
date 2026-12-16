@@ -76,7 +76,7 @@ func (r *lineResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			"The line must already be there, with the range as the running config has it. Creating this resource takes it over. " +
 			"**A setting that is left out stays as the router has it**, and so does everything this resource has no setting for, such as access classes and line passwords.\n\n" +
 			lockoutText + "\n\n" +
-			"Destroying it changes nothing on the router, and says so in a warning.",
+			"**Destroying it removes the settings below from the line**, which returns to the defaults of IOS. That can lock you out.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
@@ -339,11 +339,34 @@ func (r *lineResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
 
-// Delete leaves the line as it is: its defaults let in more than most
-// configurations, or nobody.
+// Delete removes the settings of the line; the line itself stays.
 func (r *lineResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	var id types.String
 	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &id)...)
-	resp.Diagnostics.AddWarning("The line stays as it is",
-		fmt.Sprintf("Terraform no longer manages line %s of the router, but it did not change it.", id.ValueString()))
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	// A router may show a default "transport input" again, so the lines
+	// are removed once and not until nothing is left.
+	sent := false
+	err := useRouter(ctx, r.cfg, func(cl *session) error {
+		return cl.converge(ctx, "line "+id.ValueString(), func(cfg client.Lines) (string, error) {
+			if sent {
+				return "", nil
+			}
+			all, err := client.RunningTTYLines(cfg)
+			if err != nil {
+				return "", err
+			}
+			current, err := client.FindTTYLine(all, id.ValueString())
+			if err != nil {
+				return "", err
+			}
+			sent = true
+			return client.BuildTTYLineDelete(current), nil
+		})
+	})
+	if err != nil {
+		resp.Diagnostics.AddError("Error removing line settings", err.Error())
+	}
 }

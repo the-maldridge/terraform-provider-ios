@@ -117,16 +117,16 @@ func TestAAAResource(t *testing.T) {
 		_, diags := ts.tryApply(typ, state, tc.config)
 		wantError(t, what, diags, tc.text)
 	}
-	_, diags := ts.tryApply(typ, state, nil)
-	if len(diags) != 1 || !strings.Contains(diags[0].Summary, "stays as it is") {
-		t.Errorf("destroy: %v", diags)
+	f.config = nil
+	ts.apply(typ, state, nil)
+	if len(f.config) != 1 || !strings.HasSuffix(f.config[0], "no aaa new-model") {
+		t.Errorf("destroy sent %q", f.config)
 	}
-	wantSent(t, f)
 
 	// The console depends on what the terminals do not.
 	f = cme00Router(t)
 	ts = accessServer(t, f, map[string]string{"serial_device": "/dev/ttyS9"})
-	_, diags = ts.tryApply(typ, nil, map[string]any{"authorization_console": false})
+	_, diags := ts.tryApply(typ, nil, map[string]any{"authorization_console": false})
 	wantError(t, "console without authorization", diags, "on line con 0: the provider would get privilege 1")
 	wantSent(t, f)
 	ts.apply(typ, nil, map[string]any{"authentication_login": methods(map[string][]string{"console": {"local"}, "default": {"group tacacs+", "local"}})})
@@ -190,11 +190,12 @@ func TestLineResource(t *testing.T) {
 		_, diags := ts.tryApply(typ, nil, tc.config)
 		wantError(t, what, diags, tc.text)
 	}
-	_, diags := ts.tryApply(typ, vty, nil)
-	if len(diags) != 1 || !strings.Contains(diags[0].Detail, "line vty 0 4") {
-		t.Errorf("destroy: %v", diags)
+	f.config = nil
+	ts.apply(typ, vty, nil)
+	if len(f.config) != 1 || !strings.HasPrefix(f.config[0], "line vty 0 4\nno ") {
+		t.Errorf("destroy sent %q", f.config)
 	}
-	wantSent(t, f)
+	f.config = nil
 	// Over SSH the console's speed may change.
 	ts.apply(typ, nil, map[string]any{"line": "con 0", "speed": 9600})
 	wantSent(t, f, "line con 0\nspeed 9600")
@@ -202,7 +203,7 @@ func TestLineResource(t *testing.T) {
 	// Over the console it may not, but the terminals may be closed.
 	f = cme00Router(t)
 	ts = accessServer(t, f, map[string]string{"serial_device": "/dev/ttyS9"})
-	_, diags = ts.tryApply(typ, nil, map[string]any{"line": "con 0", "speed": 9600})
+	_, diags := ts.tryApply(typ, nil, map[string]any{"line": "con 0", "speed": 9600})
 	wantError(t, "speed on the console", diags, "change it over SSH")
 	wantSent(t, f)
 	ts.apply(typ, nil, map[string]any{"line": "vty 0 4", "transport_input": words("none")})

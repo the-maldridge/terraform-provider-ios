@@ -100,8 +100,8 @@ func TestBuildControllerT1Config(t *testing.T) {
 	if _, err := BuildControllerT1Clear(cfg, "0/0/0"); err == nil || !strings.Contains(err.Error(), "9999") {
 		t.Errorf("clearing a PRI in use: %v", err)
 	}
-	for _, name := range []string{"0/0/1", "0/0/2"} {
-		if got, err := BuildControllerT1Clear(cfg, name); err != nil || got != "" {
+	for name, want := range map[string]string{"0/0/1": "controller T1 0/0/1\nno cablelength", "0/0/2": ""} {
+		if got, err := BuildControllerT1Clear(cfg, name); err != nil || got != want {
 			t.Errorf("clearing %s: %q, %v", name, got, err)
 		}
 	}
@@ -219,4 +219,11 @@ func TestISDNInterface(t *testing.T) {
 	if got := BuildISDNInterfaceConfig(ISDNInterface{IncomingVoice: "voice"}, ISDNInterface{Interface: name, CDP: true}); got != "interface Serial1/0:23\nno isdn incoming-voice voice\ncdp enable" {
 		t.Errorf("got %q", got)
 	}
+}
+
+// A cable length that was set goes with the rest.
+func TestControllerT1ClearCableLength(t *testing.T) {
+	cfg := syntheticConfig(t, "controller T1 1/0\n cablelength short 110\n")
+	got, err := BuildControllerT1Clear(cfg, "1/0")
+	check(t, "clear", got, err, "controller T1 1/0\nno cablelength", "")
 }

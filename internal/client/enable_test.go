@@ -47,17 +47,3 @@ func TestBuildEnableConfig(t *testing.T) {
 		}
 	}
 }
-
-func TestCheckEnableDelete(t *testing.T) {
-	vty := TTYLine{Name: "vty 0 4", PlainLogin: "local"}
-	for name, tc := range map[string]struct {
-		enable    bool
-		privilege int
-		ok        bool
-	}{"lands at 15": {true, 15, true}, "needs it": {true, 1, false}, "has none": {false, 1, true}} {
-		err := CheckEnableDelete(Access{Enable: tc.enable, User: &User{Privilege: tc.privilege}, Lines: []TTYLine{vty}})
-		if (err == nil) != tc.ok {
-			t.Errorf("%s: %v", name, err)
-		}
-	}
-}

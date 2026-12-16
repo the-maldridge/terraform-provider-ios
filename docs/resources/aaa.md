@@ -5,7 +5,7 @@ subcategory: ""
 description: |-
   Manages how the router decides who may log in, and with which privilege (aaa new-model). There is one per router, so declare this resource once. Creating it turns AAA on. ios_line says which list a line uses. Servers and their groups, accounting and the other kinds of lists are left as they are.
   The provider does not lock itself out: before it sends a change it works out whether it could still log in and configure the router, as the user and over the connection (SSH or console) it has now. If not, or if that would be up to a RADIUS or TACACS+ server, the change is an error and nothing is sent. Changes to the other way in are not checked like that, so keep one that works while you change the other. The check is off when the provider cannot tell how it gets in today, such as with a server already.
-  A list a line uses cannot be removed: change the line first, in an apply of its own. Destroying the resource changes nothing on the router, and says so in a warning: without AAA, lines fall back to settings this provider does not manage.
+  A list a line uses cannot be removed: change the line first, in an apply of its own. Destroying the resource turns AAA off (no aaa new-model), which removes every list. Lines then log in as their own settings say, which can lock you out.
 ---
 
 # ios_aaa (Resource)
@@ -14,7 +14,7 @@ Manages how the router decides who may log in, and with which privilege (`aaa ne
 
 **The provider does not lock itself out**: before it sends a change it works out whether it could still log in and configure the router, as the user and over the connection (SSH or console) it has now. If not, or if that would be up to a RADIUS or TACACS+ server, the change is an error and nothing is sent. Changes to the other way in are not checked like that, so keep one that works while you change the other. The check is off when the provider cannot tell how it gets in today, such as with a server already.
 
-A list a line uses cannot be removed: change the line first, in an apply of its own. Destroying the resource changes nothing on the router, and says so in a warning: without AAA, lines fall back to settings this provider does not manage.
+A list a line uses cannot be removed: change the line first, in an apply of its own. **Destroying the resource turns AAA off** (`no aaa new-model`), which removes every list. Lines then log in as their own settings say, which can lock you out.
 
 ## Example Usage
 

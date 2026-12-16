@@ -12,8 +12,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -59,7 +61,7 @@ func (r *interfaceResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			"Other interfaces must already be there: this does not create VLAN interfaces or subinterfaces. " +
 			"Creating this resource takes over such an interface, and destroying it clears the settings below and shuts the interface down. " +
 			"Settings this resource does not have are left as they are.\n\n" +
-			"**The address the provider connects to is protected**: taking it off its interface, changing it or shutting that interface down is an error, and so is destroying the resource. " +
+			"**The address the provider connects to is protected**: taking it off its interface, changing it or shutting that interface down is an error. Destroying the resource does not check this, and can cut the provider off. " +
 			"The same goes for an unnumbered interface that uses that address. " +
 			"Use `terraform state rm` to stop managing that interface. " +
 			"The provider cannot tell when it reaches the router *through* another interface than the one with that address.",
@@ -98,18 +100,18 @@ func (r *interfaceResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			"nat": choice("The side of address translation the interface is on (`ip nat`): `inside`, `outside` or `none`. See `ios_nat_inside_source`. When omitted, it stays as the router has it.",
 				client.NATInside, client.NATOutside, client.NoNAT),
 			"h323_source_address": schema.StringAttribute{
-				Optional:      true,
-				Computed:      true,
-				Description:   "The address the H.323 gateway sends from (`h323-gateway voip bind srcaddr`), or `none`. When omitted, it stays as the router has it.",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-				Validators:    []validator.String{stringFunc{desc: "must be an IPv4 address or none", check: validateH323Source}},
+				Optional:    true,
+				Computed:    true,
+				Description: "The address the H.323 gateway sends from (`h323-gateway voip bind srcaddr`), or `none`. Defaults to `none`, which removes the line.",
+				Default:     stringdefault.StaticString(client.NoAddress),
+				Validators:  []validator.String{stringFunc{desc: "must be an IPv4 address or none", check: validateH323Source}},
 			},
 			"portfast": schema.BoolAttribute{
 				Optional: true,
 				Computed: true,
 				Description: "Whether a switch port passes traffic as soon as it is up (`spanning-tree portfast`). Only for ports with one host: elsewhere it can make a loop. " +
-					"When omitted, it stays as the router has it.",
-				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+					"Defaults to false, which removes the line.",
+				Default: booldefault.StaticBool(false),
 			},
 		},
 	}
@@ -350,16 +352,10 @@ func (r *interfaceResource) Delete(ctx context.Context, req resource.DeleteReque
 			if err != nil || current == nil {
 				return "", err
 			}
-			cleared := client.ClearedInterface(*current)
 			if client.IsLoopback(name) {
-				if err := r.guard(ctx, *current, cleared, func(of string) (netip.Addr, error) { return interfaceLease(ctx, cl, of) }); err != nil {
-					return "", err
-				}
 				return "no interface " + name, nil
 			}
-			if err := r.guard(ctx, *current, cleared, func(of string) (netip.Addr, error) { return interfaceLease(ctx, cl, of) }); err != nil {
-				return "", err
-			}
+			cleared := client.ClearedInterface(*current)
 			return client.BuildInterfaceConfig(*current, cleared)
 		})
 	})

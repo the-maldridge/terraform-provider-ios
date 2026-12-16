@@ -211,11 +211,6 @@ func (r *userResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 		return
 	}
 	name := id.ValueString()
-	if r.own(name) {
-		resp.Diagnostics.AddError("Refusing to remove the provider's own user",
-			fmt.Sprintf("The provider logs in as %s; removing it would lock the provider out. To stop managing it, use \"terraform state rm\".", name))
-		return
-	}
 	err := useRouter(ctx, r.cfg, func(cl *session) error {
 		return cl.converge(ctx, "user "+name, func(cfg client.Lines) (string, error) {
 			u, err := client.RunningUser(cfg, name)

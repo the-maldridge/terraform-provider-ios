@@ -1,15 +1,8 @@
 package client
 
 import (
-	"crypto/rand"
-	"crypto/rsa"
-	"encoding/pem"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
-
-	"golang.org/x/crypto/ssh"
 )
 
 // Public keys made for the tests, and the hashes ssh-keygen -E md5 has for
@@ -41,35 +34,6 @@ func TestSSHKeyHash(t *testing.T) {
 		if err != nil && strings.Contains(err.Error(), "hunter2") {
 			t.Errorf("%v quotes the key", err)
 		}
-	}
-}
-
-func TestPrivateKeyHash(t *testing.T) {
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatal(err)
-	}
-	block, err := ssh.MarshalPrivateKey(key, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(t.TempDir(), "id_rsa")
-	if err := os.WriteFile(path, pem.EncodeToMemory(block), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	pub, err := ssh.NewPublicKey(&key.PublicKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want, err := SSHKeyHash(string(ssh.MarshalAuthorizedKey(pub)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, err := PrivateKeyHash(path); err != nil || got != want {
-		t.Errorf("got %q, %v, want %q", got, err, want)
-	}
-	if _, err := PrivateKeyHash(path + "x"); err == nil {
-		t.Error("a missing file has a hash")
 	}
 }
 

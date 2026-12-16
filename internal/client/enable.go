@@ -65,16 +65,3 @@ func BuildEnableConfig(current Enable, hash string, removePassword bool) string 
 	}
 	return strings.Join(lines, "\n")
 }
-
-// CheckEnableDelete is an error when the provider needs the enable secret
-// to configure the router, or might.
-func CheckEnableDelete(a Access) error {
-	if !a.Enable {
-		return nil
-	}
-	a.Enable = false
-	if err := a.Check(); err != nil {
-		return errors.New("ios: the provider may need the enable secret to configure the router; nothing was sent: " + err.Error())
-	}
-	return nil
-}

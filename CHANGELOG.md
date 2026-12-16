@@ -45,5 +45,12 @@
 - `ios_interface` takes `h323_source_address` and `portfast`.
 - `ios_gw_accounting_file` and `ios_voice_rtp` resources.
 - `ios_dial_peer_pots` takes `supplementary_service_pass_through`.
-- `ios_services` takes `ip_source_route`. Left out or false, and on destroy,
-  the line is removed.
+- `ios_services` takes `ip_source_route`. Left out or false, the line is
+  removed.
+- **Changed:** destroying a resource always removes what it manages.
+  `ios_aaa` turns AAA off, `ios_line`, `ios_management_services` and
+  `ios_services` remove their settings, `ios_controller_t1` removes
+  `cablelength` and `shutdown`, and no destroy is refused to keep the
+  provider from being locked out.
+- **Changed:** `portfast` and `h323_source_address` of `ios_interface` are
+  removed when left out.

@@ -102,6 +102,11 @@ As in aoss and fastiron:
    it one line at a time, reads the config back and asks again. Anything
    still missing fails the apply, with what the router answered.
 5. Delete is idempotent and re-reads to verify the object is gone.
+   **Destroying a resource always removes what it manages from the
+   router** (owner, 2026-12-16): no warning in place of the change, and
+   no refusal because the provider could be locked out. An object that
+   cannot be removed (an interface, a line) has its managed settings
+   removed.
 6. `save_config` runs `write memory` after the last change of a burst.
 
 Operations that are not configuration (reloading phones) are Terraform
@@ -137,8 +142,8 @@ Recorded from cme00 (2811, 15.1(4)M12a) unless PLAN.md says VERIFY.
   console session is logged out by `abandonConsole`.
 - **The console has no hang-up.** Every wait on it needs a limit
   (`Client.limit`), since Terraform's requests carry no deadline.
-- **Lockout.** A change to AAA or to a line goes through
-  `client.CheckChange`, which asks `Access.Check` whether the provider
+- **Lockout.** Create and Update of AAA or of a line go through
+  `client.CheckChange` (Delete does not; see "How a resource works"), which asks `Access.Check` whether the provider
   could still get in. Teach it any new setting that decides who may log
   in.
 - **Pager and width.** `terminal length 0` and `terminal width 511` are

@@ -78,7 +78,6 @@ func TestInterfaceGuard(t *testing.T) {
 			"no address":   {"interface": name, "ipv4_address": "none"},
 			"new address":  {"interface": name, "ipv4_address": "192.0.2.1/24"},
 			"other length": {"interface": name, "ipv4_address": "172.16.34.5/25"},
-			"destroy":      nil,
 		} {
 			_, diags := ts.tryApply(typ, state, config)
 			wantError(t, what, diags, text)

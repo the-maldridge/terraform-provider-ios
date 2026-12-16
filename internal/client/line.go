@@ -212,3 +212,30 @@ func BuildTTYLineConfig(current TTYLine, desired TTYSettings) string {
 	}
 	return "line " + current.Name + "\n" + strings.Join(lines, "\n")
 }
+
+// BuildTTYLineDelete returns the configuration that removes the settings
+// this provider manages from a line; "" when it has none. A line itself
+// cannot be removed.
+func BuildTTYLineDelete(current TTYLine) string {
+	var lines []string
+	for _, s := range []struct {
+		set     bool
+		command string
+	}{
+		{current.Login != DefaultList, "login authentication"},
+		{current.Exec != DefaultList, "authorization exec"},
+		{current.Privilege != defaultPrivilege, "privilege level"},
+		{current.ExecTimeout != DefaultExecTimeout, "exec-timeout"},
+		{current.Input != nil, "transport input"},
+		{!current.IsVTY() && current.Speed != DefaultBaud, "speed"},
+		{current.Synchronous, "logging synchronous"},
+	} {
+		if s.set {
+			lines = append(lines, "no "+s.command)
+		}
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return "line " + current.Name + "\n" + strings.Join(lines, "\n")
+}

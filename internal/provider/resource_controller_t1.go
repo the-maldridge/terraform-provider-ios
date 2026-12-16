@@ -65,7 +65,7 @@ func (r *controllerT1Resource) Metadata(_ context.Context, req resource.Metadata
 func (r *controllerT1Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Manages a T1 controller (`controller T1`), and the PRI or DS0 groups on it. " +
-			"`ios_card_type` makes the controllers, so creating this resource takes over one that must already be there, and destroying it clears the settings below except `cablelength` and `shutdown`. " +
+			"`ios_card_type` makes the controllers, so creating this resource takes over one that must already be there, and destroying it removes the settings below. " +
 			"Settings this resource does not have, such as `channel-group`, are left as they are. " +
 			"Most changes interrupt the trunk.\n\n" +
 			"Each DS0 group brings a voice port named after its number (`0/0/0:0` for group 0), which goes when it goes. " +

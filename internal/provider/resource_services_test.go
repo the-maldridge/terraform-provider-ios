@@ -46,13 +46,10 @@ func TestServicesResource(t *testing.T) {
 	state = ts.apply(typ, state, map[string]any{"password_encryption": false, "ip_source_route": false, "timestamps_log": "datetime msec localtime show-timezone", "timestamps_debug": "none"})
 	wantSent(t, f, "no service password-encryption\nno ip source-route\nno service timestamps debug\nservice timestamps log datetime msec localtime show-timezone")
 	wantAttrs(t, "changed", ts.refresh(typ, state), map[string]any{"password_encryption": false, "timestamps_log": "datetime msec localtime show-timezone", "timestamps_debug": "none"})
-	state = ts.apply(typ, state, map[string]any{"ip_source_route": true})
+	state = ts.apply(typ, state, map[string]any{"password_encryption": true, "ip_source_route": true, "timestamps_log": "uptime"})
 	f.config = nil
-	_, diags := ts.tryApply(typ, state, nil)
-	if len(diags) != 1 || !strings.Contains(diags[0].Summary, "stay as they are") {
-		t.Errorf("destroy: %v", diags)
-	}
-	wantSent(t, f, "no ip source-route")
+	ts.apply(typ, state, nil)
+	wantSent(t, f, "no service password-encryption\nno ip source-route\nno service timestamps log")
 }
 
 func TestSchedulerResource(t *testing.T) {

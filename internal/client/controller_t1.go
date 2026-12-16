@@ -13,6 +13,8 @@ const (
 	DefaultT1Framing     = "esf"
 	DefaultT1LineCode    = "b8zs"
 	DefaultT1ClockSource = "line"
+	// IOS prints this one, so there is no removing it.
+	defaultT1CableLength = "long 0db"
 )
 
 // t1DChannel is the timeslot of a PRI's D channel.
@@ -302,7 +304,15 @@ func BuildControllerT1Clear(cfg Lines, controller string) (string, error) {
 	if err != nil || current == nil {
 		return "", err
 	}
-	return BuildControllerT1Config(cfg, ControllerT1{
-		Controller: controller, Framing: DefaultT1Framing, LineCode: DefaultT1LineCode, ClockSource: DefaultT1ClockSource,
+	up := false
+	out, err := BuildControllerT1Config(cfg, ControllerT1{
+		Controller: controller, Framing: DefaultT1Framing, LineCode: DefaultT1LineCode, ClockSource: DefaultT1ClockSource, Shutdown: &up,
 	})
+	if err != nil || current.CableLength == "" || current.CableLength == defaultT1CableLength {
+		return out, err
+	}
+	if out != "" {
+		out += "\n"
+	}
+	return out + "controller T1 " + controller + "\nno cablelength", nil
 }

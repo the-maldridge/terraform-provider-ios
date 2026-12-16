@@ -38,7 +38,7 @@ because they are small and prove the stack.
 | `ntp server pool.ntp.org` | `ios_ntp` | Singleton: `servers` set. Add `clock timezone`/`summer-time` when needed. |
 | `username NAME privilege 15 password 7 ...` | `ios_user` | `name`, `privilege`, sensitive `secret_hash`. Write `username X privilege N secret 5 <md5-crypt>` (15.1 takes type 5; 8/9 came in 15.3, VERIFY). Never write `password`: with `service password-encryption` it shows as type 7, which is reversible. Refuse to remove the provider's own user or lower its privilege. |
 | `ip ssh time-out`, `authentication-retries`, `version 2`, `ip scp server enable`, `no ip http server`, `no ip http secure-server` | `ios_management_services` | Singleton, as in fastiron. Never sends anything that turns SSH off. |
-| `service password-encryption`, `service timestamps log`/`debug`, `ip source-route` | `ios_services` | Singleton. It owns `ip source-route`: left out, false or destroyed, the line goes. Destroy leaves the `service` lines. VERIFY that source routing is off when no line shows it. |
+| `service password-encryption`, `service timestamps log`/`debug`, `ip source-route` | `ios_services` | Singleton. It owns `ip source-route`: left out, false or destroyed, the line goes. Destroy removes the `service` lines too. VERIFY that source routing is off when no line shows it. |
 | `scheduler allocate 20000 1000` | `ios_scheduler` | Singleton. Destroy turns it off; the line is what the router came with. |
 | `crypto pki token default removal timeout 0` | `ios_pki_token` | One per token; only this setting. |
 | `ip ssh pubkey-chain` / `username` / `key-hash` | `ios_ssh_pubkey` | Per user, per key. Wrong keys lock the owner out of key login, not password login. |
@@ -77,7 +77,7 @@ Serial0/0/0:23` and `voice-port 0/0/0:23` -> `ios_dial_peer_pots`
 | `network-clock-participate wic 0`, `network-clock-select 8 T1 0/0/1` | `ios_network_clock` | Singleton: `participate` set (`wic 0`, later `slot N`), `select` list of `{priority, controller}`. Clocking the PRI from the wrong source slips frames, so plan output must show both. |
 | `voice-card 0`, `voice-card 1` | `ios_voice_card` | Per card: adopts the DSP card (the line exists only while the hardware does). Settings such as `dspfarm` and `codec complexity` later; for now it exists so the cards are owned and their sub-settings have a home. Destroy clears settings, never the card. |
 | `isdn switch-type primary-ni` (global) | `ios_isdn_switch_type` | Singleton: `switch_type`. |
-| `controller T1 0/0/0`, `0/0/1` + `cablelength`, `pri-group timeslots`, `description`, later `framing`, `linecode`, `clock source` | `ios_controller_t1` | Adopts a controller that `card type` made: `controller`, `description`, `cablelength` (`short 110`, `long 0db`, ...), `pri_group_timeslots` (`1-4,24`), plus framing/linecode/clock source when the router shows their defaults. Adding `pri-group` creates `Serial0/0/0:23` and `voice-port 0/0/0:23`; removing it destroys both, so it is an error while a dial peer uses the voice port (segment 13). `ds0-group N timeslots ... type ...` (`ds0_groups`) makes `voice-port 0/0/0:N` and is handled the same way; `shutdown` too. VERIFY on hardware: that removing a `ds0-group` is taken with its voice port shut down, what becomes of the port's dial peers, and that a group made again is not left shut down. None of this is on cme00. |
+| `controller T1 0/0/0`, `0/0/1` + `cablelength`, `pri-group timeslots`, `description`, later `framing`, `linecode`, `clock source` | `ios_controller_t1` | Adopts a controller that `card type` made: `controller`, `description`, `cablelength` (`short 110`, `long 0db`, ...; destroy removes one other than `long 0db`, VERIFY that IOS then shows that), `pri_group_timeslots` (`1-4,24`), plus framing/linecode/clock source when the router shows their defaults. Adding `pri-group` creates `Serial0/0/0:23` and `voice-port 0/0/0:23`; removing it destroys both, so it is an error while a dial peer uses the voice port (segment 13). `ds0-group N timeslots ... type ...` (`ds0_groups`) makes `voice-port 0/0/0:N` and is handled the same way; `shutdown` too. VERIFY on hardware: that removing a `ds0-group` is taken with its voice port shut down, what becomes of the port's dial peers, and that a group made again is not left shut down. None of this is on cme00. |
 | `interface Serial0/0/0:23` + `isdn switch-type`, `isdn incoming-voice voice`, `encapsulation hdlc`, `no ip address`, `no cdp enable` | `ios_isdn_interface` | Adopts the D-channel interface: `switch_type`, `incoming_voice`, `cdp`, `isdn protocol-emulate`, `isdn send-alerting`, `isdn outgoing` (`display-ie`, `ie connected-number`), `isdn map address`. VERIFY on hardware: that both information elements are sent by default with every switch type, and that maps are kept in the order entered. Depends on the controller's `pri_group_timeslots`. |
 | `voice-port 0/0/0:23` | `ios_voice_port` | The same resource as the FXS ports. |
 
@@ -127,8 +127,9 @@ provider manages.
 
 A mistake there cuts off the provider's own access. Both work out from
 the running config whether the provider could still log in at privilege
-15 after the change (`internal/client/access.go`), and neither undoes
-anything when destroyed. Test changes for one way in over the other.
+15 after a create or update (`internal/client/access.go`). Destroying
+them removes their settings without that check (owner, 2026-12-16).
+Test changes for one way in over the other.
 
 ### Actions
 

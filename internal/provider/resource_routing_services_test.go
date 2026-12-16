@@ -187,15 +187,17 @@ func TestBGPResource(t *testing.T) {
 	unchanged(t, f, before)
 }
 
-// The loopback with the address the provider connects to stays.
+// Changing the loopback the provider connects to is refused; destroying
+// it is not.
 func TestLoopbackGuard(t *testing.T) {
 	const typ = "ios_interface"
 	f, ts, _ := routingRouter(t)
 	resolveTo(t, "192.0.2.7")
 	state := ts.apply(typ, nil, map[string]any{"interface": "Loopback7", "ipv4_address": "192.0.2.7/32"})
-	_, diags := ts.tryApply(typ, state, nil)
-	wantError(t, "destroy", diags, "would cut the provider off")
-	wantSent(t, f, "interface Loopback7\nip address 192.0.2.7 255.255.255.255")
+	_, diags := ts.tryApply(typ, state, map[string]any{"interface": "Loopback7", "shutdown": true})
+	wantError(t, "shutdown", diags, "would cut the provider off")
+	ts.apply(typ, state, nil)
+	wantSent(t, f, "interface Loopback7\nip address 192.0.2.7 255.255.255.255", "no interface Loopback7")
 }
 
 func TestUnnumberedInterface(t *testing.T) {

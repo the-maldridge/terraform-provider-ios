@@ -55,16 +55,6 @@ func SSHKeyHash(publicKey string) (string, error) {
 
 func hashOfKey(key ssh.PublicKey) string { return fmt.Sprintf("%X", md5.Sum(key.Marshal())) }
 
-// PrivateKeyHash is SSHKeyHash for the public half of the private key at
-// path.
-func PrivateKeyHash(path string) (string, error) {
-	signer, err := LoadPrivateKey(path)
-	if err != nil {
-		return "", err
-	}
-	return hashOfKey(signer.PublicKey()), nil
-}
-
 // RunningSSHKey reports whether the router has the key. The comment a
 // key can have there is not looked at.
 func RunningSSHKey(cfg Lines, key SSHKey) (bool, error) {

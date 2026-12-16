@@ -4,14 +4,14 @@ page_title: "ios_enable_secret Resource - terraform-provider-ios"
 subcategory: ""
 description: |-
   Manages the secret that gets a login to privilege 15 (enable secret), and removes the older enable password, which the router stores readably. There is one per router, so declare this resource once. Secrets for other levels are left as they are.
-  A changed secret makes the provider's own enable_password wrong from then on, also for the rest of that apply. The provider needs that only when its user does not get privilege 15 at login. Destroying the resource removes the secret, which is an error when the provider needs it.
+  A changed secret makes the provider's own enable_password wrong from then on, also for the rest of that apply. The provider needs that only when its user does not get privilege 15 at login. Destroying the resource removes the secret, also when the provider needs it.
 ---
 
 # ios_enable_secret (Resource)
 
 Manages the secret that gets a login to privilege 15 (`enable secret`), and removes the older `enable password`, which the router stores readably. There is one per router, so declare this resource once. Secrets for other levels are left as they are.
 
-A changed secret makes the provider's own `enable_password` wrong from then on, also for the rest of that apply. The provider needs that only when its user does not get privilege 15 at login. Destroying the resource removes the secret, which is an error when the provider needs it.
+A changed secret makes the provider's own `enable_password` wrong from then on, also for the rest of that apply. The provider needs that only when its user does not get privilege 15 at login. Destroying the resource removes the secret, also when the provider needs it.
 
 ## Example Usage
 

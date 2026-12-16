@@ -43,12 +43,9 @@ func TestEnableSecretResource(t *testing.T) {
 	ts = newTestServer(t, f)
 	wantAttrs(t, "password is back", ts.refresh(typ, state), map[string]any{"remove_password": false})
 
-	// A provider that needs the secret does not remove it.
-	needs := newTestServerAs(t, f, map[string]string{"host": "fake", "username": "nobody", "password": "p", "enable_password": "e"})
-	_, diags := needs.tryApply(typ, state, nil)
-	wantError(t, "destroy", diags, "may need the enable secret")
+	// Destroying removes it, also for a provider that needs it.
 	f.config = nil
-	ts = newTestServer(t, f)
+	ts = newTestServerAs(t, f, map[string]string{"host": "fake", "username": "nobody", "password": "p", "enable_password": "e"})
 	ts.apply(typ, state, nil)
 	ts.apply(typ, state, nil)
 	wantSent(t, f, "no enable secret")

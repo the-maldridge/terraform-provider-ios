@@ -47,7 +47,7 @@ func (r *enableSecretResource) Schema(_ context.Context, _ resource.SchemaReques
 			"There is one per router, so declare this resource once. Secrets for other levels are left as they are.\n\n" +
 			"A changed secret makes the provider's own `enable_password` wrong from then on, also for the rest of that apply. " +
 			"The provider needs that only when its user does not get privilege 15 at login. " +
-			"Destroying the resource removes the secret, which is an error when the provider needs it.",
+			"Destroying the resource removes the secret, also when the provider needs it.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
@@ -153,13 +153,6 @@ func (r *enableSecretResource) Delete(ctx context.Context, _ resource.DeleteRequ
 		return cl.converge(ctx, "enable secret", func(cfg client.Lines) (string, error) {
 			current, err := client.RunningEnable(cfg)
 			if err != nil || !current.HasSecret {
-				return "", err
-			}
-			access, err := r.cfg.access(cfg)
-			if err != nil {
-				return "", err
-			}
-			if err := client.CheckEnableDelete(access); err != nil {
 				return "", err
 			}
 			return "no enable secret", nil

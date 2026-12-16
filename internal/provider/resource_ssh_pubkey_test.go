@@ -2,20 +2,12 @@ package provider
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/rsa"
-	"encoding/pem"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
-	"golang.org/x/crypto/ssh"
-
-	"github.com/the-maldridge/terraform-provider-ios/internal/client"
 )
 
 // Public keys made for the tests, and the hashes ssh-keygen -E md5 has for
@@ -122,42 +114,6 @@ func TestSSHPubkeyImport(t *testing.T) {
 		}
 		if len(resp.Diagnostics) == 0 {
 			t.Errorf("%.20q was accepted", id)
-		}
-	}
-}
-
-func TestSSHPubkeyLastWayIn(t *testing.T) {
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatal(err)
-	}
-	block, err := ssh.MarshalPrivateKey(key, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	file := filepath.Join(t.TempDir(), "id_rsa")
-	if err := os.WriteFile(file, pem.EncodeToMemory(block), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	mine, err := client.PrivateKeyHash(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, tc := range map[string]struct {
-		cfg  Config
-		key  client.SSHKey
-		safe bool
-	}{
-		"key in use":       {Config{Username: "u", PrivateKeyFile: file}, client.SSHKey{User: "u", Hash: mine}, false},
-		"other case":       {Config{Username: "u", PrivateKeyFile: file}, client.SSHKey{User: "U", Hash: mine}, false},
-		"another key":      {Config{Username: "u", PrivateKeyFile: file}, client.SSHKey{User: "u", Hash: hashPubA}, true},
-		"agent":            {Config{Username: "u", SSHAgent: true}, client.SSHKey{User: "u", Hash: hashPubA}, false},
-		"password as well": {Config{Username: "u", Password: "p", PrivateKeyFile: file}, client.SSHKey{User: "u", Hash: mine}, true},
-		"another user":     {Config{Username: "u", SSHAgent: true}, client.SSHKey{User: "bob", Hash: mine}, true},
-		"file gone":        {Config{Username: "u", PrivateKeyFile: file + "x"}, client.SSHKey{User: "u", Hash: hashPubA}, false},
-	} {
-		if err := guardSSHKey(&tc.cfg, tc.key); (err == nil) != tc.safe {
-			t.Errorf("%s: %v", name, err)
 		}
 	}
 }

@@ -3,14 +3,14 @@
 page_title: "ios_controller_t1 Resource - terraform-provider-ios"
 subcategory: ""
 description: |-
-  Manages a T1 controller (controller T1), and the PRI or DS0 groups on it. ios_card_type makes the controllers, so creating this resource takes over one that must already be there, and destroying it clears the settings below except cablelength and shutdown. Settings this resource does not have, such as channel-group, are left as they are. Most changes interrupt the trunk.
+  Manages a T1 controller (controller T1), and the PRI or DS0 groups on it. ios_card_type makes the controllers, so creating this resource takes over one that must already be there, and destroying it removes the settings below. Settings this resource does not have, such as channel-group, are left as they are. Most changes interrupt the trunk.
   Each DS0 group brings a voice port named after its number (0/0/0:0 for group 0), which goes when it goes. As with a PRI, removing a group whose voice port a dial peer still uses is an error.
   A PRI brings an interface (Serial0/0/0:23) and a voice port (0/0/0:23), which go when it goes. The router would then also take the voice port off every dial peer without a word, so removing a PRI that a dial peer still uses is an error. Build the name of the voice port from this resource, as in the example, and Terraform removes the dial peers first.
 ---
 
 # ios_controller_t1 (Resource)
 
-Manages a T1 controller (`controller T1`), and the PRI or DS0 groups on it. `ios_card_type` makes the controllers, so creating this resource takes over one that must already be there, and destroying it clears the settings below except `cablelength` and `shutdown`. Settings this resource does not have, such as `channel-group`, are left as they are. Most changes interrupt the trunk.
+Manages a T1 controller (`controller T1`), and the PRI or DS0 groups on it. `ios_card_type` makes the controllers, so creating this resource takes over one that must already be there, and destroying it removes the settings below. Settings this resource does not have, such as `channel-group`, are left as they are. Most changes interrupt the trunk.
 
 Each DS0 group brings a voice port named after its number (`0/0/0:0` for group 0), which goes when it goes. As with a PRI, removing a group whose voice port a dial peer still uses is an error.
 
