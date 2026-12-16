@@ -38,6 +38,7 @@ type interfaceModel struct {
 	Shutdown    types.Bool   `tfsdk:"shutdown"`
 	Duplex      types.String `tfsdk:"duplex"`
 	Speed       types.String `tfsdk:"speed"`
+	NAT         types.String `tfsdk:"nat"`
 }
 
 // NewInterfaceResource returns the ios_interface resource.
@@ -52,8 +53,9 @@ func (r *interfaceResource) Metadata(_ context.Context, req resource.MetadataReq
 func (r *interfaceResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Manages the settings of an interface of the router. " +
-			"The interface must already be there: this does not create loopbacks, VLANs or subinterfaces. " +
-			"Creating this resource takes over the interface, and destroying it clears the settings below and shuts the interface down. " +
+			"A loopback that is not there is created, and destroying the resource removes a loopback, with every setting it has. " +
+			"Other interfaces must already be there: this does not create VLAN interfaces or subinterfaces. " +
+			"Creating this resource takes over such an interface, and destroying it clears the settings below and shuts the interface down. " +
 			"Settings this resource does not have are left as they are.\n\n" +
 			"**The address the provider connects to is protected**: taking it off its interface, changing it or shutting that interface down is an error, and so is destroying the resource. " +
 			"Use `terraform state rm` to stop managing that interface. " +
@@ -90,6 +92,8 @@ func (r *interfaceResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			},
 			"duplex": choice("The duplex mode: `auto`, `full` or `half`. `full` and `half` need a fixed `speed`. When omitted, it stays as the router has it. Changing it interrupts the link.", "auto", "full", "half"),
 			"speed":  choice("The speed in Mbit/s: `auto`, `10`, `100` or `1000`. When omitted, it stays as the router has it. Changing it interrupts the link.", "auto", "10", "100", "1000"),
+			"nat": choice("The side of address translation the interface is on (`ip nat`): `inside`, `outside` or `none`. See `ios_nat_inside_source`. When omitted, it stays as the router has it.",
+				client.NATInside, client.NATOutside, client.NoNAT),
 		},
 	}
 }
@@ -214,6 +218,7 @@ func interfaceState(i client.Interface) interfaceModel {
 		Shutdown:    types.BoolValue(i.Shutdown),
 		Duplex:      stringOrNull(i.Duplex),
 		Speed:       stringOrNull(i.Speed),
+		NAT:         types.StringValue(i.NAT),
 	}
 }
 
@@ -232,6 +237,7 @@ func (r *interfaceResource) write(ctx context.Context, plan tfsdkGetter, state t
 		Address:     m.Address.ValueString(),
 		Duplex:      m.Duplex.ValueString(),
 		Speed:       m.Speed.ValueString(),
+		NAT:         m.NAT.ValueString(),
 	}
 	if !m.Shutdown.IsNull() && !m.Shutdown.IsUnknown() {
 		desired.Shutdown = m.Shutdown.ValueBoolPointer()
@@ -243,7 +249,10 @@ func (r *interfaceResource) write(ctx context.Context, plan tfsdkGetter, state t
 				return "", err
 			}
 			if current == nil {
-				return "", fmt.Errorf("ios: the router has no interface %s", name)
+				if !client.IsLoopback(name) {
+					return "", fmt.Errorf("ios: the router has no interface %s", name)
+				}
+				return client.BuildLoopbackConfig(name, desired)
 			}
 			if err := r.guard(ctx, *current, desired, func() (netip.Addr, error) { return interfaceLease(ctx, cl, name) }); err != nil {
 				return "", err
@@ -289,8 +298,8 @@ func (r *interfaceResource) Read(ctx context.Context, req resource.ReadRequest, 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
 
-// Delete clears the interface. One that is gone, with its card, has
-// nothing left.
+// Delete clears the interface, or removes a loopback. One that is gone,
+// with its card, has nothing left.
 func (r *interfaceResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	var id types.String
 	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &id)...)
@@ -305,6 +314,12 @@ func (r *interfaceResource) Delete(ctx context.Context, req resource.DeleteReque
 				return "", err
 			}
 			cleared := client.ClearedInterface(*current)
+			if client.IsLoopback(name) {
+				if err := r.guard(ctx, *current, cleared, func() (netip.Addr, error) { return interfaceLease(ctx, cl, name) }); err != nil {
+					return "", err
+				}
+				return "no interface " + name, nil
+			}
 			if err := r.guard(ctx, *current, cleared, func() (netip.Addr, error) { return interfaceLease(ctx, cl, name) }); err != nil {
 				return "", err
 			}

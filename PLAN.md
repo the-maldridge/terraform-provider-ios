@@ -85,6 +85,19 @@ Changing any of these drops calls on the trunk; changing `card type`
 needs a reload. Hardware tests are done at a quiet time, with the
 owner's permission. A reload is never sent by the provider.
 
+### Routing and services
+
+For the second routers, which are not only voice routers. None of this
+is on cme00, so none of it has run on a router.
+
+| Config | Resource | Notes |
+|---|---|---|
+| `interface LoopbackN`, `ip nat inside`/`outside` | `ios_interface` | A missing loopback is created, and destroy removes a loopback. |
+| `access-list N ...`, `ip access-list standard`/`extended NAME` | `ios_access_list` | One resource per list. Appends are sent alone, other changes rewrite the list; one used by `ip access-group` or `access-class` is only appended to. VERIFY: whether IOS reorders host entries of standard lists. |
+| `ip nat inside source list N interface X [overload]` | `ios_nat_inside_source` | Static rules and pools are not supported. VERIFY: the question asked when a rule in use is removed, which the client answers "yes". |
+| `ip dhcp excluded-address`, `ip dhcp pool` | `ios_dhcp_excluded_address`, `ios_dhcp_pool` | `option` and the like are left alone. |
+| `router bgp N` | `ios_bgp` | IPv4 unicast. Read from `router bgp` and `address-family ipv4`; written to `router bgp` itself. VERIFY that 15.0 puts those lines in the address family. |
+
 ### Recognised and left alone
 
 Parsers must recognise these and skip them, not reject them:

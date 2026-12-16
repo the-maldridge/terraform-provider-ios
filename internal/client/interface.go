@@ -3,6 +3,7 @@ package client
 import (
 	"fmt"
 	"net/netip"
+	"regexp"
 	"strings"
 )
 
@@ -16,7 +17,8 @@ const DHCPAddress = "dhcp"
 // autoNegotiate is what Duplex and Speed are unless set.
 const autoNegotiate = "auto"
 
-// Interface is a hardware interface. It is never created or removed here.
+// Interface is an interface of the router. Of them only a loopback is
+// ever created or removed here.
 type Interface struct {
 	// Name is the full name: "FastEthernet0/0".
 	Name        string
@@ -27,6 +29,9 @@ type Interface struct {
 	// Secondary are the further addresses, which are only read.
 	Secondary []netip.Addr
 	Shutdown  bool
+	// NAT is the side of address translation the interface is on,
+	// NATInside, NATOutside or NoNAT.
+	NAT string
 	// Duplex and Speed are "" for an interface that has none.
 	Duplex, Speed string
 }
@@ -38,7 +43,21 @@ type InterfaceSettings struct {
 	Address       string
 	Shutdown      *bool
 	Duplex, Speed string
+	NAT           string
 }
+
+// The sides of "ip nat", and NoNAT for an interface on neither.
+const (
+	NATInside  = "inside"
+	NATOutside = "outside"
+	NoNAT      = "none"
+)
+
+var loopbackRe = regexp.MustCompile(`^Loopback[0-9]+$`)
+
+// IsLoopback reports whether name is a loopback, the one kind of
+// interface that is made and removed here.
+func IsLoopback(name string) bool { return loopbackRe.MatchString(name) }
 
 // RunningInterface returns the interface called name, or nil when there
 // is none. Settings Interface has no field for are not read. "ip address
@@ -48,7 +67,16 @@ func RunningInterface(cfg Lines, name string) (*Interface, error) {
 	if err != nil || block == nil {
 		return nil, err
 	}
-	i := &Interface{Name: name, Address: NoAddress}
+	i := &Interface{Name: name, Address: NoAddress, NAT: NoNAT}
+	for _, side := range []string{NATInside, NATOutside} {
+		l, err := block.Children.One("ip nat " + side)
+		if err != nil {
+			return nil, err
+		}
+		if l != nil {
+			i.NAT = side
+		}
+	}
 	for _, s := range []struct {
 		keyword string
 		value   *string
@@ -164,6 +192,13 @@ func BuildInterfaceConfig(current Interface, desired InterfaceSettings) (string,
 			lines = append(lines, l)
 		}
 	}
+	if desired.NAT != "" && desired.NAT != current.NAT && !(desired.NAT == NoNAT && current.NAT == "") {
+		if desired.NAT == NoNAT {
+			lines = append(lines, "no ip nat "+current.NAT)
+		} else {
+			lines = append(lines, "ip nat "+desired.NAT)
+		}
+	}
 	if desired.Shutdown != nil && *desired.Shutdown != current.Shutdown {
 		if *desired.Shutdown {
 			lines = append(lines, "shutdown")
@@ -210,7 +245,7 @@ func InterfaceLease(output, name string) (netip.Addr, error) {
 // and shut down.
 func ClearedInterface(current Interface) InterfaceSettings {
 	down := true
-	s := InterfaceSettings{Address: NoAddress, Shutdown: &down}
+	s := InterfaceSettings{Address: NoAddress, Shutdown: &down, NAT: NoNAT}
 	if current.Duplex != "" {
 		s.Duplex = autoNegotiate
 	}
@@ -218,4 +253,14 @@ func ClearedInterface(current Interface) InterfaceSettings {
 		s.Speed = autoNegotiate
 	}
 	return s
+}
+
+// BuildLoopbackConfig returns the configuration that creates the
+// loopback name with the settings s. A new one is up and has nothing.
+func BuildLoopbackConfig(name string, s InterfaceSettings) (string, error) {
+	out, err := BuildInterfaceConfig(Interface{Name: name, Address: NoAddress, NAT: NoNAT}, s)
+	if err != nil || out != "" {
+		return out, err
+	}
+	return "interface " + name, nil
 }

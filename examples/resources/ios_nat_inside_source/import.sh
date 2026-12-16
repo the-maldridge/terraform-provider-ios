@@ -1,0 +1,1 @@
+terraform import ios_nat_inside_source.example 1

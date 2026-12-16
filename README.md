@@ -6,6 +6,11 @@ the serial console with [bowden](https://github.com/the-maldridge/bowden). Early
 Resources:
 
 - `ios_aaa`: who may log in, and with which privilege.
+- `ios_access_list`: a numbered or named IPv4 access list.
+- `ios_bgp`: BGP for IPv4: neighbors, networks and redistribution.
+- `ios_dhcp_excluded_address`: addresses the DHCP server does not hand out.
+- `ios_dhcp_pool`: a network, or one client, the DHCP server serves.
+- `ios_nat_inside_source`: source NAT to the address of an interface.
 - `ios_application_service`: a script that handles calls, and its parameters.
 - `ios_card_type`: whether a T1/E1 card runs as T1 or E1.
 - `ios_controller_t1`: a T1 controller and the PRI or DS0 groups on it.
@@ -16,7 +21,7 @@ Resources:
 - `ios_ephone`: a phone, its MAC address, model and buttons.
 - `ios_ephone_dn`: an extension of CME, its number, label and name.
 - `ios_hostname`: the router's hostname.
-- `ios_interface`: the address, state and description of an interface.
+- `ios_interface`: the address, state, description and NAT side of an interface; creates loopbacks.
 - `ios_isdn_interface`: the ISDN settings of a PRI.
 - `ios_isdn_switch_type`: the default ISDN switch type.
 - `ios_line`: the settings of the console or of the terminals SSH uses.

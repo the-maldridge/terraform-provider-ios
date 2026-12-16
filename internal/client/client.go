@@ -488,8 +488,17 @@ func (cl *Client) questions(line string) []channel.Step {
 		// documentation; cme00 removes a user without asking.
 		return []channel.Step{{Name: "remove the user", When: confirm, Send: cl.newline(), Raw: true}}
 	}
+	if strings.HasPrefix(line, "no ip nat inside source ") {
+		// "Dynamic mapping in use, do you want to delete all entries?
+		// [no]:". Without the translations gone the rule stays. VERIFY:
+		// from Cisco documentation.
+		return []channel.Step{{Name: "drop the translations", When: translations, Send: "yes"}}
+	}
 	return nil
 }
+
+// translations is what IOS asks before it removes a NAT rule in use.
+var translations = channel.Contains(`delete all entries\? \[no\]:`)
 
 // answers joins what the router said to each line, on one line for a
 // message. The lines themselves are left out: they may hold secrets.

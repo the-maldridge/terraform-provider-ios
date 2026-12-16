@@ -38,3 +38,5 @@
 - `ios_voice_port` takes `station_id_name`, `station_id_number` and `caller_id`.
 - `ios_dial_peer_pots` and `ios_dial_peer_voip` take `incoming_called_number`.
 - `ios_isdn_interface` takes `send_alerting`, `outgoing_display_ie`, `outgoing_connected_number` and `number_maps`.
+- `ios_interface` creates and removes loopbacks, and takes `nat`.
+- `ios_access_list`, `ios_nat_inside_source`, `ios_dhcp_pool`, `ios_dhcp_excluded_address` and `ios_bgp` resources.

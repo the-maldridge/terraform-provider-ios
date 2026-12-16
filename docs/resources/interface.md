@@ -3,13 +3,13 @@
 page_title: "ios_interface Resource - terraform-provider-ios"
 subcategory: ""
 description: |-
-  Manages the settings of an interface of the router. The interface must already be there: this does not create loopbacks, VLANs or subinterfaces. Creating this resource takes over the interface, and destroying it clears the settings below and shuts the interface down. Settings this resource does not have are left as they are.
+  Manages the settings of an interface of the router. A loopback that is not there is created, and destroying the resource removes a loopback, with every setting it has. Other interfaces must already be there: this does not create VLAN interfaces or subinterfaces. Creating this resource takes over such an interface, and destroying it clears the settings below and shuts the interface down. Settings this resource does not have are left as they are.
   The address the provider connects to is protected: taking it off its interface, changing it or shutting that interface down is an error, and so is destroying the resource. Use terraform state rm to stop managing that interface. The provider cannot tell when it reaches the router through another interface than the one with that address.
 ---
 
 # ios_interface (Resource)
 
-Manages the settings of an interface of the router. The interface must already be there: this does not create loopbacks, VLANs or subinterfaces. Creating this resource takes over the interface, and destroying it clears the settings below and shuts the interface down. Settings this resource does not have are left as they are.
+Manages the settings of an interface of the router. A loopback that is not there is created, and destroying the resource removes a loopback, with every setting it has. Other interfaces must already be there: this does not create VLAN interfaces or subinterfaces. Creating this resource takes over such an interface, and destroying it clears the settings below and shuts the interface down. Settings this resource does not have are left as they are.
 
 **The address the provider connects to is protected**: taking it off its interface, changing it or shutting that interface down is an error, and so is destroying the resource. Use `terraform state rm` to stop managing that interface. The provider cannot tell when it reaches the router *through* another interface than the one with that address.
 
@@ -21,6 +21,12 @@ resource "ios_interface" "phones" {
   description  = "Phones"
   ipv4_address = "192.0.2.1/24"
   shutdown     = false
+}
+
+# A loopback that is not there yet is created.
+resource "ios_interface" "loopback" {
+  interface    = "Loopback0"
+  ipv4_address = "192.0.2.1/32"
 }
 ```
 
@@ -36,6 +42,7 @@ resource "ios_interface" "phones" {
 - `description` (String) A description. Omit it for none.
 - `duplex` (String) The duplex mode: `auto`, `full` or `half`. `full` and `half` need a fixed `speed`. When omitted, it stays as the router has it. Changing it interrupts the link.
 - `ipv4_address` (String) The address and the length of its network, such as `192.0.2.1/24`, `dhcp` to ask a DHCP server for one, or `none`. When omitted, it stays as the router has it. Secondary addresses are not managed.
+- `nat` (String) The side of address translation the interface is on (`ip nat`): `inside`, `outside` or `none`. See `ios_nat_inside_source`. When omitted, it stays as the router has it.
 - `shutdown` (Boolean) Whether the interface is shut down. When omitted, it stays as the router has it.
 - `speed` (String) The speed in Mbit/s: `auto`, `10`, `100` or `1000`. When omitted, it stays as the router has it. Changing it interrupts the link.
 
