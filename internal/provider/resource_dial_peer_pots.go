@@ -35,6 +35,7 @@ type dialPeerPOTSModel struct {
 	Port               types.String `tfsdk:"port"`
 	ForwardDigits      types.String `tfsdk:"forward_digits"`
 	DirectInwardDial   types.Bool   `tfsdk:"direct_inward_dial"`
+	PassThrough        types.Bool   `tfsdk:"supplementary_service_pass_through"`
 	TranslationIn      types.String `tfsdk:"translation_profile_incoming"`
 	TranslationOut     types.String `tfsdk:"translation_profile_outgoing"`
 	Huntstop           types.Bool   `tfsdk:"huntstop"`
@@ -67,6 +68,12 @@ func (r *dialPeerPOTSResource) Schema(_ context.Context, _ resource.SchemaReques
 		Computed:    true,
 		Default:     booldefault.StaticBool(false),
 		Description: "Whether an incoming call is sent straight to the number it called, without a second dial tone. Defaults to false.",
+	}
+	attrs["supplementary_service_pass_through"] = schema.BoolAttribute{
+		Optional:    true,
+		Computed:    true,
+		Default:     booldefault.StaticBool(false),
+		Description: "Whether supplementary services, such as transfer and hold, are passed on to the other end (`supplementary-service pass-through`). Defaults to false.",
 	}
 	resp.Schema = schema.Schema{
 		Description: "Manages a POTS dial peer (`dial-peer voice N pots`): calls to its numbers go out of a voice port, such as an analog phone or a PRI. " +
@@ -121,6 +128,7 @@ func (r *dialPeerPOTSResource) write(ctx context.Context, plan tfsdkGetter, stat
 		Port:                 m.Port.ValueString(),
 		ForwardDigits:        m.ForwardDigits.ValueString(),
 		DirectInwardDial:     m.DirectInwardDial.ValueBool(),
+		PassThrough:          m.PassThrough.ValueBool(),
 	}
 	if err := writeDialPeer(ctx, r.cfg, p); err != nil {
 		diags.AddError("Error writing dial peer", err.Error())
@@ -166,6 +174,7 @@ func (r *dialPeerPOTSResource) Read(ctx context.Context, req resource.ReadReques
 		Port:               stringOrNull(p.Port),
 		ForwardDigits:      stringOrNull(p.ForwardDigits),
 		DirectInwardDial:   types.BoolValue(p.DirectInwardDial),
+		PassThrough:        types.BoolValue(p.PassThrough),
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }

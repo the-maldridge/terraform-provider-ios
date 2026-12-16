@@ -43,3 +43,5 @@
 - `ios_interface`: `ipv4_address` takes `unnumbered` and an interface.
 - `ios_dns` and `ios_spanning_tree_vlan` resources.
 - `ios_interface` takes `h323_source_address` and `portfast`.
+- `ios_gw_accounting_file` and `ios_voice_rtp` resources.
+- `ios_dial_peer_pots` takes `supplementary_service_pass_through`.

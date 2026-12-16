@@ -264,3 +264,32 @@ func TestH323SourceAndPortfast(t *testing.T) {
 	out, err := BuildInterfaceConfig(*on, InterfaceSettings{H323Source: NoAddress, Portfast: &off})
 	check(t, "off", out, err, "interface Fa1/0\nno h323-gateway voip bind srcaddr 192.0.2.1\nno spanning-tree portfast", "")
 }
+
+func TestGWAccountingAndVoiceRTP(t *testing.T) {
+	cfg := syntheticConfig(t, "gw-accounting file\n primary ifs flash:cdr\nvoice rtp send-recv\n")
+	got, err := RunningGWAccountingFile(cfg)
+	if err != nil || got == nil || got.Primary != "flash:cdr" {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	if out := BuildGWAccountingFileConfig(got, GWAccountingFile{}); out != "gw-accounting file\nno primary" {
+		t.Errorf("got %q", out)
+	}
+	if on, err := RunningVoiceRTPSendRecv(cfg); err != nil || !on {
+		t.Errorf("send-recv: %v, %v", on, err)
+	}
+	for _, line := range []string{" primary\n", " primary ifs\n", " primary ftp host/file username u password hunter2\n"} {
+		_, err := RunningGWAccountingFile(syntheticConfig(t, "gw-accounting file\n"+line))
+		if err == nil || strings.Contains(err.Error(), "hunter2") {
+			t.Errorf("%q: %v", line, err)
+		}
+	}
+	pots := syntheticConfig(t, "dial-peer voice 1 pots\n supplementary-service pass-through\n")
+	p, err := RunningDialPeer(pots, 1)
+	if err != nil || !p.PassThrough {
+		t.Fatalf("got %+v, %v", p, err)
+	}
+	off := *p
+	off.PassThrough = false
+	out, err := BuildDialPeerConfig(p, off)
+	check(t, "off", out, err, "dial-peer voice 1 pots\nno supplementary-service pass-through", "")
+}

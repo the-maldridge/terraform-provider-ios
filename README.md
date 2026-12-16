@@ -21,6 +21,7 @@ Resources:
 - `ios_enable_secret`: the secret that gets a login to privilege 15.
 - `ios_ephone`: a phone, its MAC address, model and buttons.
 - `ios_ephone_dn`: an extension of CME, its number, label and name.
+- `ios_gw_accounting_file`: call records written to a file.
 - `ios_hostname`: the router's hostname.
 - `ios_interface`: the address, state, description and NAT side of an interface; creates loopbacks.
 - `ios_isdn_interface`: the ISDN settings of a PRI.
@@ -41,6 +42,7 @@ Resources:
 - `ios_user`: a local user account.
 - `ios_voice_class_codec`: a list of codecs for VoIP dial peers.
 - `ios_voice_port`: the description, automatic number, volume and caller ID of a voice port.
+- `ios_voice_rtp`: how the audio path of calls is opened.
 - `ios_voice_service_voip`: who may place VoIP calls, which calls connect, how faxes are sent, and the interfaces SIP uses.
 - `ios_voice_translation_profile`: which rules rewrite which number of a call.
 - `ios_voice_translation_rule`: rules that rewrite phone numbers.

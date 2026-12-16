@@ -47,6 +47,7 @@ resource "ios_dial_peer_pots" "trunk" {
 - `huntstop` (Boolean) Whether the router stops looking for another dial peer when a call cannot go out here. Defaults to false, as on the router.
 - `incoming_called_number` (String) The called numbers whose incoming calls this dial peer takes (`incoming called-number`), written like `destination_pattern`. Omit it for none.
 - `port` (String) The voice port calls go to, such as `1/0/0` for an analog port or `0/0/0:23` for a PRI. Omit it for none.
+- `supplementary_service_pass_through` (Boolean) Whether supplementary services, such as transfer and hold, are passed on to the other end (`supplementary-service pass-through`). Defaults to false.
 - `translation_profile_incoming` (String) The name of an `ios_voice_translation_profile` for calls that come in here. Omit it for none.
 - `translation_profile_outgoing` (String) The name of an `ios_voice_translation_profile` for calls that go out here. Omit it for none.
 

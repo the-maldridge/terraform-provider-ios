@@ -6,6 +6,8 @@ import (
 	"strings"
 )
 
+const passThroughLine = "supplementary-service pass-through"
+
 // The kinds of dial peer. They share one range of tags.
 const (
 	DialPeerPOTS = "pots"
@@ -29,10 +31,13 @@ type DialPeer struct {
 	// Huntstop ends the search for a dial peer at this one.
 	Huntstop bool
 
-	// Port, ForwardDigits and DirectInwardDial are for DialPeerPOTS.
+	// Port, ForwardDigits, DirectInwardDial and PassThrough are for
+	// DialPeerPOTS.
 	Port             string
 	ForwardDigits    string
 	DirectInwardDial bool
+	// PassThrough is "supplementary-service pass-through".
+	PassThrough bool
 
 	// The rest are for DialPeerVoIP. OutboundService is the NAME of
 	// "service NAME out-bound".
@@ -121,6 +126,10 @@ func RunningDialPeer(cfg Lines, tag int) (*DialPeer, error) {
 			return nil, err
 		}
 		p.DirectInwardDial = l != nil
+		if l, err = block.Children.One(passThroughLine); err != nil {
+			return nil, err
+		}
+		p.PassThrough = l != nil
 	case DialPeerVoIP:
 		l, err := block.Children.One("no vad")
 		if err != nil {
@@ -203,6 +212,7 @@ func BuildDialPeerConfig(current *DialPeer, desired DialPeer) (string, error) {
 	}
 	flag("huntstop", current.Huntstop, desired.Huntstop)
 	flag("direct-inward-dial", current.DirectInwardDial, desired.DirectInwardDial)
+	flag(passThroughLine, current.PassThrough, desired.PassThrough)
 	flag("vad", !current.NoVAD, !desired.NoVAD)
 	if len(lines) == 0 && !create {
 		return "", nil

@@ -12,8 +12,8 @@ import (
 // emulateRouting makes f apply access lists, NAT rules, DHCP, BGP and
 // loopbacks to its running config, roughly as IOS does.
 func emulateRouting(f *fakeRouter) {
-	header := regexp.MustCompile(`^(interface|ip dhcp pool|router bgp|ip access-list (standard|extended)) \S+$`)
-	global := regexp.MustCompile(`^(no )?(access-list |ip nat inside source |ip dhcp excluded-address |ip name-server |ip dns server|spanning-tree vlan )`)
+	header := regexp.MustCompile(`^(interface|ip dhcp pool|router bgp|ip access-list (standard|extended)|gw-accounting) \S+$`)
+	global := regexp.MustCompile(`^(no )?(access-list |ip nat inside source |ip dhcp excluded-address |ip name-server |ip dns server|spanning-tree vlan |voice rtp )`)
 	// starts reports whether line has the words of prefix first.
 	starts := func(line, prefix string) bool {
 		l, p := strings.Fields(line), strings.Fields(prefix)
@@ -248,4 +248,21 @@ func TestH323SourceAndPortfastResource(t *testing.T) {
 	wantSent(t, f,
 		"interface Loopback7\nh323-gateway voip bind srcaddr 192.0.2.7\nspanning-tree portfast",
 		"interface Loopback7\nno h323-gateway voip bind srcaddr 192.0.2.7\nno spanning-tree portfast")
+}
+
+func TestGWAccountingAndVoiceRTPResources(t *testing.T) {
+	f, ts, before := routingRouter(t)
+	const gw, rtp = "ios_gw_accounting_file", "ios_voice_rtp"
+	records := ts.apply(gw, nil, map[string]any{"primary_ifs": "flash:cdr"})
+	wantAttrs(t, "records", ts.read(gw, "gw-accounting-file"), map[string]any{"primary_ifs": "flash:cdr"})
+	audio := ts.apply(rtp, nil, map[string]any{"send_recv": true})
+	wantAttrs(t, "audio", ts.read(rtp, "voice-rtp"), map[string]any{"send_recv": true})
+	ts.apply(gw, records, nil)
+	ts.apply(rtp, audio, nil)
+	wantSent(t, f,
+		"gw-accounting file\nprimary ifs flash:cdr",
+		"voice rtp send-recv",
+		"no gw-accounting file",
+		"no voice rtp send-recv")
+	unchanged(t, f, before)
 }
