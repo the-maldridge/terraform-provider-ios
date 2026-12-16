@@ -1,6 +1,7 @@
 package client
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -103,7 +104,8 @@ func TestBuildControllerT1Config(t *testing.T) {
 // The configs here are SYNTHETIC.
 func TestISDNInterface(t *testing.T) {
 	got, err := RunningISDNInterface(cme00Config(t), "Serial0/0/0:23")
-	if want := (ISDNInterface{Interface: "Serial0/0/0:23", SwitchType: "primary-ni", IncomingVoice: "voice"}); err != nil || got == nil || *got != want {
+	on, off := true, false
+	if want := (&ISDNInterface{Interface: "Serial0/0/0:23", SwitchType: "primary-ni", IncomingVoice: "voice", Emulate: "user", CallingName: &off, NegotiateB: &off}); err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("cme00: %+v, %v, want %+v", got, err, want)
 	}
 	const name = "Serial1/0:23"
@@ -111,11 +113,18 @@ func TestISDNInterface(t *testing.T) {
 		" isdn switch-type primary-5ess\n isdn incoming-voice modem\n":               "interface Serial1/0:23\nisdn switch-type primary-ni\nisdn incoming-voice voice\nno cdp enable",
 		" isdn switch-type primary-ni\n no cdp enable\n":                             "interface Serial1/0:23\nisdn incoming-voice voice",
 		" isdn switch-type primary-ni\n isdn incoming-voice voice\n no cdp enable\n": "",
-		" isdn incoming-voice\n":          "error",
-		" isdn incoming-voice modem 56\n": "error",
-		" isdn switch-type\n":             "error",
-		" isdn\n":                         "error",
-		" no cdp\n":                       "error",
+		" description To a  PBX\n isdn switch-type primary-ni\n isdn protocol-emulate network\n isdn incoming-voice voice\n isdn supp-service name calling\n isdn negotiate-bchan\n no cdp enable\n": "interface Serial1/0:23\nno description\n" +
+			"isdn protocol-emulate user\nno isdn supp-service name calling\nno isdn negotiate-bchan",
+		" isdn negotiate-bchan resend-setup\n": "error",
+		" isdn protocol-emulate\n":             "error",
+		" isdn protocol-emulate netw\n":        "error",
+		" isdn supp-service name\n":            "error",
+		" description\n":                       "error",
+		" isdn incoming-voice\n":               "error",
+		" isdn incoming-voice modem 56\n":      "error",
+		" isdn switch-type\n":                  "error",
+		" isdn\n":                              "error",
+		" no cdp\n":                            "error",
 	} {
 		cfg, err := ParseRunningConfig("isdn switch-type primary-ni\n!\ninterface " + name + "\n" + block + "!\nend\n")
 		if err != nil {
@@ -132,6 +141,14 @@ func TestISDNInterface(t *testing.T) {
 		if got, err := BuildISDNInterfaceClear(cfg, "Serial1/1:23"); err != nil || got != "" {
 			t.Errorf("missing interface: %q, %v", got, err)
 		}
+	}
+	// What is left to the router is not touched.
+	set := ISDNInterface{Interface: name, Description: "PBX", Emulate: "network", CallingName: &on, NegotiateB: &on}
+	if got := BuildISDNInterfaceConfig(ISDNInterface{}, set); got != "interface Serial1/0:23\ndescription PBX\nisdn protocol-emulate network\nisdn supp-service name calling\nisdn negotiate-bchan" {
+		t.Errorf("got %q", got)
+	}
+	if got := BuildISDNInterfaceConfig(set, ISDNInterface{Interface: name, Description: "PBX"}); got != "" {
+		t.Errorf("got %q", got)
 	}
 	if got := BuildISDNInterfaceConfig(ISDNInterface{IncomingVoice: "voice"}, ISDNInterface{Interface: name, CDP: true}); got != "interface Serial1/0:23\nno isdn incoming-voice voice\ncdp enable" {
 		t.Errorf("got %q", got)

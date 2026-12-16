@@ -161,7 +161,7 @@ func TestISDNInterfaceResource(t *testing.T) {
 	f := cme00Router(t)
 	emulateTrunk(f)
 	ts := newTestServer(t, f)
-	initial := map[string]any{"id": name, "interface": name, "switch_type": "primary-ni", "incoming_voice": "voice", "cdp": false}
+	initial := map[string]any{"id": name, "interface": name, "switch_type": "primary-ni", "incoming_voice": "voice", "cdp": false, "protocol_emulate": "user", "calling_name": false, "negotiate_bchan": false, "description": nil}
 	wantAttrs(t, "imported", ts.read(typ, name), initial)
 	if got := ts.read(typ, "Serial0/0/1:23"); got != nil {
 		t.Errorf("Serial0/0/1:23 = %v, want none", got)
@@ -175,13 +175,15 @@ func TestISDNInterfaceResource(t *testing.T) {
 		t.Errorf("adopting sent %q", f.config)
 	}
 	wantAttrs(t, "adopted", ts.attrs(ts.resourceType(typ), state), initial)
-	state = ts.apply(typ, state, map[string]any{"interface": name, "switch_type": "primary-5ess", "incoming_voice": "modem", "cdp": true})
-	wantAttrs(t, "changed", ts.refresh(typ, state), map[string]any{"switch_type": "primary-5ess", "incoming_voice": "modem", "cdp": true})
+	state = ts.apply(typ, state, map[string]any{"interface": name, "switch_type": "primary-5ess", "incoming_voice": "modem", "cdp": true,
+		"protocol_emulate": "network", "calling_name": true, "negotiate_bchan": true, "description": "To a PBX"})
+	wantAttrs(t, "changed", ts.refresh(typ, state), map[string]any{"switch_type": "primary-5ess", "incoming_voice": "modem", "cdp": true,
+		"protocol_emulate": "network", "calling_name": true, "negotiate_bchan": true, "description": "To a PBX"})
 	ts.apply(typ, state, nil)
 	wantAttrs(t, "cleared", ts.read(typ, name), initial)
 	if want := []string{
-		"interface Serial0/0/0:23\nisdn switch-type primary-5ess\nisdn incoming-voice modem\ncdp enable",
-		"interface Serial0/0/0:23\nisdn switch-type primary-ni\nisdn incoming-voice voice\nno cdp enable",
+		"interface Serial0/0/0:23\ndescription To a PBX\nisdn switch-type primary-5ess\nisdn incoming-voice modem\nisdn protocol-emulate network\nisdn supp-service name calling\nisdn negotiate-bchan\ncdp enable",
+		"interface Serial0/0/0:23\nno description\nisdn switch-type primary-ni\nisdn incoming-voice voice\nisdn protocol-emulate user\nno isdn supp-service name calling\nno isdn negotiate-bchan\nno cdp enable",
 	}; !slices.Equal(f.config, want) {
 		t.Errorf("sent %q, want %q", f.config, want)
 	}

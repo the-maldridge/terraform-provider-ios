@@ -35,7 +35,7 @@ resource "ios_interface" "phones" {
 
 - `description` (String) A description. Omit it for none.
 - `duplex` (String) The duplex mode: `auto`, `full` or `half`. `full` and `half` need a fixed `speed`. When omitted, it stays as the router has it. Changing it interrupts the link.
-- `ipv4_address` (String) The address and the length of its network, such as `192.0.2.1/24`, or `none`. When omitted, it stays as the router has it. Secondary addresses are not managed.
+- `ipv4_address` (String) The address and the length of its network, such as `192.0.2.1/24`, `dhcp` to ask a DHCP server for one, or `none`. When omitted, it stays as the router has it. Secondary addresses are not managed.
 - `shutdown` (Boolean) Whether the interface is shut down. When omitted, it stays as the router has it.
 - `speed` (String) The speed in Mbit/s: `auto`, `10`, `100` or `1000`. When omitted, it stays as the router has it. Changing it interrupts the link.
 

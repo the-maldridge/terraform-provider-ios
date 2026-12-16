@@ -78,9 +78,9 @@ func (r *interfaceResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			"ipv4_address": schema.StringAttribute{
 				Optional:      true,
 				Computed:      true,
-				Description:   "The address and the length of its network, such as `192.0.2.1/24`, or `none`. When omitted, it stays as the router has it. Secondary addresses are not managed.",
+				Description:   "The address and the length of its network, such as `192.0.2.1/24`, `dhcp` to ask a DHCP server for one, or `none`. When omitted, it stays as the router has it. Secondary addresses are not managed.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-				Validators:    []validator.String{stringFunc{desc: "must be an IPv4 address with a length, or none", check: validateInterfaceAddress}},
+				Validators:    []validator.String{stringFunc{desc: "must be an IPv4 address with a length, dhcp or none", check: validateInterfaceAddress}},
 			},
 			"shutdown": schema.BoolAttribute{
 				Optional:      true,
@@ -129,11 +129,11 @@ func choice(desc string, values ...string) schema.StringAttribute {
 }
 
 func validateInterfaceAddress(s string) error {
-	if s == client.NoAddress {
+	if s == client.NoAddress || s == client.DHCPAddress {
 		return nil
 	}
 	if p, err := netip.ParsePrefix(s); err != nil || !p.Addr().Is4() {
-		return fmt.Errorf("%q must be an IPv4 address with the length of its network, such as 192.0.2.1/24, or none", s)
+		return fmt.Errorf("%q must be an IPv4 address with the length of its network, such as 192.0.2.1/24, dhcp or none", s)
 	}
 	return nil
 }
@@ -156,8 +156,9 @@ func hostAddresses(ctx context.Context, cfg *Config) ([]netip.Addr, error) {
 }
 
 // guard is an error when changing the interface i to s would end the
-// provider's own session, or might.
-func (r *interfaceResource) guard(ctx context.Context, i client.Interface, s client.InterfaceSettings) error {
+// provider's own session, or might. lease finds the address an interface
+// got from DHCP.
+func (r *interfaceResource) guard(ctx context.Context, i client.Interface, s client.InterfaceSettings, lease func() (netip.Addr, error)) error {
 	if r.cfg.SerialDevice != "" {
 		// Nothing done to an interface cuts off the console.
 		return nil
@@ -169,10 +170,26 @@ func (r *interfaceResource) guard(ctx context.Context, i client.Interface, s cli
 	if err != nil {
 		return fmt.Errorf("ios: cannot tell whether %s has the address the provider connects to, so its address and state are not changed; set the provider's host to an address: %w", i.Name, err)
 	}
-	if i.Holds(addrs) {
+	holds := i.Holds(addrs)
+	if i.Address == client.DHCPAddress && !holds {
+		a, err := lease()
+		if err != nil {
+			return fmt.Errorf("ios: cannot tell which address %s got from DHCP, and so whether the provider connects to it; its address and state are not changed: %w", i.Name, err)
+		}
+		holds = a.IsValid() && slices.Contains(addrs, a)
+	}
+	if holds {
 		return fmt.Errorf("ios: %s has the address the provider connects to (%s); taking it away or shutting the interface down would cut the provider off", i.Name, r.cfg.Host)
 	}
 	return nil
+}
+
+func interfaceLease(ctx context.Context, cl *session, name string) (netip.Addr, error) {
+	out, err := cl.Show(ctx, client.ShowIPInterfaceBrief)
+	if err != nil {
+		return netip.Addr{}, err
+	}
+	return client.InterfaceLease(out, name)
 }
 
 // read returns nil when there is no such interface.
@@ -228,7 +245,7 @@ func (r *interfaceResource) write(ctx context.Context, plan tfsdkGetter, state t
 			if current == nil {
 				return "", fmt.Errorf("ios: the router has no interface %s", name)
 			}
-			if err := r.guard(ctx, *current, desired); err != nil {
+			if err := r.guard(ctx, *current, desired, func() (netip.Addr, error) { return interfaceLease(ctx, cl, name) }); err != nil {
 				return "", err
 			}
 			return client.BuildInterfaceConfig(*current, desired)
@@ -288,7 +305,7 @@ func (r *interfaceResource) Delete(ctx context.Context, req resource.DeleteReque
 				return "", err
 			}
 			cleared := client.ClearedInterface(*current)
-			if err := r.guard(ctx, *current, cleared); err != nil {
+			if err := r.guard(ctx, *current, cleared, func() (netip.Addr, error) { return interfaceLease(ctx, cl, name) }); err != nil {
 				return "", err
 			}
 			return client.BuildInterfaceConfig(*current, cleared)

@@ -28,3 +28,5 @@
 - `ios_aaa` and `ios_line` resources, which refuse changes that would lock the provider out.
 - `ios_services`, `ios_scheduler` and `ios_pki_token` resources.
 - `ios_create_cnf_files` action.
+- `ios_isdn_interface`: `protocol_emulate`, `calling_name`, `negotiate_bchan` and `description`.
+- `ios_interface`: `ipv4_address = "dhcp"`.

@@ -9,6 +9,10 @@ import (
 // NoAddress is the Address of an Interface without one.
 const NoAddress = "none"
 
+// DHCPAddress is the Address of an Interface that asks a DHCP server for
+// one. InterfaceLease finds what it got.
+const DHCPAddress = "dhcp"
+
 // autoNegotiate is what Duplex and Speed are unless set.
 const autoNegotiate = "auto"
 
@@ -18,7 +22,7 @@ type Interface struct {
 	Name        string
 	Description string
 	// Address is the address and the length of its network,
-	// "192.0.2.1/24", or NoAddress.
+	// "192.0.2.1/24", NoAddress or DHCPAddress.
 	Address string
 	// Secondary are the further addresses, which are only read.
 	Secondary []netip.Addr
@@ -37,8 +41,8 @@ type InterfaceSettings struct {
 }
 
 // RunningInterface returns the interface called name, or nil when there
-// is none. Settings Interface has no field for are not read. An address
-// from DHCP is an error.
+// is none. Settings Interface has no field for are not read. "ip address
+// dhcp" with options, and other ways to get an address, are errors.
 func RunningInterface(cfg Lines, name string) (*Interface, error) {
 	block, err := cfg.One("interface", name)
 	if err != nil || block == nil {
@@ -73,8 +77,12 @@ func RunningInterface(cfg Lines, name string) (*Interface, error) {
 		if len(f) == 2 {
 			return nil, halfRead(l.Text)
 		}
+		if f[2] == DHCPAddress && len(f) == 3 && i.Address == NoAddress {
+			i.Address = DHCPAddress
+			continue
+		}
 		if _, err := netip.ParseAddr(f[2]); err != nil {
-			return nil, fmt.Errorf("ios: interface %s has %q; only a fixed address is supported", name, l.Text)
+			return nil, fmt.Errorf("ios: interface %s has %q; only a fixed address and a plain \"ip address dhcp\" are supported", name, l.Text)
 		}
 		if len(f) < 4 {
 			return nil, halfRead(l.Text)
@@ -127,9 +135,12 @@ func BuildInterfaceConfig(current Interface, desired InterfaceSettings) (string,
 		lines = append(lines, "description "+desired.Description)
 	}
 	if desired.Address != "" && desired.Address != current.Address {
-		if desired.Address == NoAddress {
+		switch desired.Address {
+		case NoAddress:
 			lines = append(lines, "no ip address")
-		} else {
+		case DHCPAddress:
+			lines = append(lines, "ip address dhcp")
+		default:
 			p, err := netip.ParsePrefix(desired.Address)
 			if err != nil || !p.Addr().Is4() {
 				return "", fmt.Errorf("ios: %q is not an address and a length, such as 192.0.2.1/24", desired.Address)
@@ -164,6 +175,35 @@ func BuildInterfaceConfig(current Interface, desired InterfaceSettings) (string,
 		return "", nil
 	}
 	return "interface " + current.Name + "\n" + strings.Join(lines, "\n"), nil
+}
+
+// ShowIPInterfaceBrief is the command InterfaceLease reads.
+const ShowIPInterfaceBrief = "show ip interface brief"
+
+// InterfaceLease returns the address an interface has right now, from the
+// output of ShowIPInterfaceBrief; not valid when it has none. An interface
+// that is not listed, or cannot be read, is an error.
+func InterfaceLease(output, name string) (netip.Addr, error) {
+	for _, line := range strings.Split(output, "\n") {
+		f := strings.Fields(line)
+		if len(f) == 0 || f[0] != name {
+			continue
+		}
+		// Interface, IP-Address, OK?, Method, Status (one or two words),
+		// Protocol.
+		if len(f) < 6 {
+			return netip.Addr{}, halfReadShow(ShowIPInterfaceBrief, line)
+		}
+		if f[1] == "unassigned" {
+			return netip.Addr{}, nil
+		}
+		a, err := netip.ParseAddr(f[1])
+		if err != nil {
+			return netip.Addr{}, halfReadShow(ShowIPInterfaceBrief, line)
+		}
+		return a, nil
+	}
+	return netip.Addr{}, fmt.Errorf("ios: %s does not list %s", ShowIPInterfaceBrief, name)
 }
 
 // ClearedInterface is what an interface of a new router has: nothing,

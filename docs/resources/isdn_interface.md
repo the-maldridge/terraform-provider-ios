@@ -4,11 +4,14 @@ page_title: "ios_isdn_interface Resource - terraform-provider-ios"
 subcategory: ""
 description: |-
   Manages the ISDN settings of a PRI's interface, such as Serial0/0/0:23. The pri_group_timeslots of an ios_controller_t1 makes the interface, so creating this resource takes over one that must already be there, and destroying it returns the settings below to what a new PRI has. Settings this resource does not have are left as they are.
+  Changing the pri_group_timeslots of the controller makes the interface anew, without these settings: the next apply puts back those the configuration has, but a setting left to the router is lost.
 ---
 
 # ios_isdn_interface (Resource)
 
 Manages the ISDN settings of a PRI's interface, such as `Serial0/0/0:23`. The `pri_group_timeslots` of an `ios_controller_t1` makes the interface, so creating this resource takes over one that must already be there, and destroying it returns the settings below to what a new PRI has. Settings this resource does not have are left as they are.
+
+Changing the `pri_group_timeslots` of the controller makes the interface anew, without these settings: the next apply puts back those the configuration has, but a setting left to the router is lost.
 
 ## Example Usage
 
@@ -16,6 +19,15 @@ Manages the ISDN settings of a PRI's interface, such as `Serial0/0/0:23`. The `p
 resource "ios_isdn_interface" "carrier" {
   interface   = "Serial${ios_controller_t1.carrier.controller}:23"
   switch_type = "primary-ni"
+}
+
+# A PBX on the other end: the router plays the carrier.
+resource "ios_isdn_interface" "pbx" {
+  interface        = "Serial0/1/0:23"
+  description      = "PBX"
+  switch_type      = "primary-ni"
+  protocol_emulate = "network"
+  calling_name     = true
 }
 ```
 
@@ -28,8 +40,12 @@ resource "ios_isdn_interface" "carrier" {
 
 ### Optional
 
+- `calling_name` (Boolean) Whether the caller's name is sent along (`isdn supp-service name calling`). When omitted, it stays as the router has it.
 - `cdp` (Boolean) Whether CDP runs on the interface. Defaults to false.
+- `description` (String) A description. Omit it for none.
 - `incoming_voice` (String) How incoming voice calls are handled: `voice`, or `modem` to send them to the modems. Defaults to `voice`.
+- `negotiate_bchan` (Boolean) Whether the router takes another B channel than the one it asked for (`isdn negotiate-bchan`). One with options, such as `resend-setup`, is an error. When omitted, it stays as the router has it.
+- `protocol_emulate` (String) The side of the line the router plays (`isdn protocol-emulate`): `user`, as towards a carrier and the router's default, or `network`, as towards a PBX. One end of the line must be each, or no calls pass. When omitted, it stays as the router has it.
 - `switch_type` (String) The switch type, such as `primary-ni`. A new PRI starts with the one of `ios_isdn_switch_type`, but does not follow it later. When omitted, it stays as the router has it.
 
 ### Read-Only

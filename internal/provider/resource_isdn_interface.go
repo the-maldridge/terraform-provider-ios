@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -34,6 +35,10 @@ type isdnInterfaceModel struct {
 	SwitchType    types.String `tfsdk:"switch_type"`
 	IncomingVoice types.String `tfsdk:"incoming_voice"`
 	CDP           types.Bool   `tfsdk:"cdp"`
+	Description   types.String `tfsdk:"description"`
+	Emulate       types.String `tfsdk:"protocol_emulate"`
+	CallingName   types.Bool   `tfsdk:"calling_name"`
+	NegotiateB    types.Bool   `tfsdk:"negotiate_bchan"`
 }
 
 // NewISDNInterfaceResource returns the ios_isdn_interface resource.
@@ -46,10 +51,20 @@ func (r *isdnInterfaceResource) Metadata(_ context.Context, req resource.Metadat
 }
 
 func (r *isdnInterfaceResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	flag := func(desc string) schema.BoolAttribute {
+		return schema.BoolAttribute{
+			Optional:      true,
+			Computed:      true,
+			Description:   desc + " When omitted, it stays as the router has it.",
+			PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+		}
+	}
 	resp.Schema = schema.Schema{
 		Description: "Manages the ISDN settings of a PRI's interface, such as `Serial0/0/0:23`. " +
 			"The `pri_group_timeslots` of an `ios_controller_t1` makes the interface, so creating this resource takes over one that must already be there, " +
-			"and destroying it returns the settings below to what a new PRI has. Settings this resource does not have are left as they are.",
+			"and destroying it returns the settings below to what a new PRI has. Settings this resource does not have are left as they are.\n\n" +
+			"Changing the `pri_group_timeslots` of the controller makes the interface anew, without these settings: the next apply puts back those the configuration has, " +
+			"but a setting left to the router is lost.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
@@ -88,6 +103,15 @@ func (r *isdnInterfaceResource) Schema(_ context.Context, _ resource.SchemaReque
 				Default:     booldefault.StaticBool(false),
 				Description: "Whether CDP runs on the interface. Defaults to false.",
 			},
+			"description": schema.StringAttribute{
+				Optional:    true,
+				Description: "A description. Omit it for none.",
+				Validators:  []validator.String{stringFunc{desc: "must be plain text", check: validateText}},
+			},
+			"protocol_emulate": choice("The side of the line the router plays (`isdn protocol-emulate`): `user`, as towards a carrier and the router's default, or `network`, as towards a PBX. "+
+				"One end of the line must be each, or no calls pass. When omitted, it stays as the router has it.", client.EmulateUser, client.EmulateNetwork),
+			"calling_name":    flag("Whether the caller's name is sent along (`isdn supp-service name calling`)."),
+			"negotiate_bchan": flag("Whether the router takes another B channel than the one it asked for (`isdn negotiate-bchan`). One with options, such as `resend-setup`, is an error."),
 		},
 	}
 }
@@ -124,6 +148,10 @@ func isdnInterfaceState(i client.ISDNInterface) isdnInterfaceModel {
 		SwitchType:    stringOrNull(i.SwitchType),
 		IncomingVoice: stringOrNull(i.IncomingVoice),
 		CDP:           types.BoolValue(i.CDP),
+		Description:   stringOrNull(i.Description),
+		Emulate:       types.StringValue(i.Emulate),
+		CallingName:   types.BoolPointerValue(i.CallingName),
+		NegotiateB:    types.BoolPointerValue(i.NegotiateB),
 	}
 }
 
@@ -139,6 +167,10 @@ func (r *isdnInterfaceResource) write(ctx context.Context, plan tfsdkGetter, sta
 		SwitchType:    m.SwitchType.ValueString(),
 		IncomingVoice: m.IncomingVoice.ValueString(),
 		CDP:           m.CDP.ValueBool(),
+		Description:   m.Description.ValueString(),
+		Emulate:       m.Emulate.ValueString(),
+		CallingName:   boolOrNil(m.CallingName),
+		NegotiateB:    boolOrNil(m.NegotiateB),
 	}
 	err := useRouter(ctx, r.cfg, func(cl *session) error {
 		return cl.converge(ctx, "interface "+desired.Interface, func(cfg client.Lines) (string, error) {
@@ -156,7 +188,7 @@ func (r *isdnInterfaceResource) write(ctx context.Context, plan tfsdkGetter, sta
 		diags.AddError("Error writing ISDN interface", err.Error())
 		return diags
 	}
-	// The switch type may be one the configuration left to the router.
+	// Some settings may be ones the configuration left to the router.
 	now, err := r.read(ctx, desired.Interface)
 	if err != nil || now == nil {
 		diags.AddError("Error reading ISDN interface", fmt.Sprintf("after the change: %v", err))

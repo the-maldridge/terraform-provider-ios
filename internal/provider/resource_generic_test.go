@@ -102,9 +102,39 @@ func TestInterfaceGuardConsole(t *testing.T) {
 	i := client.Interface{Name: "FastEthernet0/0", Address: "192.0.2.1/24"}
 	s := client.InterfaceSettings{Shutdown: &down}
 	for cfg, wantErr := range map[*Config]bool{{Host: "192.0.2.1"}: true, {SerialDevice: "/dev/ttyS9"}: false} {
-		err := (&interfaceResource{cfg: cfg}).guard(context.Background(), i, s)
+		err := (&interfaceResource{cfg: cfg}).guard(context.Background(), i, s, nil)
 		if (err != nil) != wantErr {
 			t.Errorf("host %q, device %q: %v", cfg.Host, cfg.SerialDevice, err)
+		}
+	}
+}
+
+// An address from DHCP is protected like a fixed one, and so is one that
+// cannot be read.
+func TestInterfaceGuardDHCP(t *testing.T) {
+	const typ, name = "ios_interface", "FastEthernet0/0"
+	for brief, text := range map[string]string{
+		"FastEthernet0/0  172.16.34.5  YES DHCP  up  up\n":                      "would cut the provider off",
+		"FastEthernet0/0  192.0.2.1    YES DHCP  up  up\n":                      "",
+		"FastEthernet0/0  unassigned   YES DHCP  up  up\n":                      "",
+		"FastEthernet0/1  unassigned   YES NVRAM administratively down  down\n": "cannot tell which address",
+	} {
+		resolveTo(t, "172.16.34.5")
+		f := cme00Router(t)
+		f.shows["show running-config"] = strings.Replace(f.shows["show running-config"], " ip address 172.16.34.5 255.255.255.0", " ip address dhcp", 1)
+		f.shows[client.ShowIPInterfaceBrief] = brief
+		emulateBlocks(f, "interface")
+		ts := newTestServer(t, f)
+		wantAttrs(t, "imported", ts.read(typ, name), map[string]any{"ipv4_address": "dhcp"})
+		state := ts.apply(typ, nil, map[string]any{"interface": name, "ipv4_address": "dhcp"})
+		wantSent(t, f)
+		_, diags := ts.tryApply(typ, state, map[string]any{"interface": name, "shutdown": true})
+		if text == "" {
+			failOnDiags(t, brief, diags)
+			wantSent(t, f, "interface FastEthernet0/0\nshutdown")
+		} else {
+			wantError(t, brief, diags, text)
+			wantSent(t, f)
 		}
 	}
 }
@@ -217,7 +247,7 @@ func TestGenericValidators(t *testing.T) {
 		ok, bad []string
 	}{
 		"network": {validateNetwork, []string{"0.0.0.0/0", "192.0.2.0/24"}, []string{"", "192.0.2.0", "192.0.2.1/24", "::/0"}},
-		"address": {validateInterfaceAddress, []string{"none", "192.0.2.1/24"}, []string{"", "192.0.2.1", "dhcp", "2001:db8::1/64"}},
+		"address": {validateInterfaceAddress, []string{"none", "dhcp", "192.0.2.1/24"}, []string{"", "192.0.2.1", "DHCP", "2001:db8::1/64"}},
 		"server":  {validateServer, []string{"pool.ntp.org", "192.0.2.1"}, []string{"", "a b", "a\nend", "-a", "a?"}},
 		"domain":  {validateDomainName, []string{"example.net", "lab"}, []string{"", "a..b", ".a", "a b", "a\nend", strings.Repeat("a", 254)}},
 	} {

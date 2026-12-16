@@ -90,6 +90,14 @@ func stringOrNull(s string) types.String {
 	return types.StringValue(s)
 }
 
+// boolOrNil is nil for a setting the configuration leaves to the router.
+func boolOrNil(b types.Bool) *bool {
+	if b.IsNull() || b.IsUnknown() {
+		return nil
+	}
+	return b.ValueBoolPointer()
+}
+
 // setOfStrings converts a slice to a types.Set whose elements are of
 // elemType (types.StringType or a string-based custom type). A nil slice
 // becomes an empty (not null) set.

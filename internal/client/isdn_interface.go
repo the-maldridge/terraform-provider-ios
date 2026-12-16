@@ -19,7 +19,22 @@ type ISDNInterface struct {
 	// IncomingVoice is "voice" or "modem"; "" when not set.
 	IncomingVoice string
 	CDP           bool
+	Description   string
+	// Emulate is the side of the line the router plays, EmulateUser or
+	// EmulateNetwork. In a desired ISDNInterface, "" leaves it.
+	Emulate string
+	// CallingName is "isdn supp-service name calling", NegotiateB
+	// "isdn negotiate-bchan". RunningISDNInterface always sets them; nil in
+	// a desired ISDNInterface leaves the setting.
+	CallingName, NegotiateB *bool
 }
+
+// The values of "isdn protocol-emulate". A PRI is the user side unless
+// told otherwise.
+const (
+	EmulateUser    = "user"
+	EmulateNetwork = "network"
+)
 
 // RunningISDNInterface returns the interface, or nil when there is none.
 // Settings ISDNInterface has no field for are not read.
@@ -52,13 +67,61 @@ func RunningISDNInterface(cfg Lines, name string) (*ISDNInterface, error) {
 		return nil, err
 	}
 	i.CDP = noCDP == nil
+	description, err := block.Children.One("description")
+	if err != nil {
+		return nil, err
+	}
+	if description != nil {
+		if i.Description = description.After(1); i.Description == "" {
+			return nil, halfRead(description.Text)
+		}
+	}
+	emulate, err := block.Children.One("isdn protocol-emulate")
+	if err != nil {
+		return nil, err
+	}
+	i.Emulate = EmulateUser
+	if emulate != nil {
+		if f := emulate.Fields(); len(f) != 3 || f[2] != EmulateUser && f[2] != EmulateNetwork {
+			return nil, halfRead(emulate.Text)
+		}
+		i.Emulate = emulate.Fields()[2]
+	}
+	for _, s := range []struct {
+		line string
+		into **bool
+	}{{callingNameLine, &i.CallingName}, {negotiateBLine, &i.NegotiateB}} {
+		l, err := block.Children.One(s.line)
+		if err != nil {
+			return nil, err
+		}
+		// "isdn negotiate-bchan resend-setup": sending the line without
+		// the option could drop it.
+		if l != nil && len(l.Fields()) != len(strings.Fields(s.line)) {
+			return nil, fmt.Errorf("ios: interface %s has %q, which is more than this provider supports", name, l.Text)
+		}
+		on := l != nil
+		*s.into = &on
+	}
 	return i, nil
 }
+
+const (
+	callingNameLine = "isdn supp-service name calling"
+	negotiateBLine  = "isdn negotiate-bchan"
+)
 
 // BuildISDNInterfaceConfig returns the configuration that takes the
 // interface from current to desired; "" when there is nothing to change.
 func BuildISDNInterfaceConfig(current, desired ISDNInterface) string {
 	var lines []string
+	switch desired.Description {
+	case current.Description:
+	case "":
+		lines = append(lines, "no description")
+	default:
+		lines = append(lines, "description "+desired.Description)
+	}
 	if desired.SwitchType != "" && current.SwitchType != desired.SwitchType {
 		lines = append(lines, "isdn switch-type "+desired.SwitchType)
 	}
@@ -67,6 +130,22 @@ func BuildISDNInterfaceConfig(current, desired ISDNInterface) string {
 			lines = append(lines, "no isdn incoming-voice "+current.IncomingVoice)
 		} else {
 			lines = append(lines, "isdn incoming-voice "+desired.IncomingVoice)
+		}
+	}
+	if desired.Emulate != "" && desired.Emulate != current.Emulate {
+		lines = append(lines, "isdn protocol-emulate "+desired.Emulate)
+	}
+	for _, s := range []struct {
+		line     string
+		from, to *bool
+	}{{callingNameLine, current.CallingName, desired.CallingName}, {negotiateBLine, current.NegotiateB, desired.NegotiateB}} {
+		on := s.from != nil && *s.from
+		switch {
+		case s.to == nil || *s.to == on:
+		case *s.to:
+			lines = append(lines, s.line)
+		default:
+			lines = append(lines, "no "+s.line)
 		}
 	}
 	if current.CDP != desired.CDP {
@@ -94,5 +173,8 @@ func BuildISDNInterfaceClear(cfg Lines, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return BuildISDNInterfaceConfig(*current, ISDNInterface{Interface: name, SwitchType: global, IncomingVoice: DefaultIncomingVoice}), nil
+	off := false
+	return BuildISDNInterfaceConfig(*current, ISDNInterface{
+		Interface: name, SwitchType: global, IncomingVoice: DefaultIncomingVoice, Emulate: EmulateUser, CallingName: &off, NegotiateB: &off,
+	}), nil
 }

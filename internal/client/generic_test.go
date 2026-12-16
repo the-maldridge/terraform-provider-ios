@@ -148,12 +148,30 @@ func TestRunningInterface(t *testing.T) {
 	}
 	for line, text := range map[string]string{
 		"ip address": "cannot parse", "ip address 192.0.2.1": "cannot parse", "ip address 192.0.2.1 255.255": "cannot parse",
-		"ip address 192.0.2.1 255.255.255.0 sec": "cannot parse", "ip address dhcp": "only a fixed address", "ip addr": "cannot parse",
+		"ip address 192.0.2.1 255.255.255.0 sec": "cannot parse", "ip address dhcp client-id Gi0/0": "only a fixed address", "ip address negotiated": "only a fixed address", "ip address dhcp\n ip address dhcp": "only a fixed address", "ip addr": "cannot parse",
 		"shut": "cannot parse", "description": "cannot parse", "duplex": "cannot parse", "speed": "cannot parse",
 		"ip address 192.0.2.1 255.255.255.0\n ip address 192.0.2.2 255.255.255.0": "cannot parse",
 	} {
 		_, err := RunningInterface(parse(t, "interface Gi0/0\n "+line+"\n"), "Gi0/0")
 		wantErr(t, line, err, text)
+	}
+}
+
+func TestInterfaceDHCP(t *testing.T) {
+	got, err := RunningInterface(parse(t, "interface Gi0/0\n ip address dhcp\n"), "Gi0/0")
+	if err != nil || got.Address != DHCPAddress {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	// SYNTHETIC, in the columns IOS prints.
+	const brief = "Interface                  IP-Address      OK? Method Status                Protocol\n" +
+		"Gi0/0                      192.0.2.7       YES DHCP   up                    up      \n" +
+		"Gi0/1                      unassigned      YES NVRAM  administratively down down    \n" +
+		"Gi0/2                      192.0.2\n"
+	for name, want := range map[string]string{"Gi0/0": "192.0.2.7", "Gi0/1": "invalid IP", "Gi0/2": "cannot parse", "Gi0": "does not list"} {
+		a, err := InterfaceLease(brief, name)
+		if err != nil && !strings.Contains(err.Error(), want) || err == nil && a.String() != want {
+			t.Errorf("%s: %v, %v, want %s", name, a, err, want)
+		}
 	}
 }
 
@@ -173,6 +191,8 @@ func TestBuildInterfaceConfig(t *testing.T) {
 		"address":        {up, InterfaceSettings{Description: "Core", Address: "192.0.2.2/25"}, "interface Gi0/0\nip address 192.0.2.2 255.255.255.128", true},
 		"other length":   {up, InterfaceSettings{Description: "Core", Address: "192.0.2.1/25"}, "interface Gi0/0\nip address 192.0.2.1 255.255.255.128", true},
 		"no address":     {up, InterfaceSettings{Description: "Core", Address: NoAddress}, "interface Gi0/0\nno ip address", true},
+		"dhcp":           {up, InterfaceSettings{Description: "Core", Address: DHCPAddress}, "interface Gi0/0\nip address dhcp", true},
+		"dhcp to fixed":  {Interface{Name: "Gi0/0", Address: DHCPAddress}, InterfaceSettings{Address: "192.0.2.1/24"}, "interface Gi0/0\nip address 192.0.2.1 255.255.255.0", true},
 		"shutdown":       {up, InterfaceSettings{Description: "Core", Shutdown: &yes}, "interface Gi0/0\nshutdown", true},
 		"fixed":          {up, InterfaceSettings{Description: "Core", Duplex: "full", Speed: "100"}, "interface Gi0/0\nspeed 100\nduplex full", false},
 		"negotiated":     {fixed, InterfaceSettings{Duplex: "auto", Speed: "auto"}, "interface Gi0/0\nduplex auto\nspeed auto", false},
