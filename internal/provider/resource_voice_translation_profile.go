@@ -74,7 +74,7 @@ func (r *voiceTranslationProfileResource) Schema(_ context.Context, _ resource.S
 			},
 			"name": schema.StringAttribute{
 				Required:      true,
-				Description:   "The name: up to 31 letters, digits, `_`, `.` or `-`. Changing it replaces the profile.",
+				Description:   "The name: up to 31 letters, digits, `_`, `.`, `+` or `-`. Changing it replaces the profile.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 				Validators:    []validator.String{stringFunc{desc: "must be a profile name", check: validateProfileName}},
 			},
@@ -94,11 +94,11 @@ func (r *voiceTranslationProfileResource) ImportState(ctx context.Context, req r
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }
 
-var profileNameRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,31}$`)
+var profileNameRe = regexp.MustCompile(`^[A-Za-z0-9_.+-]{1,31}$`)
 
 func validateProfileName(s string) error {
 	if !profileNameRe.MatchString(s) {
-		return fmt.Errorf("%q must be 1 to 31 letters, digits, '_', '.' or '-'", s)
+		return fmt.Errorf("%q must be 1 to 31 letters, digits, '_', '.', '+' or '-'", s)
 	}
 	return nil
 }

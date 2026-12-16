@@ -3,6 +3,7 @@ package client
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -53,16 +54,33 @@ type UserSettings struct {
 // RunningUser returns the user called name, or nil when there is none.
 // Errors do not quote the line: it holds a secret.
 func RunningUser(cfg Lines, name string) (*User, error) {
-	l, err := cfg.One("username", name)
-	if err != nil || l == nil {
+	// A user may have more than one line: what names an attribute list
+	// has one of its own.
+	lines, err := cfg.Find("username", name)
+	if err != nil || len(lines) == 0 {
 		return nil, err
 	}
 	u := &User{Name: name, Privilege: DefaultUserPrivilege}
-	for f := l.Fields()[2:]; len(f) > 0; {
+	for _, l := range lines {
+		f := l.Fields()[2:]
+		// Not managed, and left as it is.
+		if len(f) == 4 && slices.Equal(f[:3], []string{"aaa", "attribute", "list"}) {
+			continue
+		}
+		if err := u.parse(f); err != nil {
+			return nil, err
+		}
+	}
+	return u, nil
+}
+
+// parse reads what follows "username NAME".
+func (u *User) parse(f []string) (err error) {
+	for len(f) > 0 {
 		switch {
 		case f[0] == "privilege" && len(f) > 1:
 			if u.Privilege, err = strconv.Atoi(f[1]); err != nil {
-				return nil, fmt.Errorf("ios: cannot parse the privilege of username %s", name)
+				return fmt.Errorf("ios: cannot parse the privilege of username %s", u.Name)
 			}
 			f = f[2:]
 		case (f[0] == "secret" || f[0] == "password") && len(f) > 2:
@@ -70,19 +88,19 @@ func RunningUser(cfg Lines, name string) (*User, error) {
 				// A password may hold spaces; it is the last thing on
 				// the line.
 				u.HasPassword = true
-				return u, nil
+				return nil
 			}
 			if SecretHashType(f[2]) == f[1] {
 				u.SecretHash = f[2]
 			}
 			f = f[3:]
 		case f[0] == "privilege" || f[0] == "secret" || f[0] == "password":
-			return nil, fmt.Errorf("ios: cannot parse the running-config line of username %s: it ends after a %q", name, f[0])
+			return fmt.Errorf("ios: cannot parse the running-config line of username %s: it ends after a %q", u.Name, f[0])
 		default:
-			return nil, fmt.Errorf("ios: username %s has a %q, which is more than this provider supports", name, f[0])
+			return fmt.Errorf("ios: username %s has a %q, which is more than this provider supports", u.Name, f[0])
 		}
 	}
-	return u, nil
+	return nil
 }
 
 // BuildUserConfig returns the configuration that takes a user from

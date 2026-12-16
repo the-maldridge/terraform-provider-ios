@@ -42,7 +42,9 @@ func TestRunningVoicePortForms(t *testing.T) {
 		"attenuation odd": {block: "voice-port 1/0/1\n output attenuation x\n", err: `"output attenuation x"`},
 		"station cut":     {block: "voice-port 1/0/1\n station-id name\n", err: `"station-id name"`},
 		"caller-id odd":   {block: "voice-port 1/0/1\n caller-id enable type 2\n", err: "more than"},
-		"trunk":           {block: "voice-port 1/0/1\n connection trunk 25\n", err: "only"},
+		"trunk":           {block: "voice-port 1/0/1\n connection trunk 25\n", want: VoicePort{Port: "1/0/1", ConnectionTrunk: "25"}},
+		"trunk answering": {block: "voice-port 1/0/1\n connection trunk 25 answer-mode\n", err: "only"},
+		"tie-line":        {block: "voice-port 1/0/1\n connection tie-line 25\n", err: "only"},
 		"opx":             {block: "voice-port 1/0/1\n connection plar opx 25\n", err: "only"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -78,6 +80,9 @@ func TestBuildVoicePortConfig(t *testing.T) {
 		"attenuate":    {bare, VoicePort{Port: "1/0/1", OutputAttenuation: "0"}, "voice-port 1/0/1\noutput attenuation 0"},
 		"default":      {VoicePort{Port: "1/0/1", OutputAttenuation: "0"}, bare, "voice-port 1/0/1\nno output attenuation"},
 		"clear":        {full, bare, "voice-port 1/0/1\nno description\nno connection plar 25"},
+		"trunk":        {bare, VoicePort{Port: "1/0/1", ConnectionTrunk: "25"}, "voice-port 1/0/1\nconnection trunk 25"},
+		"to a trunk":   {full, VoicePort{Port: "1/0/1", Description: "Front door", ConnectionTrunk: "26"}, "voice-port 1/0/1\nno connection plar 25\nconnection trunk 26"},
+		"from a trunk": {VoicePort{Port: "1/0/1", ConnectionTrunk: "26"}, VoicePort{Port: "1/0/1", ConnectionPLAR: "25"}, "voice-port 1/0/1\nno connection trunk 26\nconnection plar 25"},
 		"caller ID":    {bare, VoicePort{Port: "1/0/1", StationName: "FRONT DOOR", StationNumber: "25", CallerID: true}, "voice-port 1/0/1\nstation-id name FRONT DOOR\nstation-id number 25\ncaller-id enable"},
 		"no caller ID": {VoicePort{Port: "1/0/1", StationName: "A", StationNumber: "25", CallerID: true}, bare, "voice-port 1/0/1\nno station-id name\nno station-id number\nno caller-id enable"},
 	} {

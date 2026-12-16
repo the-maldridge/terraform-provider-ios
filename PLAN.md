@@ -125,6 +125,11 @@ what IOS shows after `no transport input`, `no max-conferences`,
 `no time-zone`, `no cnf-file` and `no cablelength`; that `no` is taken
 for each setting a resource removes; and `no ip ssh ...` for defaults.
 
+### Voice port trunks
+
+VERIFY: whether `connection trunk` takes effect, or is taken at all,
+while the port is up, and what `no connection trunk` wants.
+
 ### Lockout risk
 
 | Config | Resource | Notes |

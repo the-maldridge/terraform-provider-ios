@@ -32,7 +32,7 @@ resource "ios_dial_peer_pots" "outside" {
 
 ### Required
 
-- `name` (String) The name: up to 31 letters, digits, `_`, `.` or `-`. Changing it replaces the profile.
+- `name` (String) The name: up to 31 letters, digits, `_`, `.`, `+` or `-`. Changing it replaces the profile.
 
 ### Optional
 

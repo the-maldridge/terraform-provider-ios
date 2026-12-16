@@ -22,6 +22,8 @@ import (
 var (
 	_ resource.ResourceWithConfigure   = (*voicePortResource)(nil)
 	_ resource.ResourceWithImportState = (*voicePortResource)(nil)
+
+	_ resource.ResourceWithValidateConfig = (*voicePortResource)(nil)
 )
 
 type voicePortResource struct {
@@ -33,6 +35,7 @@ type voicePortModel struct {
 	Port           types.String `tfsdk:"port"`
 	Description    types.String `tfsdk:"description"`
 	ConnectionPLAR types.String `tfsdk:"connection_plar"`
+	Trunk          types.String `tfsdk:"connection_trunk"`
 	Attenuation    types.Int64  `tfsdk:"output_attenuation"`
 	StationName    types.String `tfsdk:"station_id_name"`
 	StationNumber  types.String `tfsdk:"station_id_number"`
@@ -75,7 +78,13 @@ func (r *voicePortResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			"connection_plar": schema.StringAttribute{
 				Optional: true,
 				Description: "The number called as soon as the phone is lifted, without a dial tone (`connection plar`). Omit it for none. " +
-					"A port with another kind of `connection`, such as `trunk`, is an error.",
+					"Conflicts with `connection_trunk`. A port with another kind of `connection`, such as `tie-line`, is an error.",
+				Validators: []validator.String{stringFunc{desc: "must be a phone number", check: validatePLARNumber}},
+			},
+			"connection_trunk": schema.StringAttribute{
+				Optional: true,
+				Description: "The number of a permanent trunk the port is tied to (`connection trunk`). Omit it for none. " +
+					"Conflicts with `connection_plar`. The router may apply a change only after the port is shut down and brought up again, which this resource does not do.",
 				Validators: []validator.String{stringFunc{desc: "must be a phone number", check: validatePLARNumber}},
 			},
 			"output_attenuation": schema.Int64Attribute{
@@ -123,6 +132,15 @@ func validatePLARNumber(s string) error {
 	return nil
 }
 
+func (r *voicePortResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var plar, trunk types.String
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("connection_plar"), &plar)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("connection_trunk"), &trunk)...)
+	if !plar.IsNull() && !trunk.IsNull() {
+		resp.Diagnostics.AddAttributeError(path.Root("connection_trunk"), "Invalid voice port settings", "a port has one connection: set connection_plar or connection_trunk, not both")
+	}
+}
+
 // write is Create and Update.
 func (r *voicePortResource) write(ctx context.Context, plan tfsdkGetter, state tfsdkSetter) (diags diag.Diagnostics) {
 	var m voicePortModel
@@ -131,7 +149,7 @@ func (r *voicePortResource) write(ctx context.Context, plan tfsdkGetter, state t
 		return diags
 	}
 	desired := client.VoicePort{
-		Port: m.Port.ValueString(), Description: m.Description.ValueString(), ConnectionPLAR: m.ConnectionPLAR.ValueString(),
+		Port: m.Port.ValueString(), Description: m.Description.ValueString(), ConnectionPLAR: m.ConnectionPLAR.ValueString(), ConnectionTrunk: m.Trunk.ValueString(),
 		StationName: m.StationName.ValueString(), StationNumber: m.StationNumber.ValueString(), CallerID: m.CallerID.ValueBool(),
 	}
 	if !m.Attenuation.IsNull() {
@@ -198,6 +216,7 @@ func (r *voicePortResource) Read(ctx context.Context, req resource.ReadRequest, 
 		Port:           types.StringValue(p.Port),
 		Description:    stringOrNull(p.Description),
 		ConnectionPLAR: stringOrNull(p.ConnectionPLAR),
+		Trunk:          stringOrNull(p.ConnectionTrunk),
 		StationName:    stringOrNull(p.StationName),
 		StationNumber:  stringOrNull(p.StationNumber),
 		CallerID:       types.BoolValue(p.CallerID),

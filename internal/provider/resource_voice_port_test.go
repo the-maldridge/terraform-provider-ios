@@ -80,3 +80,23 @@ func TestVoicePortMissing(t *testing.T) {
 		t.Errorf("sent %q", f.config)
 	}
 }
+
+func TestVoicePortTrunk(t *testing.T) {
+	const typ = "ios_voice_port"
+	f := cme00Router(t)
+	emulateBlocks(f, "voice-port")
+	ts := newTestServer(t, f)
+	state := ts.apply(typ, nil, map[string]any{"port": "1/0/1", "connection_trunk": "5550100"})
+	wantAttrs(t, "trunk", ts.read(typ, "1/0/1"), map[string]any{"connection_trunk": "5550100", "connection_plar": nil})
+	ts.apply(typ, state, map[string]any{"port": "1/0/1", "connection_plar": "25"})
+	wantAttrs(t, "plar", ts.read(typ, "1/0/1"), map[string]any{"connection_trunk": nil, "connection_plar": "25"})
+	wantInvalid(t, ts, typ, map[string]any{"port": "1/0/2", "connection_plar": "25", "connection_trunk": "26"}, "not both")
+}
+
+func TestProfileNames(t *testing.T) {
+	for name, ok := range map[string]bool{"1+10d-inbound": true, "a_b.c": true, "a b": false, "a?": false, "": false} {
+		if err := validateProfileName(name); (err == nil) != ok {
+			t.Errorf("%q: %v", name, err)
+		}
+	}
+}

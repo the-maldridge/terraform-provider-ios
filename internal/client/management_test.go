@@ -43,6 +43,9 @@ func TestRunningUser(t *testing.T) {
 		"username bob password 0 two words":               {Name: "bob", Privilege: 1, HasPassword: true},
 		"username bobby secret 5 " + hashA:                nil,
 		"username Bob secret 5 " + hashA:                  nil,
+		// An attribute list has a line of its own.
+		"username bob privilege 0 password 0 pw\nusername bob aaa attribute list static1": {Name: "bob", HasPassword: true},
+		"username bob aaa attribute list static1":                                         {Name: "bob", Privilege: 1},
 	} {
 		if got, err := RunningUser(parse(t, line+"\n"), "bob"); err != nil || !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: %+v, %v, want %+v", line, got, err, want)

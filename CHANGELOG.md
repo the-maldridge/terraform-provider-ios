@@ -57,3 +57,6 @@
   every setting to keep, or the next apply removes it. `secret_hash` of
   `ios_user` is the exception: IOS cannot take a secret away alone.
 - `ios_controller_t1` takes any short `cablelength` up to 660 feet.
+- `ios_voice_port` has `connection_trunk`.
+- `ios_user` reads a user with an `aaa attribute list` line of its own.
+- Voice translation profile names may hold `+`.

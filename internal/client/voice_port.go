@@ -13,8 +13,10 @@ type VoicePort struct {
 	// Port is the name, "1/0/0" or "0/0/0:23".
 	Port        string
 	Description string
-	// ConnectionPLAR is the number of "connection plar NUMBER".
-	ConnectionPLAR string
+	// ConnectionPLAR and ConnectionTrunk are the number of "connection
+	// plar NUMBER" or "connection trunk NUMBER". A port has one
+	// connection at most.
+	ConnectionPLAR, ConnectionTrunk string
 	// OutputAttenuation is in dB, as IOS prints it. "0" is a setting: some
 	// cards have another default, which is not printed.
 	OutputAttenuation string
@@ -29,7 +31,7 @@ type VoicePort struct {
 // RunningVoicePort returns the voice port named port, or nil when there
 // is none. Settings VoicePort has no field for are not read, except that
 // another kind of "connection" is an error: there is one per port, so
-// writing a PLAR number would replace it.
+// writing one of these would replace it.
 func RunningVoicePort(cfg Lines, port string) (*VoicePort, error) {
 	block, err := cfg.One("voice-port", port)
 	if err != nil || block == nil {
@@ -92,11 +94,14 @@ func RunningVoicePort(cfg Lines, port string) (*VoicePort, error) {
 	switch {
 	case len(f) < 3:
 		return nil, halfRead(connection.Text)
-	case len(f) > 3 || f[1] != "plar":
-		// "connection trunk 5", "connection plar opx 5".
-		return nil, fmt.Errorf("ios: voice-port %s has %q; only \"connection plar NUMBER\" is supported", port, connection.Text)
+	case len(f) == 3 && f[1] == "plar":
+		p.ConnectionPLAR = f[2]
+	case len(f) == 3 && f[1] == "trunk":
+		p.ConnectionTrunk = f[2]
+	default:
+		// "connection tie-line 5", "connection trunk 5 answer-mode".
+		return nil, fmt.Errorf("ios: voice-port %s has %q; only \"connection plar NUMBER\" and \"connection trunk NUMBER\" are supported", port, connection.Text)
 	}
-	p.ConnectionPLAR = f[2]
 	return p, nil
 }
 
@@ -111,11 +116,19 @@ func BuildVoicePortConfig(current, desired VoicePort) string {
 			lines = append(lines, "description "+desired.Description)
 		}
 	}
-	if current.ConnectionPLAR != desired.ConnectionPLAR {
-		if desired.ConnectionPLAR == "" {
-			lines = append(lines, "no connection plar "+current.ConnectionPLAR)
-		} else {
-			lines = append(lines, "connection plar "+desired.ConnectionPLAR)
+	connections := []struct{ kind, from, to string }{
+		{"plar", current.ConnectionPLAR, desired.ConnectionPLAR},
+		{"trunk", current.ConnectionTrunk, desired.ConnectionTrunk},
+	}
+	// The old kind of connection goes before another one comes.
+	for _, c := range connections {
+		if c.from != "" && c.to == "" {
+			lines = append(lines, "no connection "+c.kind+" "+c.from)
+		}
+	}
+	for _, c := range connections {
+		if c.to != "" && c.from != c.to {
+			lines = append(lines, "connection "+c.kind+" "+c.to)
 		}
 	}
 	if current.OutputAttenuation != desired.OutputAttenuation {
