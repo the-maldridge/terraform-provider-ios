@@ -40,7 +40,9 @@ protocol 6).
   - `platform.go`: the bowden platform for IOS: prompts, modes,
     failure strings, login (`onOpen`) and logout (`onClose`).
     The console variant (`consoleOnOpen`, `consoleOnClose`) logs in
-    in-band; the client has the transport, the provider does not yet.
+    in-band; the provider uses it when `serial_device` is set.
+  - `console_log.go`: the normalizer that cuts log messages out of what
+    the console prints.
   - `collect.go`: `Collect`, the sequence `cmd/collect` records and
     `TestFixtureReplay` replays; the contexts it visited are in the
     recording's header.
@@ -128,9 +130,13 @@ Recorded from cme00 (2811, 15.1(4)M12a) unless PLAN.md says VERIFY.
   a wrong password must end in `% Bad secrets`, not a hang (Terraform's
   requests carry no deadline).
 - **Console syslog.** IOS prints messages over the console session and
-  does not redraw the prompt, which hangs the next match (PLAN.md,
-  "Console syslog"). SSH sessions get none without `terminal monitor`.
-  A failed console session is logged out by `abandonConsole`.
+  does not redraw the prompt. `consoleLines` (`console_log.go`) takes
+  them out; text glued to one in the middle of output is lost, so
+  `Client.Show` asks again. `show logging` cannot be read on a console.
+  SSH sessions get no messages without `terminal monitor`. A failed
+  console session is logged out by `abandonConsole`.
+- **The console has no hang-up.** Every wait on it needs a limit
+  (`Client.limit`), since Terraform's requests carry no deadline.
 - **Pager and width.** `terminal length 0` and `terminal width 511` are
   sent on every login. They last for the session only.
 - **Secrets in logs.** `redactConfig` hides `password`, `secret`, `key`,

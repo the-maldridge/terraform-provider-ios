@@ -9,6 +9,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/action"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
@@ -22,7 +23,14 @@ import (
 // Config holds the validated provider configuration, shared with resources
 // and data sources through their Configure calls.
 type Config struct {
-	Host     string
+	// Host is the router's address for SSH; empty when SerialDevice is
+	// set.
+	Host string
+	// SerialDevice is the serial port the router's console is on, used
+	// instead of SSH; SerialBaud is its speed, 0 for the usual 9600.
+	SerialDevice string
+	SerialBaud   int
+
 	Username string
 	Password string
 	// PrivateKeyFile is an unencrypted private key to log in with.
@@ -71,6 +79,8 @@ type providerModel struct {
 	PrivateKeyFile types.String `tfsdk:"private_key_file"`
 	SSHAgent       types.Bool   `tfsdk:"ssh_agent"`
 	EnablePassword types.String `tfsdk:"enable_password"`
+	SerialDevice   types.String `tfsdk:"serial_device"`
+	SerialBaud     types.Int64  `tfsdk:"serial_baud"`
 
 	SessionIdleTimeout types.String `tfsdk:"session_idle_timeout"`
 	SaveConfig         types.Bool   `tfsdk:"save_config"`
@@ -94,7 +104,7 @@ func (p *iosProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *
 		Attributes: map[string]schema.Attribute{
 			"host": schema.StringAttribute{
 				Optional:    true,
-				Description: "The hostname or IP address of the router to configure, over SSH. May also be set with the IOS_HOST environment variable.",
+				Description: "The hostname or IP address of the router to configure, over SSH. Set this or `serial_device`. May also be set with the IOS_HOST environment variable.",
 			},
 			"username": schema.StringAttribute{
 				Optional:    true,
@@ -125,11 +135,24 @@ func (p *iosProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *
 				Description: "The password \"enable\" asks for (the router's `enable secret` or `enable password`), when the login lands in user exec. " +
 					"Not needed when the user logs in at privilege level 15. May also be set with the IOS_ENABLE_PASSWORD environment variable.",
 			},
+			"serial_device": schema.StringAttribute{
+				Optional: true,
+				Description: "The serial port the router's console is connected to, such as `/dev/ttyUSB0`, or better a name under `/dev/serial/by-id/` that stays the same. " +
+					"The provider then works over the console instead of SSH, and logs in with `username` and `password`; keys are not used. " +
+					"Conflicts with `host`. One of the two in the configuration wins over the other in the environment. " +
+					"May also be set with the IOS_SERIAL_DEVICE environment variable.",
+			},
+			"serial_baud": schema.Int64Attribute{
+				Optional: true,
+				Description: "The speed of the console, always with 8 data bits, no parity and 1 stop bit. It must match `speed` under the router's `line con 0`. " +
+					"Defaults to 9600. May also be set with the IOS_SERIAL_BAUD environment variable.",
+				Validators: []validator.Int64{positive{}},
+			},
 			"session_idle_timeout": schema.StringAttribute{
 				Optional: true,
-				Description: "How long to keep the SSH session to the router open with nothing to do, as a duration such as \"5s\" or \"1m\". " +
+				Description: "How long to keep the session to the router open with nothing to do, as a duration such as \"5s\" or \"1m\". " +
 					"Terraform runs resource operations back to back, so keeping the session open lets them share one login; " +
-					"a longer value holds one of the router's SSH sessions for longer. \"0s\" logs in and out for every operation. " +
+					"a longer value holds one of the router's SSH sessions, or its console, for longer. \"0s\" logs in and out for every operation. " +
 					"Defaults to \"5s\". May also be set with the IOS_SESSION_IDLE_TIMEOUT environment variable.",
 				Validators: []validator.String{
 					stringFunc{desc: "must be a non-negative duration such as \"5s\"", check: validateIdleTimeout},
@@ -198,12 +221,27 @@ func (p *iosProvider) Configure(ctx context.Context, req provider.ConfigureReque
 		Host:           value("host", m.Host, "IOS_HOST"),
 		Username:       value("username", m.Username, "IOS_USERNAME"),
 		Password:       value("password", m.Password, "IOS_PASSWORD"),
+		SerialDevice:   value("serial_device", m.SerialDevice, "IOS_SERIAL_DEVICE"),
 		PrivateKeyFile: value("private_key_file", m.PrivateKeyFile, "IOS_PRIVATE_KEY_FILE"),
 		EnablePassword: value("enable_password", m.EnablePassword, "IOS_ENABLE_PASSWORD"),
 		dial:           p.dial,
 	}
 	cfg.LegacySSH = boolValue("legacy_ssh", m.LegacySSH, "IOS_LEGACY_SSH", true)
 	cfg.SSHAgent = boolValue("ssh_agent", m.SSHAgent, "IOS_SSH_AGENT", false)
+	// What the configuration names wins over the environment, so a
+	// variable left over in the shell does not send changes to another
+	// router. Both in the same place is for validate to refuse.
+	switch hostSet, serialSet := m.Host.ValueString() != "", m.SerialDevice.ValueString() != ""; {
+	case hostSet && !serialSet:
+		cfg.SerialDevice = ""
+	case serialSet && !hostSet:
+		cfg.Host = ""
+	}
+	if cfg.SerialDevice != "" {
+		// The console asks for a password, never for a key.
+		cfg.PrivateKeyFile, cfg.SSHAgent = "", false
+		cfg.SerialBaud = baud(m.SerialBaud, &resp.Diagnostics)
+	}
 	idle := value("session_idle_timeout", m.SessionIdleTimeout, "IOS_SESSION_IDLE_TIMEOUT")
 	cfg.SaveConfig = boolValue("save_config", m.SaveConfig, "IOS_SAVE_CONFIG", false)
 	if resp.Diagnostics.HasError() {
@@ -284,6 +322,30 @@ func (p *iosProvider) DataSources(context.Context) []func() datasource.DataSourc
 	}
 }
 
+// baud is the console speed from the configuration or the environment, 0
+// when neither sets it.
+func baud(v types.Int64, diags *diag.Diagnostics) int {
+	const env = "IOS_SERIAL_BAUD"
+	if v.IsUnknown() {
+		diags.AddAttributeError(path.Root("serial_baud"), "Unknown provider configuration",
+			"serial_baud is not known until apply. Set it statically or via the "+env+" environment variable.")
+		return 0
+	}
+	if !v.IsNull() {
+		return int(v.ValueInt64())
+	}
+	s := os.Getenv(env)
+	if s == "" {
+		return 0
+	}
+	n, err := strconv.Atoi(s)
+	if err != nil || n <= 0 {
+		diags.AddAttributeError(path.Root("serial_baud"), "Invalid provider configuration",
+			fmt.Sprintf("%s must be a speed such as 9600, got %q", env, s))
+	}
+	return n
+}
+
 // validateIdleTimeout checks a session idle timeout: a Go duration
 // string that is not negative.
 func validateIdleTimeout(s string) error {
@@ -299,10 +361,14 @@ func validateIdleTimeout(s string) error {
 
 func (c *Config) validate() error {
 	switch {
-	case c.Host == "":
-		return fmt.Errorf("host must be set in the provider configuration or via the IOS_HOST environment variable")
+	case c.Host != "" && c.SerialDevice != "":
+		return fmt.Errorf("host and serial_device (or IOS_HOST and IOS_SERIAL_DEVICE) are both set; set the one to connect with")
+	case c.Host == "" && c.SerialDevice == "":
+		return fmt.Errorf("host must be set in the provider configuration or via the IOS_HOST environment variable, or serial_device (IOS_SERIAL_DEVICE) to use the console")
 	case c.Username == "":
 		return fmt.Errorf("username must be set in the provider configuration or via the IOS_USERNAME environment variable")
+	case c.Password == "" && c.SerialDevice != "":
+		return fmt.Errorf("password must be set in the provider configuration or via the IOS_PASSWORD environment variable: the console does not take SSH keys")
 	case c.Password == "" && c.PrivateKeyFile == "" && !c.SSHAgent:
 		return fmt.Errorf("password, private_key_file or ssh_agent must be set in the provider configuration, or via the IOS_PASSWORD, IOS_PRIVATE_KEY_FILE or IOS_SSH_AGENT environment variable")
 	}

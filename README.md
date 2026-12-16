@@ -1,7 +1,7 @@
 # terraform-provider-ios
 
-A Terraform provider for Cisco IOS routers, driven over SSH with
-[bowden](https://github.com/the-maldridge/bowden). Early development. See `PLAN.md` for scope and `AGENTS.md` for contributor rules.
+A Terraform provider for Cisco IOS routers, driven over SSH or
+the serial console with [bowden](https://github.com/the-maldridge/bowden). Early development. See `PLAN.md` for scope and `AGENTS.md` for contributor rules.
 
 Resources:
 

@@ -176,17 +176,17 @@ When recorded, cme00 was on the bench: up 31 minutes, both T1s down
 T1 0/0/1, not 0/0/0, which has the PRI; with both down it runs on the
 backplane clock.
 
-**Console syslog** (open, for the `serial-console` segment). Console
-login and logout work as written. But IOS prints syslog messages on
-the console as `\r\n` + message, straight after the prompt, without
-drawing the prompt again, and seconds late: the messages from leaving
-configuration mode arrived after `show inventory`. The prompt is then
-not the last line and the command waits for its deadline. `terminal no
-monitor` does not cover the console. Options: `logging synchronous` on
-`line con 0`, which makes IOS redraw the prompt (a change to the
-router's config, the owner's to make); or a normalizer that cuts
-messages out of the stream, which must also cope with an echo or
-output that follows a message without a line break.
+**Console syslog** (solved offline, segment 24). IOS prints syslog
+messages on the console as `\r\n` + message, straight after the prompt,
+without a line break after it and without drawing the prompt again, and
+seconds late: the messages from leaving configuration mode arrived after
+`show inventory`. The prompt was then not the last line and the command
+waited for its deadline. `terminal no monitor` does not cover the
+console. The client now cuts the messages out of the stream
+(`console_log.go`), which needs no change to the router; `logging
+synchronous` on `line con 0` works too. A message in the middle of a
+command's output can take part of a line with it, so `Show` sends the
+command again.
 
 VERIFY:
 
@@ -220,8 +220,8 @@ VERIFY:
    client signatures. Password login works on cme00; key login is not
    tried there yet.
 3. `collector`: done over SSH (`Collect`, `cmd/collect`, `cmd/scrub`,
-   `fixtures/ios_cme00/`). The console is not recorded: see "Console
-   syslog" in section 2. `Collect` (read-only, never
+   `fixtures/ios_cme00/`). The console is not recorded as a
+   fixture. `Collect` (read-only, never
    `write memory`). Show commands: `show version`, `show running-config`,
    `show ip interface brief`, `show ip route`, `show ephone registered`,
    `show ephone`, `show voice port summary`, `show dial-peer voice
@@ -430,8 +430,17 @@ VERIFY:
     a user, and whether the keys of a removed account stay and work
     again when it is made anew.
 
+24. `serial`: `serial_device` and `serial_baud`, the provider over the
+    console. Log messages are cut out of the stream, every wait has a
+    limit (a serial line does not say that the router is gone), and a
+    session that fails after the login is logged out. Tested offline:
+    the two recordings from cme00 that stopped at a message now read on.
+    VERIFY on cme00: a plan and a change through Terraform over the
+    console, and what a message in the middle of a command's echo looks
+    like.
+
 Later, each with permission and over the console where it can cut
-access: the serial console transport, AAA and lines.
+access: AAA and lines.
 
 ## 4. Hardware requests
 

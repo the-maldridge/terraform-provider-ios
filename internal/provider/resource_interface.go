@@ -158,6 +158,10 @@ func hostAddresses(ctx context.Context, cfg *Config) ([]netip.Addr, error) {
 // guard is an error when changing the interface i to s would end the
 // provider's own session, or might.
 func (r *interfaceResource) guard(ctx context.Context, i client.Interface, s client.InterfaceSettings) error {
+	if r.cfg.SerialDevice != "" {
+		// Nothing done to an interface cuts off the console.
+		return nil
+	}
 	if !s.CutsOff(i) || i.Address == client.NoAddress {
 		return nil
 	}

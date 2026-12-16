@@ -57,7 +57,19 @@ type routerClient interface {
 // The router's host key is checked against ~/.ssh/known_hosts, or the
 // file IOS_KNOWN_HOSTS names.
 func dialRouter(ctx context.Context, cfg *Config) (routerClient, error) {
-	cl, err := client.New(client.Config{
+	cl, err := client.New(clientConfig(cfg))
+	if err != nil {
+		return nil, err
+	}
+	if err := cl.Open(ctx); err != nil {
+		_ = cl.Close(ctx)
+		return nil, err
+	}
+	return cl, nil
+}
+
+func clientConfig(cfg *Config) client.Config {
+	cc := client.Config{
 		Host:           cfg.Host,
 		Username:       cfg.Username,
 		Password:       cfg.Password,
@@ -67,15 +79,13 @@ func dialRouter(ctx context.Context, cfg *Config) (routerClient, error) {
 		Legacy:         cfg.LegacySSH,
 		KnownHosts:     os.Getenv("IOS_KNOWN_HOSTS"),
 		Transport:      client.TransportSSH,
-	})
-	if err != nil {
-		return nil, err
 	}
-	if err := cl.Open(ctx); err != nil {
-		_ = cl.Close(ctx)
-		return nil, err
+	if cfg.SerialDevice != "" {
+		cc.Transport = client.TransportSerial
+		cc.SerialDevice = cfg.SerialDevice
+		cc.Baud = cfg.SerialBaud
 	}
-	return cl, nil
+	return cc
 }
 
 // routerState is the per-provider-instance router state: the show cache

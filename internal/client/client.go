@@ -16,9 +16,11 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/the-maldridge/bowden"
 	"github.com/the-maldridge/bowden/channel"
+	"github.com/the-maldridge/bowden/term"
 	"github.com/the-maldridge/bowden/transcript"
 	"github.com/the-maldridge/bowden/transport"
 	bexec "github.com/the-maldridge/bowden/transport/exec"
@@ -108,6 +110,9 @@ type Client struct {
 	rp    *transcript.Replayer
 	s     *bowden.Session
 	label string
+
+	// log tells of the log messages taken out, on a console.
+	log *consoleLog
 }
 
 // New builds an unopened client for a live router.
@@ -220,15 +225,46 @@ func (cl *Client) platform() *bowden.Platform {
 	p := platform(cl.cfg.EnablePassword)
 	if cl.console() {
 		p.Newline = consoleNewline
-		p.OnOpen = consoleOnOpen(cl.cfg.Username, cl.cfg.Password)
+		p.OnOpen = func(ctx context.Context, s *bowden.Session) error {
+			loggedIn := false
+			err := consoleOnOpen(cl.cfg.Username, cl.cfg.Password, func() { loggedIn = true })(ctx, s)
+			if err != nil && loggedIn {
+				// bowden closes the port when this returns, so a
+				// login that went no further (a refused enable) has
+				// to be undone here.
+				abandonConsole(ctx, cl.conn)
+			}
+			return err
+		}
+		p.Normalizer = func() term.Normalizer { return newConsoleLines(cl.log) }
 		p.OnClose = consoleOnClose
 	}
 	return p
 }
 
+// Time limits on the console. SSH notices a router that is gone; a
+// serial line only goes quiet, and Terraform's requests carry no
+// deadline of their own.
+const (
+	consoleLoginTime = time.Minute
+	// A command may print a whole configuration at 9600 baud, a
+	// kilobyte a second.
+	consoleCommandTime = 5 * time.Minute
+)
+
+// limit bounds an operation on the console; over SSH it does nothing.
+func (cl *Client) limit(ctx context.Context, d time.Duration) (context.Context, context.CancelFunc) {
+	if !cl.console() {
+		return ctx, func() {}
+	}
+	return context.WithTimeout(ctx, d)
+}
+
 // Open connects, logs in and gets the session to a privileged exec
 // prompt with paging and line wrapping off (see onOpen).
 func (cl *Client) Open(ctx context.Context) error {
+	ctx, cancel := cl.limit(ctx, consoleLoginTime)
+	defer cancel()
 	conn, err := cl.dial(ctx)
 	if err != nil {
 		return fmt.Errorf("ios: connecting to %s: %w", cl.label, err)
@@ -241,6 +277,10 @@ func (cl *Client) Open(ctx context.Context) error {
 		}
 		cl.rec = transcript.NewRecorder(conn, enc)
 		conn = cl.rec
+	}
+	if cl.console() {
+		cl.log = &consoleLog{}
+		conn = &consoleConn{Conn: conn, log: cl.log}
 	}
 	cl.conn = conn
 	s, err := bowden.Open(ctx, conn, cl.platform(), bowden.Options{})
@@ -300,6 +340,8 @@ func (cl *Client) Send(ctx context.Context, mode, input string) (string, error) 
 	if cl.s == nil {
 		return "", errors.New("ios: session is not open")
 	}
+	ctx, cancel := cl.limit(ctx, consoleCommandTime)
+	defer cancel()
 	r, err := cl.s.Send(ctx, mode, input)
 	out := ""
 	if r != nil {
@@ -311,9 +353,26 @@ func (cl *Client) Send(ctx context.Context, mode, input string) (string, error) 
 	return out, nil
 }
 
-// Show runs a show command in privileged exec and returns its output.
+// consoleShowTries is how often Show asks on a console whose log messages
+// keep landing in the output.
+const consoleShowTries = 5
+
+// Show runs a show command in privileged exec and returns its output. On
+// the console it asks again when a log message came in the middle: a line
+// may be missing then, and a missing line of the configuration reads as
+// something that is not there.
 func (cl *Client) Show(ctx context.Context, command string) (string, error) {
-	return cl.Send(ctx, ModePrivileged, command)
+	if cl.log == nil {
+		return cl.Send(ctx, ModePrivileged, command)
+	}
+	for range consoleShowTries {
+		cl.log.reset()
+		out, err := cl.Send(ctx, ModePrivileged, command)
+		if err != nil || !cl.log.took() {
+			return out, err
+		}
+	}
+	return "", fmt.Errorf("ios: log messages on the console came in the middle of %q %d times in a row; show fewer there, such as with \"logging console errors\" or \"no logging console\"", command, consoleShowTries)
 }
 
 // Save writes the running config to the startup config ("write memory",
@@ -342,6 +401,8 @@ func (cl *Client) Prompt(ctx context.Context) (string, error) {
 	if cl.s == nil {
 		return "", errors.New("ios: session is not open")
 	}
+	ctx, cancel := cl.limit(ctx, consoleCommandTime)
+	defer cancel()
 	cl.s.Channel().Discard()
 	if err := cl.s.Channel().Write(ctx, []byte(cl.newline())); err != nil {
 		return "", fmt.Errorf("ios: probing: %w", err)
@@ -382,6 +443,8 @@ func (cl *Client) SendConfig(ctx context.Context, input string) (string, error) 
 	if len(lines) == 0 {
 		return "", errors.New("ios: sending config: empty input")
 	}
+	ctx, cancel := cl.limit(ctx, consoleCommandTime)
+	defer cancel()
 	var results []*bowden.Result
 	var err error
 	for _, line := range lines {

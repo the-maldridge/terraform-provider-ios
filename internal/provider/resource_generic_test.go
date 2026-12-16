@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+
+	"github.com/the-maldridge/terraform-provider-ios/internal/client"
 )
 
 // resolveTo makes every host name resolve to addr, or not at all for "".
@@ -92,6 +94,19 @@ func TestInterfaceGuard(t *testing.T) {
 	emulateBlocks(f, "interface")
 	newTestServer(t, f).apply(typ, nil, map[string]any{"interface": name, "shutdown": true})
 	wantSent(t, f, "interface FastEthernet0/0\nshutdown")
+}
+
+// Over the console an interface can be taken down freely.
+func TestInterfaceGuardConsole(t *testing.T) {
+	down := true
+	i := client.Interface{Name: "FastEthernet0/0", Address: "192.0.2.1/24"}
+	s := client.InterfaceSettings{Shutdown: &down}
+	for cfg, wantErr := range map[*Config]bool{{Host: "192.0.2.1"}: true, {SerialDevice: "/dev/ttyS9"}: false} {
+		err := (&interfaceResource{cfg: cfg}).guard(context.Background(), i, s)
+		if (err != nil) != wantErr {
+			t.Errorf("host %q, device %q: %v", cfg.Host, cfg.SerialDevice, err)
+		}
+	}
 }
 
 func TestHostAddresses(t *testing.T) {

@@ -17,6 +17,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"golang.org/x/crypto/ssh"
+
+	"github.com/the-maldridge/terraform-provider-ios/internal/client"
 )
 
 // TestProvider serves the provider and fetches its schema, which makes
@@ -95,6 +97,19 @@ func TestConfigValidate(t *testing.T) {
 		"key instead of password": {
 			cfg: Config{Host: "10.0.0.1", Username: "admin", PrivateKeyFile: "/k"},
 		},
+		"host and console": {
+			cfg:     Config{Host: "10.0.0.1", SerialDevice: "/dev/ttyS0", Username: "admin", Password: "secret"},
+			wantErr: true,
+			errMsg:  "both set",
+		},
+		"console without a password": {
+			cfg:     Config{SerialDevice: "/dev/ttyS0", Username: "admin"},
+			wantErr: true,
+			errMsg:  "password must be set",
+		},
+		"console": {
+			cfg: Config{SerialDevice: "/dev/ttyS0", Username: "admin", Password: "secret"},
+		},
 		"agent instead of password": {
 			cfg: Config{Host: "10.0.0.1", Username: "admin", SSHAgent: true},
 		},
@@ -114,6 +129,54 @@ func TestConfigValidate(t *testing.T) {
 			}
 			if err != nil {
 				t.Fatalf("unexpected error: %s", err)
+			}
+		})
+	}
+}
+
+func TestConfigureSerial(t *testing.T) {
+	const dev = "/dev/ttyS9"
+	tests := map[string]struct {
+		set       map[string]any
+		env       map[string]string
+		host, dev string
+		baud      int
+		wantErr   string
+	}{
+		"attributes":                {set: map[string]any{"host": nil, "serial_device": dev, "serial_baud": 115200}, dev: dev, baud: 115200},
+		"default speed":             {set: map[string]any{"host": nil, "serial_device": dev}, dev: dev},
+		"environment":               {set: map[string]any{"host": nil}, env: map[string]string{"IOS_SERIAL_DEVICE": dev, "IOS_SERIAL_BAUD": "19200"}, dev: dev, baud: 19200},
+		"speed attribute wins":      {set: map[string]any{"host": nil, "serial_device": dev, "serial_baud": 9600}, env: map[string]string{"IOS_SERIAL_BAUD": "19200"}, dev: dev, baud: 9600},
+		"host beats environment":    {env: map[string]string{"IOS_SERIAL_DEVICE": dev, "IOS_SERIAL_BAUD": "fast"}, host: "h"},
+		"console beats environment": {set: map[string]any{"host": nil, "serial_device": dev}, env: map[string]string{"IOS_HOST": "other"}, dev: dev},
+		"both attributes":           {set: map[string]any{"serial_device": dev}, wantErr: "both set"},
+		"both in the environment":   {set: map[string]any{"host": nil}, env: map[string]string{"IOS_HOST": "h", "IOS_SERIAL_DEVICE": dev}, wantErr: "both set"},
+		"bad speed":                 {set: map[string]any{"host": nil, "serial_device": dev}, env: map[string]string{"IOS_SERIAL_BAUD": "fast"}, wantErr: "must be a speed"},
+		"keys are left out":         {set: map[string]any{"host": nil, "serial_device": dev, "private_key_file": "/nonexistent", "ssh_agent": true}, dev: dev},
+		"no password":               {set: map[string]any{"host": nil, "serial_device": dev, "password": nil, "ssh_agent": true}, wantErr: "does not take SSH keys"},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			for _, e := range []string{"IOS_HOST", "IOS_PASSWORD", "IOS_SERIAL_DEVICE", "IOS_SERIAL_BAUD", "SSH_AUTH_SOCK"} {
+				t.Setenv(e, tc.env[e])
+			}
+			cfg := configured(t, configure(t, tc.set), tc.wantErr)
+			if tc.wantErr != "" {
+				return
+			}
+			if cfg.Host != tc.host || cfg.SerialDevice != tc.dev || cfg.SerialBaud != tc.baud {
+				t.Errorf("host %q, device %q, baud %d", cfg.Host, cfg.SerialDevice, cfg.SerialBaud)
+			}
+			if tc.dev != "" && (cfg.PrivateKeyFile != "" || cfg.SSHAgent) {
+				t.Error("keys kept for the console")
+			}
+			cc := clientConfig(cfg)
+			want := client.TransportSSH
+			if tc.dev != "" {
+				want = client.TransportSerial
+			}
+			if cc.Transport != want || cc.SerialDevice != tc.dev || cc.Baud != tc.baud || cc.Password != "p" {
+				t.Errorf("client config: transport %q, device %q, baud %d", cc.Transport, cc.SerialDevice, cc.Baud)
 			}
 		})
 	}

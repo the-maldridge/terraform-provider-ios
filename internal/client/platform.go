@@ -214,14 +214,11 @@ const consoleLoginAttempts = 1
 // probes the prompt so the session knows its mode, and then goes on as
 // onOpen does over SSH.
 //
-// KNOWN PROBLEM: IOS prints syslog messages on the console as they
-// happen, as "\r\n" and the message, and does not draw the prompt again.
-// A prompt followed by one is no longer the last line, and the command
-// waits for its deadline. Leaving configuration mode always logs one
-// (%SYS-5-CONFIG_I), seconds later, so every change is exposed. See
-// PLAN.md, "Console syslog"; the provider must not offer the console
-// before it is solved.
-func consoleOnOpen(username, password string) func(context.Context, *bowden.Session) error {
+// loggedIn is called once a prompt shows: from then on, a session that
+// fails has to be logged out.
+//
+// Log messages do not get here: see consoleLines.
+func consoleOnOpen(username, password string, loggedIn func()) func(context.Context, *bowden.Session) error {
 	anyPrompt := channel.PromptFunc(func(line string) bool {
 		for _, re := range []*regexp.Regexp{userPrompt, privilegedPrompt, configPrompt} {
 			if m := re.FindStringIndex(line); m != nil && m[0] == 0 && m[1] == len(line) {
@@ -262,6 +259,7 @@ func consoleOnOpen(username, password string) func(context.Context, *bowden.Sess
 				return fmt.Errorf("logging in on the console: %w", err)
 			}
 		}
+		loggedIn()
 		if _, err := s.Probe(ctx); err != nil {
 			return fmt.Errorf("reading the console prompt: %w", err)
 		}

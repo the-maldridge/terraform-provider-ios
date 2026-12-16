@@ -6,11 +6,10 @@ description: |-
 
 # IOS Provider
 
-This provider configures Cisco IOS routers over SSH, by driving the
-CLI. Early development: the router it targets has not been recorded
-yet, and no resources exist.
+This provider configures Cisco IOS routers over SSH or the serial
+console, by driving the CLI. Early development.
 
-The provider logs into the router using SSH and invokes config mode,
+The provider logs into the router and invokes config mode,
 so the user you configure needs privilege level 15, or
 `enable_password` set so the provider can run `enable`. Rather than
 passing provider config in-line, you may also use `IOS_HOST`,
@@ -40,8 +39,30 @@ The router's SSH host key must already be trusted. It is checked
 against `~/.ssh/known_hosts`, or the file named by `IOS_KNOWN_HOSTS`;
 `ssh-keyscan -t rsa <host> >> ~/.ssh/known_hosts` adds it.
 
+### Over the serial console
+
+Set `serial_device` (and `serial_baud`, if the console does not run at
+9600) instead of `host` to work over the router's console port. It
+needs no network, so it suits a router without an address yet, and
+changes that could cut off SSH. The user running Terraform needs access
+to the port, and nothing else may have it open, a terminal program
+included: both would read and type on the same line.
+
+- The login is with `username` and `password`. Keys are not used.
+- The provider takes over a session it finds logged in on the console,
+  and logs out when it is done.
+- Log messages the router prints on the console are ignored. A command
+  whose output one interrupts is sent again, and after five such tries
+  the operation fails. If there are that many, show fewer with
+  `console` of `ios_logging`.
+- It is slower. At 9600 baud a kilobyte of configuration takes a second.
+
 ## Example Usage
 
 {{ tffile "examples/provider/provider_config.tf" }}
+
+Over the serial console:
+
+{{ tffile "examples/provider/provider_serial.tf" }}
 
 {{ .SchemaMarkdown | trimspace }}
