@@ -176,7 +176,7 @@ When recorded, cme00 was on the bench: up 31 minutes, both T1s down
 T1 0/0/1, not 0/0/0, which has the PRI; with both down it runs on the
 backplane clock.
 
-**Console syslog** (solved offline, segment 24). IOS prints syslog
+**Console syslog** (solved, segment 24). IOS prints syslog
 messages on the console as `\r\n` + message, straight after the prompt,
 without a line break after it and without drawing the prompt again, and
 seconds late: the messages from leaving configuration mode arrived after
@@ -435,9 +435,13 @@ VERIFY:
     limit (a serial line does not say that the router is gone), and a
     session that fails after the login is logged out. Tested offline:
     the two recordings from cme00 that stopped at a message now read on.
-    VERIFY on cme00: a plan and a change through Terraform over the
-    console, and what a message in the middle of a command's echo looks
-    like.
+    Tested on cme00 at 115200 baud (2026-12-15): a plan, and a
+    description set and removed through Terraform, after which the
+    running config was as before. The message from leaving configuration
+    mode comes some seconds later, in the middle of a later `show
+    running-config`, which was sent again and then read whole.
+    VERIFY: a message in the middle of a command's echo, a refused
+    `enable`, and a console at 9600 baud.
 
 Later, each with permission and over the console where it can cut
 access: AAA and lines.
