@@ -30,6 +30,7 @@ resource "ios_services" "this" {
 ### Optional
 
 - `ip_cef` (Boolean) Whether IPv4 packets are switched by CEF (`ip cef`). Defaults to true, as routers do.
+- `ip_forward_protocol_nd` (Boolean) Whether Sun network disk broadcasts are forwarded where `ip helper-address` says (`ip forward-protocol nd`). Defaults to true, as routers do.
 - `ip_source_route` (Boolean) Whether the router follows the route a packet's sender put in it (`ip source-route`). A sender can use that to get around the router's own routes. Defaults to false, which removes the line.
 - `ipv6_cef` (Boolean) Whether IPv6 packets are switched by CEF (`ipv6 cef`). Defaults to false.
 - `modem_country` (String) The country a modem card is set for (`modem country`), such as `mica usa`. Omit it for none.

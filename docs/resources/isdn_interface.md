@@ -52,6 +52,7 @@ resource "ios_isdn_interface" "pbx" {
 - `incoming_voice` (String) How incoming voice calls are handled: `voice`, `modem` to send them to the modems, or `none` for no `isdn incoming-voice` line, as on a D channel that takes data calls. Defaults to `voice`.
 - `integrate_calltype_all` (Boolean) Whether the B channels take data calls as well as voice (`isdn integrate calltype all`). The router may want the voice port gone first.
 - `ip_unnumbered` (String) The interface whose address a D channel that carries data borrows (`ip unnumbered`). Omit it for no address.
+- `ipv4_address` (String) The channel's own address and the length of its network, such as `192.0.2.1/24`. Omit it for none. It cannot be used together with `ip_unnumbered`. Secondary addresses are not managed.
 - `negotiate_bchan` (Boolean) Whether the router takes another B channel than the one it asked for (`isdn negotiate-bchan`). One with options, such as `resend-setup`, is an error.
 - `number_maps` (List of String) The numbering plan and type given to numbers (`isdn map address`), each as IOS shows it after `address`, such as `.* plan isdn type national`, in the router's order. Omit it for none.
 - `outgoing_connected_number` (Boolean) Whether the connected number is sent; false is `no isdn outgoing ie connected-number`.

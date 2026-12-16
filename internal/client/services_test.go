@@ -18,13 +18,13 @@ func TestCanonicalTimestamps(t *testing.T) {
 
 func TestServices(t *testing.T) {
 	cme00 := Services{PasswordEncryption: ptr(true), SourceRoute: ptr(true), LogTimestamps: "datetime msec", DebugTimestamps: "datetime msec",
-		CEF: ptr(true), IPv6CEF: ptr(false), MultilinkBundleName: ptr("authenticated"), ModemCountry: ptr("")}
+		CEF: ptr(true), IPv6CEF: ptr(false), ForwardND: ptr(true), MultilinkBundleName: ptr("authenticated"), ModemCountry: ptr("")}
 	if got, err := RunningServices(cme00Config(t)); err != nil || !reflect.DeepEqual(got, cme00) {
 		t.Errorf("cme00: %+v, %v", got, err)
 	}
 	none := Services{PasswordEncryption: ptr(false), SourceRoute: ptr(false), LogTimestamps: "none", DebugTimestamps: "none",
-		CEF: ptr(false), IPv6CEF: ptr(false), MultilinkBundleName: ptr(""), ModemCountry: ptr("")}
-	if got, err := RunningServices(parse(t, "no service pad\nservice tcp-keepalives-in\nno service timestamps debug uptime\nno service timestamps log uptime\nno service password-encryption\nno ip source-route\n")); err != nil || !reflect.DeepEqual(got, none) {
+		CEF: ptr(false), IPv6CEF: ptr(false), ForwardND: ptr(false), MultilinkBundleName: ptr(""), ModemCountry: ptr("")}
+	if got, err := RunningServices(parse(t, "no service pad\nservice tcp-keepalives-in\nno service timestamps debug uptime\nno service timestamps log uptime\nno service password-encryption\nno ip source-route\nno ip forward-protocol nd\n")); err != nil || !reflect.DeepEqual(got, none) {
 		t.Errorf("none: %+v, %v", got, err)
 	}
 	for _, line := range []string{"service", "service password-encr", "service timestamps", "service timestamps log", "service timestamps log datetime ms", "service timestamps debug up"} {
@@ -38,8 +38,8 @@ func TestServices(t *testing.T) {
 		{cme00, cme00, ""},
 		{cme00, Services{}, ""},
 		{cme00, Services{SourceRoute: ptr(false)}, "no ip source-route"},
-		{none, cme00, "service password-encryption\nip source-route\nip cef\nmultilink bundle-name authenticated\nservice timestamps debug datetime msec\nservice timestamps log datetime msec"},
-		{cme00, none, "no service password-encryption\nno ip source-route\nno ip cef\nno multilink bundle-name\nno service timestamps debug\nno service timestamps log"},
+		{none, cme00, "service password-encryption\nip source-route\nip cef\nip forward-protocol nd\nmultilink bundle-name authenticated\nservice timestamps debug datetime msec\nservice timestamps log datetime msec"},
+		{cme00, none, "no service password-encryption\nno ip source-route\nno ip cef\nno ip forward-protocol nd\nno multilink bundle-name\nno service timestamps debug\nno service timestamps log"},
 		{cme00, Services{LogTimestamps: "datetime msec localtime"}, "service timestamps log datetime msec localtime"},
 	} {
 		if got := BuildServicesConfig(tc.current, tc.desired); got != tc.want {

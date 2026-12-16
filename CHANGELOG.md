@@ -96,3 +96,8 @@
   turned off with `no neighbor ... activate` now shows as a change.
 - `ios_user` has `password`, for logins such as PPP CHAP. It is read
   from the router, type 7 included, and kept in the state readably.
+- `ios_interface` has `media_type`, `ios_isdn_interface` `ipv4_address`
+  and `ios_services` `ip_forward_protocol_nd` (on by default). The first
+  two are removed from the router when left out.
+- New `ios_voice_card` and `ios_mgcp`, which own every line under a
+  `voice-card` and every `mgcp` line.

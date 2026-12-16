@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"net/netip"
 	"strings"
 )
 
@@ -42,6 +43,9 @@ type ISDNInterface struct {
 	// Unnumbered is the interface of "ip unnumbered", and T310 the
 	// milliseconds of "isdn timer T310"; "" for none.
 	Unnumbered, T310 string
+	// Address is the channel's own, "192.0.2.1/24"; "" for none.
+	// Secondary addresses are not read.
+	Address string
 	// IntegrateCalltype is "isdn integrate calltype all": the B channels
 	// take data calls as well as voice.
 	IntegrateCalltype bool
@@ -95,6 +99,24 @@ func RunningISDNInterface(cfg Lines, name string) (*ISDNInterface, error) {
 			}
 			*s.value = f[n]
 		}
+	}
+	addresses, err := block.Children.Find("ip address")
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range addresses {
+		f := l.Fields()
+		if len(f) == 5 && f[4] == "secondary" {
+			continue
+		}
+		if len(f) != 4 || i.Address != "" {
+			return nil, halfRead(l.Text)
+		}
+		p, ok := prefixFrom(f[2], f[3])
+		if !ok {
+			return nil, halfRead(l.Text)
+		}
+		i.Address = p.String()
 	}
 	integrate, err := block.Children.One(integrateLine)
 	if err != nil {
@@ -191,6 +213,11 @@ func BuildISDNInterfaceConfig(current, desired ISDNInterface) string {
 	default:
 		lines = append(lines, "description "+desired.Description)
 	}
+	// An address goes before "ip unnumbered" comes, and comes after it
+	// has gone.
+	if current.Address != "" && desired.Address == "" {
+		lines = append(lines, "no ip address")
+	}
 	for _, s := range []struct{ keyword, from, to string }{{"ip unnumbered", current.Unnumbered, desired.Unnumbered}, {t310Line, current.T310, desired.T310}} {
 		switch {
 		case s.from == s.to:
@@ -198,6 +225,12 @@ func BuildISDNInterfaceConfig(current, desired ISDNInterface) string {
 			lines = append(lines, "no "+s.keyword)
 		default:
 			lines = append(lines, s.keyword+" "+s.to)
+		}
+	}
+	if desired.Address != "" && desired.Address != current.Address {
+		// The provider has checked that it is a prefix.
+		if p, err := netip.ParsePrefix(desired.Address); err == nil {
+			lines = append(lines, "ip address "+p.Addr().String()+" "+netmask(p.Bits()))
 		}
 	}
 	switch {

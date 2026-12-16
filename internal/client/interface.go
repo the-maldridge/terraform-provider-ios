@@ -59,7 +59,13 @@ type Interface struct {
 	// PPPoEGroup the group of "pppoe enable group" and MTU "mtu"; "" for
 	// none.
 	Dot1Q, PPPoEGroup, MTU string
+	// MediaType is the connector of a port that has two, "sfp"; "" for
+	// the RJ45 one, whether or not the router says so.
+	MediaType string
 }
+
+// MediaRJ45 is the "media-type" a port with two connectors starts with.
+const MediaRJ45 = "rj45"
 
 const nativeVLAN = "native"
 
@@ -74,7 +80,7 @@ type InterfaceSettings struct {
 	H323Source    string
 	Portfast      *bool
 	// Dot1Q, PPPoEGroup and MTU: nil leaves the setting, "" removes it.
-	Dot1Q, PPPoEGroup, MTU *string
+	Dot1Q, PPPoEGroup, MTU, MediaType *string
 }
 
 // The sides of "ip nat", and NoNAT for an interface on neither.
@@ -159,6 +165,18 @@ func RunningInterface(cfg Lines, name string) (*Interface, error) {
 				return nil, halfRead(l.Text)
 			}
 			*s.value = f[n]
+		}
+	}
+	media, err := block.Children.One("media-type")
+	if err != nil {
+		return nil, err
+	}
+	if media != nil {
+		switch i.MediaType = media.After(1); i.MediaType {
+		case "":
+			return nil, halfRead(media.Text)
+		case MediaRJ45:
+			i.MediaType = ""
 		}
 	}
 	shutdown, err := block.Children.One("shutdown")
@@ -278,6 +296,7 @@ func BuildInterfaceConfig(current Interface, desired InterfaceSettings) (string,
 		set("encapsulation dot1Q", current.Dot1Q, desired.Dot1Q)
 	}
 	set("mtu", current.MTU, desired.MTU)
+	set("media-type", current.MediaType, desired.MediaType)
 	if desired.Address != "" && desired.Address != current.Address {
 		switch desired.Address {
 		case NoAddress:
@@ -389,7 +408,7 @@ func ClearedInterface(current Interface) InterfaceSettings {
 	down := true
 	off := false
 	none := ""
-	s := InterfaceSettings{Address: NoAddress, Shutdown: &down, NAT: NoNAT, H323Source: NoAddress, Portfast: &off, Dot1Q: &none, PPPoEGroup: &none, MTU: &none}
+	s := InterfaceSettings{Address: NoAddress, Shutdown: &down, NAT: NoNAT, H323Source: NoAddress, Portfast: &off, Dot1Q: &none, PPPoEGroup: &none, MTU: &none, MediaType: &none}
 	if current.Duplex != "" {
 		s.Duplex = autoNegotiate
 	}

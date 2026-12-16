@@ -36,7 +36,10 @@ func CanonicalTimestamps(s string) string {
 	return out
 }
 
-const sourceRouteLine = "ip source-route"
+const (
+	sourceRouteLine = "ip source-route"
+	forwardNDLine   = "ip forward-protocol nd"
+)
 
 // Services are the "service" settings of the router, and source routing.
 // Nil and "" leave a setting as it is.
@@ -50,6 +53,9 @@ type Services struct {
 	// CEF is "ip cef" and IPv6CEF "ipv6 cef": the router shows "no"
 	// forms of them when off.
 	CEF, IPv6CEF *bool
+	// ForwardND is "ip forward-protocol nd", on unless the router has
+	// "no" in front of it.
+	ForwardND *bool
 	// MultilinkBundleName is "multilink bundle-name" and ModemCountry
 	// "modem country", such as "mica usa". Read, "" is none; desired,
 	// nil leaves the line and "" removes it.
@@ -70,6 +76,12 @@ func RunningServices(cfg Lines) (s Services, err error) {
 	}
 	routed := route != nil
 	s.SourceRoute = &routed
+	noND, err := cfg.One("no " + forwardNDLine)
+	if err != nil {
+		return s, err
+	}
+	nd := noND == nil
+	s.ForwardND = &nd
 	for _, c := range []struct {
 		keyword string
 		value   **bool
@@ -137,7 +149,7 @@ func BuildServicesConfig(current, desired Services) string {
 	for _, c := range []struct {
 		line             string
 		current, desired *bool
-	}{{"ip cef", current.CEF, desired.CEF}, {"ipv6 cef", current.IPv6CEF, desired.IPv6CEF}} {
+	}{{"ip cef", current.CEF, desired.CEF}, {"ipv6 cef", current.IPv6CEF, desired.IPv6CEF}, {forwardNDLine, current.ForwardND, desired.ForwardND}} {
 		switch {
 		case c.desired == nil || c.current != nil && *c.current == *c.desired:
 		case *c.desired:

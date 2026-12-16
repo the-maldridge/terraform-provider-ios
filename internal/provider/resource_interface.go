@@ -46,6 +46,7 @@ type interfaceModel struct {
 	Native      types.Bool   `tfsdk:"dot1q_native"`
 	PPPoE       types.String `tfsdk:"pppoe_group"`
 	MTU         types.Int64  `tfsdk:"mtu"`
+	MediaType   types.String `tfsdk:"media_type"`
 }
 
 // NewInterfaceResource returns the ios_interface resource.
@@ -128,6 +129,12 @@ func (r *interfaceResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Description: "The largest packet, in bytes (`mtu`). Omit it for the default of the kind of interface.",
 				Validators:  []validator.Int64{between{64, 18000}},
 			},
+			"media_type": schema.StringAttribute{
+				Optional: true,
+				Description: "The connector a port with two of them uses (`media-type`), such as `sfp`. Omit it for the RJ45 one. " +
+					"Changing it interrupts the link.",
+				Validators: []validator.String{stringFunc{desc: "must be a media type other than rj45", check: validateMediaType}},
+			},
 			"portfast": schema.BoolAttribute{
 				Optional: true,
 				Computed: true,
@@ -183,6 +190,13 @@ func validateInterfaceAddress(s string) error {
 		return fmt.Errorf("%q must be an IPv4 address with the length of its network, such as 192.0.2.1/24, dhcp, unnumbered Loopback0 or none", s)
 	}
 	return nil
+}
+
+func validateMediaType(s string) error {
+	if s == client.MediaRJ45 {
+		return fmt.Errorf("leave media_type out for the RJ45 connector")
+	}
+	return validateText(s)
 }
 
 func validateH323Source(s string) error {
@@ -281,6 +295,7 @@ func interfaceState(i client.Interface) interfaceModel {
 		Native:      types.BoolValue(strings.HasSuffix(i.Dot1Q, " native")),
 		PPPoE:       stringOrNull(i.PPPoEGroup),
 		MTU:         numberOrNull(i.MTU),
+		MediaType:   stringOrNull(i.MediaType),
 	}
 }
 
@@ -308,6 +323,8 @@ func (r *interfaceResource) write(ctx context.Context, plan tfsdkGetter, state t
 		dot1q += " native"
 	}
 	desired.Dot1Q, desired.PPPoEGroup, desired.MTU = &dot1q, &pppoe, &mtu
+	media := m.MediaType.ValueString()
+	desired.MediaType = &media
 	if !m.Shutdown.IsNull() && !m.Shutdown.IsUnknown() {
 		desired.Shutdown = m.Shutdown.ValueBoolPointer()
 	}

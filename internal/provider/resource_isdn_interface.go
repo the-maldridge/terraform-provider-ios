@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"net/netip"
 	"regexp"
 	"strings"
 
@@ -52,6 +53,7 @@ type isdnInterfaceModel struct {
 	Unnumbered    types.String `tfsdk:"ip_unnumbered"`
 	T310          types.Int64  `tfsdk:"t310_timeout"`
 	Integrate     types.Bool   `tfsdk:"integrate_calltype_all"`
+	Address       types.String `tfsdk:"ipv4_address"`
 }
 
 // NewISDNInterfaceResource returns the ios_isdn_interface resource.
@@ -134,6 +136,12 @@ func (r *isdnInterfaceResource) Schema(_ context.Context, _ resource.SchemaReque
 				Description: "The interface whose address a D channel that carries data borrows (`ip unnumbered`). Omit it for no address.",
 				Validators:  []validator.String{stringFunc{desc: "must be the full name of an interface", check: validateInterface}},
 			},
+			"ipv4_address": schema.StringAttribute{
+				Optional: true,
+				Description: "The channel's own address and the length of its network, such as `192.0.2.1/24`. Omit it for none. " +
+					"It cannot be used together with `ip_unnumbered`. Secondary addresses are not managed.",
+				Validators: []validator.String{stringFunc{desc: "must be an IPv4 address with a length", check: validatePrefix}},
+			},
 			"t310_timeout": schema.Int64Attribute{
 				Optional:    true,
 				Description: "How many milliseconds a call may stay proceeding (`isdn timer T310`). Omit it for the router's default.",
@@ -186,6 +194,21 @@ func stringList(s []string) types.List {
 	return types.ListValueMust(types.StringType, values)
 }
 
+func validatePrefix(s string) error {
+	if p, err := netip.ParsePrefix(s); err != nil || !p.Addr().Is4() {
+		return fmt.Errorf("%q must be an IPv4 address with the length of its network, such as 192.0.2.1/24", s)
+	}
+	return nil
+}
+
+func (r *isdnInterfaceResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var m isdnInterfaceModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &m)...)
+	if !m.Address.IsNull() && !m.Unnumbered.IsNull() {
+		resp.Diagnostics.AddAttributeError(path.Root("ipv4_address"), "Invalid setting", "an interface has an ipv4_address or is ip_unnumbered, not both")
+	}
+}
+
 // numberMapList checks the entries of number_maps.
 type numberMapList struct{}
 
@@ -235,6 +258,7 @@ func isdnInterfaceState(i client.ISDNInterface) isdnInterfaceModel {
 		Unnumbered:    stringOrNull(i.Unnumbered),
 		T310:          numberOrNull(i.T310),
 		Integrate:     types.BoolValue(i.IntegrateCalltype),
+		Address:       stringOrNull(i.Address),
 	}
 }
 
@@ -259,6 +283,7 @@ func (r *isdnInterfaceResource) write(ctx context.Context, plan tfsdkGetter, sta
 		DisplayIE:       boolOrNil(m.DisplayIE),
 		ConnectedNumber: boolOrNil(m.Connected),
 
+		Address:    m.Address.ValueString(),
 		Unnumbered: m.Unnumbered.ValueString(), T310: numberText(m.T310), IntegrateCalltype: m.Integrate.ValueBool(),
 	}
 	if !m.NumberMaps.IsUnknown() && !m.NumberMaps.IsNull() {

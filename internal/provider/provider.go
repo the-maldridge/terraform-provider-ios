@@ -295,6 +295,8 @@ func (p *iosProvider) Resources(context.Context) []func() resource.Resource {
 		NewControllerT1Resource,
 		NewDialPeerCorCustomResource,
 		NewDialPeerCorListResource,
+		NewVoiceCardResource,
+		NewMGCPResource,
 		NewDialPeerDataResource,
 		NewDialPeerPOTSResource,
 		NewPPPInterfaceResource,

@@ -173,6 +173,16 @@ taken under `router bgp` itself on a router that prints an address
 family; that `username N password 0 P` replaces a password, and what
 length IOS allows.
 
+### Media type, D channel address, voice cards and MGCP
+
+VERIFY on hardware:
+
+- that `no media-type` puts a port back on RJ45;
+- that IOS shows `no ip forward-protocol nd` when it is off;
+- that `no X` undoes each `voice-card` and `mgcp` line, and that none
+  of them comes back as a default of its own. A voice card's codec
+  complexity may only change with its voice ports shut down or gone.
+
 ### Lockout risk
 
 | Config | Resource | Notes |
