@@ -155,6 +155,12 @@ usable for a new one; whether `no aggregate-address A M` removes the
 line whatever its options; whether IOS shows `maximum cdrflush-timer`
 when it is at its default, which would make a `Default` needed.
 
+### Banners
+
+Typing a banner is tested only against a synthetic exchange. VERIFY:
+that IOS echoes each line while it reads the text, an empty one
+included; that the text reads back as typed; that control-C gives up.
+
 ### Lockout risk
 
 | Config | Resource | Notes |

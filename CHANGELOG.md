@@ -88,3 +88,7 @@
   `ios_gw_accounting_file` has `cdr_format` and `cdr_flush_timer`;
   `ios_voice_service_voip` has `redirect_ip2ip`. These too are removed
   from the router when left out.
+- New `ios_banner`.
+- `ios_services` has `ip_cef`, `ipv6_cef`, `multilink_bundle_name` and
+  `modem_country`. CEF defaults to on; a `modem country` line is removed
+  when left out.

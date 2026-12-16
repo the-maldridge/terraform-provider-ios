@@ -13,7 +13,7 @@ func TestPPPResources(t *testing.T) {
 	const config = "!\nip local pool DIAL 192.0.2.10 192.0.2.20\n!\nbba-group pppoe global\n virtual-template 1\n!\n" +
 		"aaa attribute list host1\n attribute type addr 192.0.2.9 service ppp\n!\n" +
 		"interface Serial0/0/0:23\n encapsulation ppp\n peer default ip address pool DIAL\n ppp authentication chap pap\n dialer idle-timeout 0\n!\n" +
-		"dial-peer data 9 pots\n huntstop\n!\nvoice source-group far\n access-list 9\n!\nvoice vad-time 500\n!\ncem 2/0/1\n data-protection\n!\nend\n"
+		"dial-peer data 9 pots\n huntstop\n!\nvoice source-group far\n access-list 9\n!\nvoice vad-time 500\n!\nbanner motd ^C\nhello\n^C\n!\ncem 2/0/1\n data-protection\n!\nend\n"
 	ppp := map[string]any{"interface": "Serial0/0/0:23", "encapsulation_ppp": true, "dialer_idle_timeout": 0,
 		"peer_default_address_pools": []tftypes.Value{tftypes.NewValue(tftypes.String, "DIAL")}, "authentication": []tftypes.Value{tftypes.NewValue(tftypes.String, "chap"), tftypes.NewValue(tftypes.String, "pap")}}
 	for typ, tc := range map[string]struct {
@@ -30,6 +30,7 @@ func TestPPPResources(t *testing.T) {
 			"interface Serial0/0/0:23\nno dialer idle-timeout\nno peer default ip address\nno ppp authentication\nno encapsulation ppp", ppp},
 		"ios_dial_peer_data":     {"9", "no dial-peer data 9 pots", map[string]any{"tag": 9, "huntstop": true}},
 		"ios_voice_source_group": {"far", "no voice source-group far", map[string]any{"name": "far", "access_list": "9"}},
+		"ios_banner":             {"motd", "no banner motd", map[string]any{"kind": "motd", "text": "hello\n"}},
 		"ios_voice_vad_time":     {"vad-time", "no voice vad-time", map[string]any{"milliseconds": 500}},
 		"ios_cem_interface":      {"2/0/1", "cem 2/0/1\nno data-protection", map[string]any{"interface": "2/0/1", "data_protection": true}},
 	} {

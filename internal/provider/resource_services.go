@@ -33,6 +33,10 @@ type servicesModel struct {
 	SourceRoute        types.Bool   `tfsdk:"ip_source_route"`
 	LogTimestamps      types.String `tfsdk:"timestamps_log"`
 	DebugTimestamps    types.String `tfsdk:"timestamps_debug"`
+	CEF                types.Bool   `tfsdk:"ip_cef"`
+	IPv6CEF            types.Bool   `tfsdk:"ipv6_cef"`
+	Multilink          types.String `tfsdk:"multilink_bundle_name"`
+	ModemCountry       types.String `tfsdk:"modem_country"`
 }
 
 // servicesID is the id of the one ios_services.
@@ -80,6 +84,25 @@ func (r *servicesResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				Default:  booldefault.StaticBool(false),
 				Description: "Whether the router follows the route a packet's sender put in it (`ip source-route`). " +
 					"A sender can use that to get around the router's own routes. Defaults to false, which removes the line.",
+			},
+			"ip_cef": schema.BoolAttribute{
+				Optional: true, Computed: true, Default: booldefault.StaticBool(true),
+				Description: "Whether IPv4 packets are switched by CEF (`ip cef`). Defaults to true, as routers do.",
+			},
+			"ipv6_cef": schema.BoolAttribute{
+				Optional: true, Computed: true, Default: booldefault.StaticBool(false),
+				Description: "Whether IPv6 packets are switched by CEF (`ipv6 cef`). Defaults to false.",
+			},
+			"multilink_bundle_name": schema.StringAttribute{
+				Optional: true, Computed: true,
+				PlanModifiers: []planmodifier.String{defaultStringIfPresent{"authenticated"}},
+				Description:   "What PPP multilink bundles are named after (`multilink bundle-name`), such as `authenticated`, which is the default where the router shows the line.",
+				Validators:    []validator.String{stringFunc{desc: "must be plain text", check: validateText}},
+			},
+			"modem_country": schema.StringAttribute{
+				Optional:    true,
+				Description: "The country a modem card is set for (`modem country`), such as `mica usa`. Omit it for none.",
+				Validators:  []validator.String{stringFunc{desc: "must be plain text", check: validateText}},
 			},
 			"timestamps_log":   timestamps("log messages (`service timestamps log`)"),
 			"timestamps_debug": timestamps("debug messages (`service timestamps debug`)"),
@@ -132,6 +155,10 @@ func (r *servicesResource) read(ctx context.Context, diags *diag.Diagnostics) se
 		SourceRoute:        types.BoolPointerValue(s.SourceRoute),
 		LogTimestamps:      types.StringValue(s.LogTimestamps),
 		DebugTimestamps:    types.StringValue(s.DebugTimestamps),
+		CEF:                types.BoolPointerValue(s.CEF),
+		IPv6CEF:            types.BoolPointerValue(s.IPv6CEF),
+		Multilink:          optionalString(s.MultilinkBundleName),
+		ModemCountry:       optionalString(s.ModemCountry),
 	}
 }
 
@@ -149,6 +176,13 @@ func (r *servicesResource) write(ctx context.Context, plan tfsdkGetter, state tf
 		desired.PasswordEncryption = m.PasswordEncryption.ValueBoolPointer()
 	}
 	desired.SourceRoute = m.SourceRoute.ValueBoolPointer()
+	desired.CEF, desired.IPv6CEF = m.CEF.ValueBoolPointer(), m.IPv6CEF.ValueBoolPointer()
+	if !m.Multilink.IsUnknown() {
+		name := m.Multilink.ValueString()
+		desired.MultilinkBundleName = &name
+	}
+	country := m.ModemCountry.ValueString()
+	desired.ModemCountry = &country
 	err := useRouter(ctx, r.cfg, func(cl *session) error {
 		return cl.converge(ctx, "the services", func(cfg client.Lines) (string, error) {
 			current, err := client.RunningServices(cfg)
@@ -180,19 +214,33 @@ func (r *servicesResource) Read(ctx context.Context, _ resource.ReadRequest, res
 
 // Delete removes every setting of the resource.
 func (r *servicesResource) Delete(ctx context.Context, _ resource.DeleteRequest, resp *resource.DeleteResponse) {
-	off := false
+	// The router's own settings for what it has on by default.
+	off, on, none, authenticated := false, true, "", "authenticated"
 	err := useRouter(ctx, r.cfg, func(cl *session) error {
 		return cl.converge(ctx, "the services", func(cfg client.Lines) (string, error) {
 			current, err := client.RunningServices(cfg)
 			if err != nil {
 				return "", err
 			}
-			return client.BuildServicesConfig(current, client.Services{
+			desired := client.Services{
 				PasswordEncryption: &off, SourceRoute: &off, LogTimestamps: client.NoTimestamps, DebugTimestamps: client.NoTimestamps,
-			}), nil
+				CEF: &on, IPv6CEF: &off, ModemCountry: &none,
+			}
+			if current.MultilinkBundleName != nil && *current.MultilinkBundleName != "" {
+				desired.MultilinkBundleName = &authenticated
+			}
+			return client.BuildServicesConfig(current, desired), nil
 		})
 	})
 	if err != nil {
 		resp.Diagnostics.AddError("Error removing the services", err.Error())
 	}
+}
+
+// optionalString is null for a setting that is not there.
+func optionalString(s *string) types.String {
+	if s == nil {
+		return types.StringNull()
+	}
+	return stringOrNull(*s)
 }

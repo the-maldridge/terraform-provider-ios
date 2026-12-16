@@ -17,11 +17,13 @@ func TestCanonicalTimestamps(t *testing.T) {
 }
 
 func TestServices(t *testing.T) {
-	cme00 := Services{PasswordEncryption: ptr(true), SourceRoute: ptr(true), LogTimestamps: "datetime msec", DebugTimestamps: "datetime msec"}
+	cme00 := Services{PasswordEncryption: ptr(true), SourceRoute: ptr(true), LogTimestamps: "datetime msec", DebugTimestamps: "datetime msec",
+		CEF: ptr(true), IPv6CEF: ptr(false), MultilinkBundleName: ptr("authenticated"), ModemCountry: ptr("")}
 	if got, err := RunningServices(cme00Config(t)); err != nil || !reflect.DeepEqual(got, cme00) {
 		t.Errorf("cme00: %+v, %v", got, err)
 	}
-	none := Services{PasswordEncryption: ptr(false), SourceRoute: ptr(false), LogTimestamps: "none", DebugTimestamps: "none"}
+	none := Services{PasswordEncryption: ptr(false), SourceRoute: ptr(false), LogTimestamps: "none", DebugTimestamps: "none",
+		CEF: ptr(false), IPv6CEF: ptr(false), MultilinkBundleName: ptr(""), ModemCountry: ptr("")}
 	if got, err := RunningServices(parse(t, "no service pad\nservice tcp-keepalives-in\nno service timestamps debug uptime\nno service timestamps log uptime\nno service password-encryption\nno ip source-route\n")); err != nil || !reflect.DeepEqual(got, none) {
 		t.Errorf("none: %+v, %v", got, err)
 	}
@@ -36,8 +38,8 @@ func TestServices(t *testing.T) {
 		{cme00, cme00, ""},
 		{cme00, Services{}, ""},
 		{cme00, Services{SourceRoute: ptr(false)}, "no ip source-route"},
-		{none, cme00, "service password-encryption\nip source-route\nservice timestamps debug datetime msec\nservice timestamps log datetime msec"},
-		{cme00, none, "no service password-encryption\nno ip source-route\nno service timestamps debug\nno service timestamps log"},
+		{none, cme00, "service password-encryption\nip source-route\nip cef\nmultilink bundle-name authenticated\nservice timestamps debug datetime msec\nservice timestamps log datetime msec"},
+		{cme00, none, "no service password-encryption\nno ip source-route\nno ip cef\nno multilink bundle-name\nno service timestamps debug\nno service timestamps log"},
 		{cme00, Services{LogTimestamps: "datetime msec localtime"}, "service timestamps log datetime msec localtime"},
 	} {
 		if got := BuildServicesConfig(tc.current, tc.desired); got != tc.want {
@@ -95,5 +97,14 @@ func TestTokenRemoval(t *testing.T) {
 		if got := BuildTokenRemovalConfig("default", tc.current, tc.desired); got != tc.want {
 			t.Errorf("got %q, want %q", got, tc.want)
 		}
+	}
+}
+
+func TestBuildServicesGlobals(t *testing.T) {
+	current := Services{CEF: ptr(true), IPv6CEF: ptr(false), MultilinkBundleName: ptr("authenticated"), ModemCountry: ptr("mica usa")}
+	got := BuildServicesConfig(current, Services{CEF: ptr(false), IPv6CEF: ptr(true), MultilinkBundleName: ptr("endpoint"), ModemCountry: ptr("")})
+	want := "no ip cef\nipv6 cef\nmultilink bundle-name endpoint\nno modem country"
+	if got != want {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

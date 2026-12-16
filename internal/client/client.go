@@ -434,6 +434,15 @@ func (cl *Client) SendConfig(ctx context.Context, input string) (string, error) 
 	if cl.s == nil {
 		return "", errors.New("ios: session is not open")
 	}
+	if m := bannerChange.FindStringSubmatch(input); m != nil {
+		ctx, cancel := cl.limit(ctx, consoleCommandTime)
+		defer cancel()
+		if err := cl.sendBanner(ctx, m[1], m[2]); err != nil {
+			return "", fmt.Errorf("ios: sending banner: %w", err)
+		}
+		_ = cl.s.Enter(ctx, ModePrivileged)
+		return "", nil
+	}
 	var lines []string
 	for _, line := range strings.Split(input, "\n") {
 		if line = strings.TrimSpace(line); line != "" {

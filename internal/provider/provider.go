@@ -299,6 +299,7 @@ func (p *iosProvider) Resources(context.Context) []func() resource.Resource {
 		NewDialPeerPOTSResource,
 		NewPPPInterfaceResource,
 		NewCEMInterfaceResource,
+		NewBannerResource,
 		NewVoiceSourceGroupResource,
 		NewVoiceVADTimeResource,
 		NewIPLocalPoolResource,

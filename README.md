@@ -18,6 +18,7 @@ Resources:
 - `ios_dial_peer_cor_custom`, `ios_dial_peer_cor_list`: class of restriction, which calls a dial peer may make.
 - `ios_aaa_attribute_list`: attributes of a caller, such as a fixed address.
 - `ios_bba_group_pppoe`: which virtual template answers PPPoE callers.
+- `ios_banner`: the text shown to those who connect or log in.
 - `ios_cem_interface`: carries timeslots of a T1 over IP.
 - `ios_voice_source_group`: how calls from the hosts of an access list are treated.
 - `ios_voice_vad_time`: how long silence lasts before it is no longer sent.

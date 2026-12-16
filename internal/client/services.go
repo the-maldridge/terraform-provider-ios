@@ -47,6 +47,13 @@ type Services struct {
 	// LogTimestamps and DebugTimestamps are "uptime", "datetime" and its
 	// options, or NoTimestamps.
 	LogTimestamps, DebugTimestamps string
+	// CEF is "ip cef" and IPv6CEF "ipv6 cef": the router shows "no"
+	// forms of them when off.
+	CEF, IPv6CEF *bool
+	// MultilinkBundleName is "multilink bundle-name" and ModemCountry
+	// "modem country", such as "mica usa". Read, "" is none; desired,
+	// nil leaves the line and "" removes it.
+	MultilinkBundleName, ModemCountry *string
 }
 
 // RunningServices reads the services; every field is set.
@@ -63,6 +70,37 @@ func RunningServices(cfg Lines) (s Services, err error) {
 	}
 	routed := route != nil
 	s.SourceRoute = &routed
+	for _, c := range []struct {
+		keyword string
+		value   **bool
+	}{{"ip cef", &s.CEF}, {"ipv6 cef", &s.IPv6CEF}} {
+		lines, err := cfg.Find(c.keyword)
+		if err != nil {
+			return s, err
+		}
+		// "ip cef load-sharing" and the like do not turn it on.
+		on := slices.ContainsFunc(lines, func(l *Line) bool {
+			rest := l.After(2)
+			return rest == "" || rest == "distributed"
+		})
+		*c.value = &on
+	}
+	for _, w := range []struct {
+		keyword string
+		value   **string
+	}{{"multilink bundle-name", &s.MultilinkBundleName}, {"modem country", &s.ModemCountry}} {
+		l, err := cfg.One(w.keyword)
+		if err != nil {
+			return s, err
+		}
+		v := ""
+		if l != nil {
+			if v = l.After(2); v == "" {
+				return s, halfRead(l.Text)
+			}
+		}
+		*w.value = &v
+	}
 	for kind, v := range map[string]*string{"log": &s.LogTimestamps, "debug": &s.DebugTimestamps} {
 		l, err := cfg.One("service timestamps " + kind)
 		if err != nil {
@@ -94,6 +132,34 @@ func BuildServicesConfig(current, desired Services) string {
 			lines = append(lines, sourceRouteLine)
 		} else {
 			lines = append(lines, "no "+sourceRouteLine)
+		}
+	}
+	for _, c := range []struct {
+		line             string
+		current, desired *bool
+	}{{"ip cef", current.CEF, desired.CEF}, {"ipv6 cef", current.IPv6CEF, desired.IPv6CEF}} {
+		switch {
+		case c.desired == nil || c.current != nil && *c.current == *c.desired:
+		case *c.desired:
+			lines = append(lines, c.line)
+		default:
+			lines = append(lines, "no "+c.line)
+		}
+	}
+	for _, w := range []struct {
+		keyword          string
+		current, desired *string
+	}{{"multilink bundle-name", current.MultilinkBundleName, desired.MultilinkBundleName}, {"modem country", current.ModemCountry, desired.ModemCountry}} {
+		from := ""
+		if w.current != nil {
+			from = *w.current
+		}
+		switch {
+		case w.desired == nil || from == *w.desired:
+		case *w.desired == "":
+			lines = append(lines, "no "+w.keyword)
+		default:
+			lines = append(lines, w.keyword+" "+*w.desired)
 		}
 	}
 	for _, t := range []struct{ kind, current, desired string }{

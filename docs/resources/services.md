@@ -29,7 +29,11 @@ resource "ios_services" "this" {
 
 ### Optional
 
+- `ip_cef` (Boolean) Whether IPv4 packets are switched by CEF (`ip cef`). Defaults to true, as routers do.
 - `ip_source_route` (Boolean) Whether the router follows the route a packet's sender put in it (`ip source-route`). A sender can use that to get around the router's own routes. Defaults to false, which removes the line.
+- `ipv6_cef` (Boolean) Whether IPv6 packets are switched by CEF (`ipv6 cef`). Defaults to false.
+- `modem_country` (String) The country a modem card is set for (`modem country`), such as `mica usa`. Omit it for none.
+- `multilink_bundle_name` (String) What PPP multilink bundles are named after (`multilink bundle-name`), such as `authenticated`, which is the default where the router shows the line.
 - `password_encryption` (Boolean) Whether passwords are stored in type 7 form (`service password-encryption`). **That form can be turned back into the password** by anyone who reads the configuration: it only keeps passwords from being read over a shoulder. Turning it on changes the passwords that are there, and turning it off does not change them back.
 - `timestamps_debug` (String) The time in front of debug messages (`service timestamps debug`): `uptime`, the time since the router started; `datetime`, the time of its clock; or `none`, which is the default. After `datetime` may come, in this order, `msec`, `localtime` (rather than UTC), `show-timezone` and `year`, as in `datetime msec localtime`.
 - `timestamps_log` (String) The time in front of log messages (`service timestamps log`): `uptime`, the time since the router started; `datetime`, the time of its clock; or `none`, which is the default. After `datetime` may come, in this order, `msec`, `localtime` (rather than UTC), `show-timezone` and `year`, as in `datetime msec localtime`.
