@@ -67,3 +67,4 @@
   `playout_delay_mode`, `ring_frequency` and `call_disconnect_timeout`.
 - **Changed:** a "service NAME" for incoming calls of a VoIP dial peer is
   removed when `incoming_service` is left out.
+- New `ios_dial_peer_cor_custom` and `ios_dial_peer_cor_list`.
