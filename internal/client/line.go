@@ -16,7 +16,8 @@ const (
 // TTYLine is a "line" of the router: the console, the auxiliary port, or
 // a range of virtual terminals. Not to be confused with Line.
 type TTYLine struct {
-	// Name is "con 0", "aux 0" or "vty 0 4".
+	// Name is "con 0", "aux 0", "vty 0 4", or the async lines of a card,
+	// such as "4/0 4/23".
 	Name string
 	// Login and Exec are the AAA lists that decide who may log in and
 	// as what; DefaultList unless set.

@@ -72,7 +72,7 @@ func (r *lineResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 		}
 	}
 	resp.Schema = schema.Schema{
-		Description: "Manages the settings of a line: the console, the auxiliary port, or a range of the virtual terminals SSH sessions use. " +
+		Description: "Manages the settings of a line: the console, the auxiliary port, async lines, or a range of the virtual terminals SSH sessions use. " +
 			"The line must already be there, with the range as the running config has it. Creating this resource takes it over. " +
 			"**A setting that is left out is removed from the line**, which then has the default of IOS. What this resource has no setting for, such as access classes and line passwords, stays.\n\n" +
 			lockoutText + "\n\n" +
@@ -87,7 +87,7 @@ func (r *lineResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				Required:      true,
 				Description:   "The line as the running config names it: `con 0`, `aux 0`, or a range such as `vty 0 4`. Changing it leaves the old line as it is and takes over the new one.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
-				Validators:    []validator.String{stringFunc{desc: "must be a line such as con 0 or vty 0 4", check: validateLine}},
+				Validators:    []validator.String{stringFunc{desc: "must be a line such as con 0, vty 0 4 or 4/0 4/23", check: validateLine}},
 			},
 			"login_authentication": list("The list that decides who may log in (`login authentication`).", "authentication_login"),
 			"authorization_exec":   list("The list that decides the privilege of who logs in (`authorization exec`).", "authorization_exec"),
@@ -145,11 +145,11 @@ func (r *lineResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	resp.Diagnostics.Append(r.write(ctx, req.Plan, &resp.State)...)
 }
 
-var lineNameRe = regexp.MustCompile(`^(con 0|aux 0|vty [0-9]{1,4}( [0-9]{1,4})?)$`)
+var lineNameRe = regexp.MustCompile(`^(con 0|aux 0|vty [0-9]{1,4}( [0-9]{1,4})?|\d+/\d+( \d+/\d+)?)$`)
 
 func validateLine(s string) error {
 	if !lineNameRe.MatchString(s) {
-		return fmt.Errorf("%q must be con 0, aux 0, or a range such as vty 0 4", s)
+		return fmt.Errorf("%q must be con 0, aux 0, a range such as vty 0 4, or async lines such as 4/0 4/23", s)
 	}
 	return nil
 }

@@ -112,3 +112,11 @@ func TestVoicePortQuality(t *testing.T) {
 	ts.apply(typ, state, map[string]any{"port": "1/0/1"})
 	wantAttrs(t, "left out", ts.read(typ, "1/0/1"), map[string]any{"vad": true, "non_linear": true, "ring_frequency": nil, "call_disconnect_timeout": nil, "translation_profile_incoming": nil})
 }
+
+func TestLineNames(t *testing.T) {
+	for name, ok := range map[string]bool{"con 0": true, "vty 5 31": true, "4/0": true, "4/0 4/23": true, "4/0 23": false, "tty": false, "4/": false} {
+		if err := validateLine(name); (err == nil) != ok {
+			t.Errorf("%q: %v", name, err)
+		}
+	}
+}

@@ -68,3 +68,4 @@
 - **Changed:** a "service NAME" for incoming calls of a VoIP dial peer is
   removed when `incoming_service` is left out.
 - New `ios_dial_peer_cor_custom` and `ios_dial_peer_cor_list`.
+- `ios_line` takes async lines, such as `4/0 4/23`.
