@@ -293,3 +293,30 @@ func TestGWAccountingAndVoiceRTP(t *testing.T) {
 	out, err := BuildDialPeerConfig(p, off)
 	check(t, "off", out, err, "dial-peer voice 1 pots\nno supplementary-service pass-through", "")
 }
+
+func TestBGPActivate(t *testing.T) {
+	const peer = " neighbor 192.0.2.2 remote-as 65001\n"
+	for config, off := range map[string]bool{
+		"router bgp 65000\n" + peer: false,
+		"router bgp 65000\n" + peer + " address-family ipv4\n  neighbor 192.0.2.2 activate\n":                               false,
+		"router bgp 65000\n" + peer + " address-family ipv4\n  no neighbor 192.0.2.2 activate\n":                            true,
+		"router bgp 65000\n no bgp default ipv4-unicast\n" + peer:                                                           true,
+		"router bgp 65000\n no bgp default ipv4-unicast\n" + peer + " address-family ipv4\n  neighbor 192.0.2.2 activate\n": false,
+	} {
+		cfg := parse(t, config)
+		b, err := RunningBGP(cfg, 65000)
+		if err != nil || b.Neighbors["192.0.2.2"].NoActivate != off {
+			t.Errorf("%q: %+v, %v", config, b, err)
+			continue
+		}
+		desired := *b
+		desired.Neighbors = map[string]BGPNeighbor{"192.0.2.2": {RemoteAS: 65001, NoActivate: !off}}
+		want := "router bgp 65000\nneighbor 192.0.2.2 activate"
+		if !off {
+			want = "router bgp 65000\nno neighbor 192.0.2.2 activate"
+		}
+		if out, err := BuildBGPConfig(cfg, desired); err != nil || out != want {
+			t.Errorf("%q: %q, %v", config, out, err)
+		}
+	}
+}

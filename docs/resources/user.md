@@ -39,8 +39,9 @@ resource "ios_user" "operator" {
 ### Optional
 
 - `aaa_attribute_list` (String) The `ios_aaa_attribute_list` given to this user when it calls in (`aaa attribute list`). Once set it can be changed but not left out: IOS may remove the whole user with the line, so that is an error.
+- `password` (String, Sensitive) A password the router keeps so that it can be read back (`password`), which PPP CHAP needs. **It is in the state, and in the router's configuration, as good as in clear**, also with `service password-encryption`; use `secret_hash` where CHAP is not needed. A user has one or the other. When omitted, the password stays as the router has it: IOS cannot take one away without removing the user.
 - `privilege` (Number) The privilege level, from 0 to 15; 15 can do everything. Defaults to 1.
-- `secret_hash` (String, Sensitive) The hash of the secret. Every IOS takes an MD5-crypt one, as `openssl passwd -1 -salt XXXX` makes it, with a salt of four characters. Newer releases also take the `$8$` and `$9$` hashes their own configuration shows. Anyone who reads the state can try to guess the secret from it, so make that long and random. Needed for a new user. When omitted, the secret stays as the router has it: IOS cannot take a secret away without removing the user. It cannot be set for a user with a `password`: IOS does not replace one with a secret.
+- `secret_hash` (String, Sensitive) The hash of the secret. Every IOS takes an MD5-crypt one, as `openssl passwd -1 -salt XXXX` makes it, with a salt of four characters. Newer releases also take the `$8$` and `$9$` hashes their own configuration shows. Anyone who reads the state can try to guess the secret from it, so make that long and random. A new user needs this or a `password`. When omitted, the secret stays as the router has it: IOS cannot take a secret away without removing the user. It cannot be set for a user with a `password`: IOS does not replace one with a secret.
 
 ### Read-Only
 

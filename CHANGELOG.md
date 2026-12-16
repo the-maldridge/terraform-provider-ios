@@ -92,3 +92,7 @@
 - `ios_services` has `ip_cef`, `ipv6_cef`, `multilink_bundle_name` and
   `modem_country`. CEF defaults to on; a `modem country` line is removed
   when left out.
+- `ios_bgp` neighbors have `activate`, true by default: a neighbor
+  turned off with `no neighbor ... activate` now shows as a change.
+- `ios_user` has `password`, for logins such as PPP CHAP. It is read
+  from the router, type 7 included, and kept in the state readably.

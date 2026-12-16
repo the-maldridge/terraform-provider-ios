@@ -165,11 +165,11 @@ func TestDHCPResources(t *testing.T) {
 func TestBGPResource(t *testing.T) {
 	const typ = "ios_bgp"
 	f, ts, before := routingRouter(t)
-	neighborType := tftypes.Object{AttributeTypes: map[string]tftypes.Type{"remote_as": tftypes.Number, "description": tftypes.String, "update_source": tftypes.String, "next_hop_self": tftypes.Bool}}
+	neighborType := tftypes.Object{AttributeTypes: map[string]tftypes.Type{"remote_as": tftypes.Number, "description": tftypes.String, "update_source": tftypes.String, "next_hop_self": tftypes.Bool, "activate": tftypes.Bool}}
 	neighbor := func(as int, self bool) tftypes.Value {
 		return tftypes.NewValue(neighborType, map[string]tftypes.Value{
 			"remote_as": tftypes.NewValue(tftypes.Number, as), "description": tftypes.NewValue(tftypes.String, nil),
-			"update_source": tftypes.NewValue(tftypes.String, nil), "next_hop_self": tftypes.NewValue(tftypes.Bool, self),
+			"update_source": tftypes.NewValue(tftypes.String, nil), "next_hop_self": tftypes.NewValue(tftypes.Bool, self), "activate": tftypes.NewValue(tftypes.Bool, true),
 		})
 	}
 	config := map[string]any{"as_number": 64500, "keepalive": 15, "hold_time": 30,

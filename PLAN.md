@@ -36,7 +36,7 @@ because they are small and prove the stack.
 | `interface FastEthernet0/0` / `0/1` | `ios_interface` | Adopts an existing interface: `description`, `ipv4_address` (CIDR, written as address + mask), `shutdown`, `duplex`, `speed`. Destroy resets to defaults. `Serial0/0/0:23` is created by the PRI and is out of scope. |
 | `ip route 0.0.0.0 0.0.0.0 172.16.34.1` | `ios_static_route` | One per route: prefix, next hop, optional distance/name. |
 | `ntp server pool.ntp.org` | `ios_ntp` | Singleton: `servers` set. Add `clock timezone`/`summer-time` when needed. |
-| `username NAME privilege 15 password 7 ...` | `ios_user` | `name`, `privilege`, sensitive `secret_hash`. Write `username X privilege N secret 5 <md5-crypt>` (15.1 takes type 5; 8/9 came in 15.3, VERIFY). Never write `password`: with `service password-encryption` it shows as type 7, which is reversible. Refuse to remove the provider's own user or lower its privilege. |
+| `username NAME privilege 15 password 7 ...` | `ios_user` | `name`, `privilege`, sensitive `secret_hash`. Write `username X privilege N secret 5 <md5-crypt>` (15.1 takes type 5; 8/9 came in 15.3, VERIFY). `password` is written only where asked for (owner, 2026-12-16), since PPP CHAP needs it; it is as good as cleartext, also as type 7, which the provider turns back to compare. Refuse to remove the provider's own user or lower its privilege. |
 | `ip ssh time-out`, `authentication-retries`, `version 2`, `ip scp server enable`, `no ip http server`, `no ip http secure-server` | `ios_management_services` | Singleton, as in fastiron. Never sends anything that turns SSH off. |
 | `service password-encryption`, `service timestamps log`/`debug`, `ip source-route` | `ios_services` | Singleton. It owns `ip source-route`: left out, false or destroyed, the line goes. Destroy removes the `service` lines too. VERIFY that source routing is off when no line shows it. |
 | `scheduler allocate 20000 1000` | `ios_scheduler` | Singleton. Destroy turns it off; the line is what the router came with. |
@@ -165,6 +165,13 @@ first, which the echo does not show.
 
 VERIFY: that control-C gives up on a banner half typed; typing one over
 the console.
+
+### BGP activation and user passwords
+
+VERIFY on hardware: that `neighbor A activate` and its `no` form are
+taken under `router bgp` itself on a router that prints an address
+family; that `username N password 0 P` replaces a password, and what
+length IOS allows.
 
 ### Lockout risk
 

@@ -327,9 +327,14 @@ func (s *session) convergeSaid(ctx context.Context, what string, build func(clie
 // no look-behind; redactConfig checks the prefix itself).
 var secretArg = regexp.MustCompile(`(?m)(^|\s)(crypto\s+)?((?:password|secret|key|key-string|pre-shared-key|snmp-server\s+community)\s+(?:[0-9]\s+)?)\S+`)
 
+// userPassword matches the password of a user, which runs to the end of
+// the line and may hold spaces.
+var userPassword = regexp.MustCompile(`(?m)(\busername\s+\S+\s+(?:privilege\s+\d+\s+)?password\s+(?:[0-9]\s+)?)[^\n]+`)
+
 // redactConfig returns config input fit for a log: passwords, secrets,
 // keys and SNMP community strings, hashed or not, are replaced.
 func redactConfig(input string) string {
+	input = userPassword.ReplaceAllString(input, "${1}<redacted>")
 	return secretArg.ReplaceAllStringFunc(input, func(m string) string {
 		sm := secretArg.FindStringSubmatch(m)
 		if sm[2] != "" && strings.HasPrefix(sm[3], "key") && !strings.HasPrefix(sm[3], "key-") {

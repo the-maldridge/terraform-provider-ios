@@ -628,17 +628,18 @@ func TestSaveConfigAfterFailedChange(t *testing.T) {
 
 func TestRedactConfig(t *testing.T) {
 	for in, want := range map[string]string{
-		"interface GigabitEthernet0/1":                 "interface GigabitEthernet0/1",
-		"enable secret 9 $9$abc$def":                   "enable secret 9 <redacted>",
-		"enable password s3cret":                       "enable password <redacted>",
-		"username bob privilege 15 secret 9 $9$x":      "username bob privilege 15 secret 9 <redacted>",
-		"username bob password hunter2\nhostname rtr1": "username bob password <redacted>\nhostname rtr1",
-		" key 7 151A0A0F":                              " key 7 <redacted>",
-		"tacacs-server key s3cret":                     "tacacs-server key <redacted>",
-		" key-string s3cret":                           " key-string <redacted>",
-		"snmp-server community public RO":              "snmp-server community <redacted> RO",
-		"crypto key generate rsa modulus 2048":         "crypto key generate rsa modulus 2048",
-		"crypto isakmp key s3cret address 192.0.2.1":   "crypto isakmp key <redacted> address 192.0.2.1",
+		"interface GigabitEthernet0/1":                  "interface GigabitEthernet0/1",
+		"enable secret 9 $9$abc$def":                    "enable secret 9 <redacted>",
+		"enable password s3cret":                        "enable password <redacted>",
+		"username bob privilege 15 secret 9 $9$x":       "username bob privilege 15 secret 9 <redacted>",
+		"username bob password hunter2\nhostname rtr1":  "username bob password <redacted>\nhostname rtr1",
+		"username bob privilege 0 password 0 two words": "username bob privilege 0 password 0 <redacted>",
+		" key 7 151A0A0F":                               " key 7 <redacted>",
+		"tacacs-server key s3cret":                      "tacacs-server key <redacted>",
+		" key-string s3cret":                            " key-string <redacted>",
+		"snmp-server community public RO":               "snmp-server community <redacted> RO",
+		"crypto key generate rsa modulus 2048":          "crypto key generate rsa modulus 2048",
+		"crypto isakmp key s3cret address 192.0.2.1":    "crypto isakmp key <redacted> address 192.0.2.1",
 	} {
 		if got := redactConfig(in); got != want {
 			t.Errorf("redactConfig(%q) = %q, want %q", in, got, want)

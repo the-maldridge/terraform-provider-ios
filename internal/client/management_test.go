@@ -32,19 +32,21 @@ func TestSecretHashType(t *testing.T) {
 
 func TestRunningUser(t *testing.T) {
 	got, err := RunningUser(cme00Config(t), "maldridge")
-	if want := (&User{Name: "maldridge", Privilege: 15, HasPassword: true}); err != nil || !reflect.DeepEqual(got, want) {
+	if want := (&User{Name: "maldridge", Privilege: 15, HasPassword: true, Password: got.Password}); err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("cme00: %+v, %v, want %+v", got, err, want)
 	}
 	for line, want := range map[string]*User{
-		"username bob secret 5 " + hashA:                  {Name: "bob", Privilege: 1, SecretHash: hashA},
-		"username bob privilege 0 secret 5 " + hashA:      {Name: "bob", SecretHash: hashA},
-		"username bob privilege 5 secret 9 " + hashScrypt: {Name: "bob", Privilege: 5, SecretHash: hashScrypt},
-		"username bob secret 4 abcdefg":                   {Name: "bob", Privilege: 1},
-		"username bob password 0 two words":               {Name: "bob", Privilege: 1, HasPassword: true},
-		"username bobby secret 5 " + hashA:                nil,
-		"username Bob secret 5 " + hashA:                  nil,
+		"username bob secret 5 " + hashA:                   {Name: "bob", Privilege: 1, SecretHash: hashA},
+		"username bob privilege 0 secret 5 " + hashA:       {Name: "bob", SecretHash: hashA},
+		"username bob privilege 5 secret 9 " + hashScrypt:  {Name: "bob", Privilege: 5, SecretHash: hashScrypt},
+		"username bob secret 4 abcdefg":                    {Name: "bob", Privilege: 1},
+		"username bob password 0 two words":                {Name: "bob", Privilege: 1, HasPassword: true, Password: "two words"},
+		"username bob privilege 2 password 7 070C285F4D06": {Name: "bob", Privilege: 2, HasPassword: true, Password: "cisco"},
+		"username bob password 7 zz":                       {Name: "bob", Privilege: 1, HasPassword: true},
+		"username bobby secret 5 " + hashA:                 nil,
+		"username Bob secret 5 " + hashA:                   nil,
 		// An attribute list has a line of its own.
-		"username bob privilege 0 password 0 pw\nusername bob aaa attribute list static1": {Name: "bob", HasPassword: true, AttributeList: "static1"},
+		"username bob privilege 0 password 0 pw\nusername bob aaa attribute list static1": {Name: "bob", HasPassword: true, Password: "pw", AttributeList: "static1"},
 		"username bob aaa attribute list static1":                                         {Name: "bob", Privilege: 1, AttributeList: "static1"},
 	} {
 		if got, err := RunningUser(parse(t, line+"\n"), "bob"); err != nil || !reflect.DeepEqual(got, want) {
@@ -84,7 +86,7 @@ func TestBuildUserConfig(t *testing.T) {
 		}
 	}
 	_, err := BuildUserConfig("bob", nil, UserSettings{})
-	wantErr(t, "no secret", err, "needs a secret_hash")
+	wantErr(t, "no secret", err, "needs a secret_hash or a password")
 	_, err = BuildUserConfig("bob", &User{Name: "bob", HasPassword: true}, UserSettings{SecretHash: hashA})
 	wantErr(t, "password", err, "has a password")
 	if got := BuildUserDelete(bob); got != "no username bob" {
@@ -159,4 +161,23 @@ func TestManagementServices(t *testing.T) {
 			t.Errorf("got %q, want %q", got, tc.want)
 		}
 	}
+}
+
+func TestBuildUserPassword(t *testing.T) {
+	has := &User{Name: "bob", Privilege: 1, HasPassword: true, Password: "old"}
+	for what, tc := range map[string]struct {
+		current *User
+		want    string
+	}{
+		"new":   {nil, "username bob privilege 1 password 0 a b"},
+		"other": {has, "username bob password 0 a b"},
+		"none":  {&User{Name: "bob", Privilege: 1}, "username bob password 0 a b"},
+		"same":  {&User{Name: "bob", Privilege: 1, HasPassword: true, Password: "a b"}, ""},
+	} {
+		if got, err := BuildUserConfig("bob", tc.current, UserSettings{Password: "a b"}); err != nil || got != tc.want {
+			t.Errorf("%s: %q, %v", what, got, err)
+		}
+	}
+	_, err := BuildUserConfig("bob", &User{Name: "bob", SecretHash: hashA}, UserSettings{Password: "x"})
+	wantErr(t, "over a secret", err, "has a secret")
 }

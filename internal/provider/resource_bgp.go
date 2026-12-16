@@ -51,10 +51,11 @@ type bgpNeighborModel struct {
 	Description  types.String `tfsdk:"description"`
 	UpdateSource types.String `tfsdk:"update_source"`
 	NextHopSelf  types.Bool   `tfsdk:"next_hop_self"`
+	Activate     types.Bool   `tfsdk:"activate"`
 }
 
 var bgpNeighborType = types.ObjectType{AttrTypes: map[string]attr.Type{
-	"remote_as": types.Int64Type, "description": types.StringType, "update_source": types.StringType, "next_hop_self": types.BoolType,
+	"remote_as": types.Int64Type, "description": types.StringType, "update_source": types.StringType, "next_hop_self": types.BoolType, "activate": types.BoolType,
 }}
 
 // NewBGPResource returns the ios_bgp resource.
@@ -136,6 +137,12 @@ func (r *bgpResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 						Optional:    true,
 						Description: "The interface whose address the session is made from, such as `Loopback0`. Omit it for the one the route takes.",
 						Validators:  []validator.String{stringFunc{desc: "must be the full name of an interface", check: validateInterface}},
+					},
+					"activate": schema.BoolAttribute{
+						Optional:    true,
+						Computed:    true,
+						Default:     booldefault.StaticBool(true),
+						Description: "Whether IPv4 unicast routes are exchanged with the neighbor (`neighbor activate`). Defaults to true.",
 					},
 					"next_hop_self": schema.BoolAttribute{
 						Optional:    true,
@@ -235,7 +242,7 @@ func bgpState(b client.BGP) bgpModel {
 	for a, n := range b.Neighbors {
 		m.Neighbors[a] = bgpNeighborModel{
 			RemoteAS: types.Int64Value(n.RemoteAS), Description: stringOrNull(n.Description),
-			UpdateSource: stringOrNull(n.UpdateSource), NextHopSelf: types.BoolValue(n.NextHopSelf),
+			UpdateSource: stringOrNull(n.UpdateSource), NextHopSelf: types.BoolValue(n.NextHopSelf), Activate: types.BoolValue(!n.NoActivate),
 		}
 	}
 	for _, p := range b.Networks {
@@ -268,7 +275,7 @@ func (r *bgpResource) write(ctx context.Context, plan tfsdkGetter, state tfsdkSe
 	for a, n := range m.Neighbors {
 		desired.Neighbors[a] = client.BGPNeighbor{
 			RemoteAS: n.RemoteAS.ValueInt64(), Description: n.Description.ValueString(),
-			UpdateSource: n.UpdateSource.ValueString(), NextHopSelf: n.NextHopSelf.ValueBool(),
+			UpdateSource: n.UpdateSource.ValueString(), NextHopSelf: n.NextHopSelf.ValueBool(), NoActivate: !n.Activate.IsNull() && !n.Activate.ValueBool(),
 		}
 	}
 	for _, s := range m.Networks {

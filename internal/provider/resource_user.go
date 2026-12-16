@@ -35,6 +35,7 @@ type userModel struct {
 	Privilege  types.Int64  `tfsdk:"privilege"`
 	SecretHash types.String `tfsdk:"secret_hash"`
 	Attributes types.String `tfsdk:"aaa_attribute_list"`
+	Password   types.String `tfsdk:"password"`
 }
 
 // NewUserResource returns the ios_user resource.
@@ -78,6 +79,16 @@ func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 					"Once set it can be changed but not left out: IOS may remove the whole user with the line, so that is an error.",
 				Validators: []validator.String{stringFunc{desc: "must be one word", check: validateWord}},
 			},
+			"password": schema.StringAttribute{
+				Optional:  true,
+				Computed:  true,
+				Sensitive: true,
+				Description: "A password the router keeps so that it can be read back (`password`), which PPP CHAP needs. " +
+					"**It is in the state, and in the router's configuration, as good as in clear**, also with `service password-encryption`; use `secret_hash` where CHAP is not needed. " +
+					"A user has one or the other. When omitted, the password stays as the router has it: IOS cannot take one away without removing the user.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+				Validators:    []validator.String{stringFunc{desc: "must be a password", check: validatePassword}},
+			},
 			"secret_hash": schema.StringAttribute{
 				Optional:  true,
 				Computed:  true,
@@ -85,7 +96,7 @@ func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				Description: "The hash of the secret. Every IOS takes an MD5-crypt one, as `openssl passwd -1 -salt XXXX` makes it, with a salt of four characters. " +
 					"Newer releases also take the `$8$` and `$9$` hashes their own configuration shows. " +
 					"Anyone who reads the state can try to guess the secret from it, so make that long and random. " +
-					"Needed for a new user. When omitted, the secret stays as the router has it: IOS cannot take a secret away without removing the user. " +
+					"A new user needs this or a `password`. When omitted, the secret stays as the router has it: IOS cannot take a secret away without removing the user. " +
 					"It cannot be set for a user with a `password`: IOS does not replace one with a secret.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 				Validators:    []validator.String{stringFunc{desc: "must be a hash, such as $1$salt$hash", check: validateSecretHash}},
@@ -117,6 +128,22 @@ func validateUserName(s string) error {
 		return fmt.Errorf("%q must be 1 to 64 letters, digits, '_', '.', '@' or '-', and not start with one of the last three", s)
 	}
 	return nil
+}
+
+// validatePassword does not quote the value either.
+func validatePassword(s string) error {
+	if validateText(s) != nil {
+		return errors.New("the password must be printable ASCII without a question mark, and not start or end with a space")
+	}
+	return nil
+}
+
+func (r *userResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var m userModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &m)...)
+	if !m.Password.IsNull() && !m.SecretHash.IsNull() {
+		resp.Diagnostics.AddAttributeError(path.Root("password"), "Invalid setting", "a user has a password or a secret_hash, not both")
+	}
 }
 
 // validateSecretHash does not quote the value: it may be the secret
@@ -151,6 +178,7 @@ func userState(u client.User) userModel {
 		Privilege:  types.Int64Value(int64(u.Privilege)),
 		SecretHash: stringOrNull(u.SecretHash),
 		Attributes: stringOrNull(u.AttributeList),
+		Password:   stringOrNull(u.Password),
 	}
 }
 
@@ -163,7 +191,7 @@ func (r *userResource) write(ctx context.Context, plan tfsdkGetter, state tfsdkS
 	}
 	name := m.Name.ValueString()
 	list := m.Attributes.ValueString()
-	desired := client.UserSettings{SecretHash: m.SecretHash.ValueString(), AttributeList: &list}
+	desired := client.UserSettings{SecretHash: m.SecretHash.ValueString(), Password: m.Password.ValueString(), AttributeList: &list}
 	if !m.Privilege.IsNull() && !m.Privilege.IsUnknown() {
 		n := int(m.Privilege.ValueInt64())
 		desired.Privilege = &n
@@ -176,6 +204,9 @@ func (r *userResource) write(ctx context.Context, plan tfsdkGetter, state tfsdkS
 			}
 			if current != nil && desired.Privilege != nil && *desired.Privilege < current.Privilege && r.own(name) {
 				return "", fmt.Errorf("ios: the provider logs in as %s; lowering its privilege from %d to %d could lock the provider out", name, current.Privilege, *desired.Privilege)
+			}
+			if p := desired.Password; p != "" && current != nil && p != current.Password && p != r.cfg.Password && r.cfg.Password != "" && r.own(name) {
+				return "", fmt.Errorf("ios: the provider logs in as %s with another password; setting this one could lock the provider out", name)
 			}
 			return client.BuildUserConfig(name, current, desired)
 		})

@@ -62,6 +62,7 @@ Required:
 
 Optional:
 
+- `activate` (Boolean) Whether IPv4 unicast routes are exchanged with the neighbor (`neighbor activate`). Defaults to true.
 - `description` (String) A description. Omit it for none.
 - `next_hop_self` (Boolean) Whether routes are sent with this router as their next hop. Defaults to false.
 - `update_source` (String) The interface whose address the session is made from, such as `Loopback0`. Omit it for the one the route takes.

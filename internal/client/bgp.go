@@ -37,6 +37,17 @@ type BGPNeighbor struct {
 	RemoteAS                  int64
 	Description, UpdateSource string
 	NextHopSelf               bool
+	// NoActivate is a neighbor that exchanges no IPv4 unicast routes,
+	// which every neighbor does unless the router is told otherwise.
+	NoActivate bool
+}
+
+// noDefaultUnicast reports whether "no bgp default ipv4-unicast" is set,
+// which makes "neighbor A activate" needed.
+func noDefaultUnicast(block *Line) bool {
+	return slices.ContainsFunc(block.Children, func(l *Line) bool {
+		return slices.Equal(l.Fields(), []string{"no", "bgp", "default", "ipv4-unicast"})
+	})
 }
 
 // classful is the length of the network a "network" line without a mask
@@ -136,6 +147,8 @@ func RunningBGP(cfg Lines, asn int64) (*BGP, error) {
 	}
 	logs := false
 	b := &BGP{ASN: asn, LogNeighborChanges: &logs, Neighbors: map[string]BGPNeighbor{}, Networks: []netip.Prefix{}, Redistribute: []string{}, Aggregates: []string{}}
+	// What "neighbor A activate" and its "no" say, by address.
+	activate := map[string]bool{}
 	for _, l := range bgpLines(block) {
 		f := l.Fields()
 		more := fmt.Errorf("ios: router bgp has %q, which is more than this provider supports", l.Text)
@@ -186,6 +199,8 @@ func RunningBGP(cfg Lines, asn int64) (*BGP, error) {
 				return nil, more
 			}
 			b.Redistribute = append(b.Redistribute, strings.Join(f[1:], " "))
+		case len(f) == 4 && f[0] == "no" && f[1] == "neighbor" && f[3] == "activate":
+			activate[f[2]] = false
 		case f[0] == "neighbor":
 			if len(f) < 3 {
 				return nil, halfRead(l.Text)
@@ -216,6 +231,11 @@ func RunningBGP(cfg Lines, asn int64) (*BGP, error) {
 					return nil, more
 				}
 				nb.NextHopSelf = true
+			case "activate":
+				if len(f) != 3 {
+					return nil, more
+				}
+				activate[f[1]] = true
 			case "peer-group":
 				return nil, more
 			}
@@ -226,6 +246,15 @@ func RunningBGP(cfg Lines, asn int64) (*BGP, error) {
 		if b.Neighbors[a].RemoteAS == 0 {
 			return nil, fmt.Errorf("ios: router bgp has neighbor %s without a \"remote-as\", which this provider does not support", a)
 		}
+	}
+	byDefault := !noDefaultUnicast(block)
+	for a, n := range b.Neighbors {
+		on, said := activate[a]
+		if !said {
+			on = byDefault
+		}
+		n.NoActivate = !on
+		b.Neighbors[a] = n
 	}
 	slices.SortFunc(b.Networks, netip.Prefix.Compare)
 	slices.Sort(b.Redistribute)
@@ -302,6 +331,25 @@ func BuildBGPConfig(cfg Lines, desired BGP) (string, error) {
 			} else {
 				lines = append(lines, "no "+n+"next-hop-self")
 			}
+		}
+	}
+	// Last of the neighbor lines, since a neighbor needs its "remote-as"
+	// first.
+	for _, a := range slices.Sorted(maps.Keys(desired.Neighbors)) {
+		had, exists := current.Neighbors[a]
+		if !exists {
+			block, err := cfg.One("router bgp")
+			if err != nil {
+				return "", err
+			}
+			had.NoActivate = block != nil && noDefaultUnicast(block)
+		}
+		switch to := desired.Neighbors[a].NoActivate; {
+		case had.NoActivate == to:
+		case to:
+			lines = append(lines, "no neighbor "+a+" activate")
+		default:
+			lines = append(lines, "neighbor "+a+" activate")
 		}
 	}
 	for _, a := range slices.Sorted(maps.Keys(current.Neighbors)) {
