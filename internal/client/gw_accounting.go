@@ -10,6 +10,9 @@ import (
 type GWAccountingFile struct {
 	// Primary is the URL of "primary ifs", "flash:cdr/rec"; "" for none.
 	Primary string
+	// CDRFormat is "cdr-format" and FlushTimer the minutes of "maximum
+	// cdrflush-timer"; "" for the router's own.
+	CDRFormat, FlushTimer string
 }
 
 const (
@@ -26,6 +29,22 @@ func RunningGWAccountingFile(cfg Lines) (*GWAccountingFile, error) {
 		return nil, err
 	}
 	g := &GWAccountingFile{}
+	for _, s := range []struct {
+		keyword string
+		value   *string
+	}{{"cdr-format", &g.CDRFormat}, {"maximum cdrflush-timer", &g.FlushTimer}} {
+		l, err := block.Children.One(s.keyword)
+		if err != nil {
+			return nil, err
+		}
+		if l != nil {
+			f, n := l.Fields(), len(strings.Fields(s.keyword))
+			if len(f) != n+1 {
+				return nil, halfRead(l.Text)
+			}
+			*s.value = f[n]
+		}
+	}
 	l, err := block.Children.One("primary")
 	if err != nil || l == nil {
 		return g, err
@@ -46,14 +65,28 @@ func RunningGWAccountingFile(cfg Lines) (*GWAccountingFile, error) {
 // settings from current (nil: off) to desired; "" when there is nothing
 // to change.
 func BuildGWAccountingFileConfig(current *GWAccountingFile, desired GWAccountingFile) string {
-	lines := []string{gwAccountingLine}
-	switch {
-	case current != nil && *current == desired:
+	if current != nil && *current == desired {
 		return ""
-	case desired.Primary != "":
-		lines = append(lines, "primary ifs "+desired.Primary)
-	case current != nil:
-		lines = append(lines, "no primary")
+	}
+	lines := []string{gwAccountingLine}
+	have := GWAccountingFile{}
+	if current != nil {
+		have = *current
+	}
+	for _, l := range []struct{ keyword, from, to string }{
+		{"primary ifs", have.Primary, desired.Primary},
+		{"maximum cdrflush-timer", have.FlushTimer, desired.FlushTimer},
+		{"cdr-format", have.CDRFormat, desired.CDRFormat},
+	} {
+		switch {
+		case l.from == l.to:
+		case l.to != "":
+			lines = append(lines, l.keyword+" "+l.to)
+		case l.keyword == "primary ifs":
+			lines = append(lines, "no primary")
+		default:
+			lines = append(lines, "no "+l.keyword)
+		}
 	}
 	return strings.Join(lines, "\n")
 }

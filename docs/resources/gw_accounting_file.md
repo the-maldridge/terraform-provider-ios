@@ -23,6 +23,8 @@ resource "ios_gw_accounting_file" "records" {
 
 ### Optional
 
+- `cdr_flush_timer` (Number) After how many minutes records are written out (`maximum cdrflush-timer`). Omit it for the router's default.
+- `cdr_format` (String) The format of the records (`cdr-format`), such as `compact`. Omit it for the router's default.
 - `primary_ifs` (String) Where on the router's file systems the records go (`primary ifs`), such as `flash:cdr/rec`. Omit it for none.
 
 ### Read-Only

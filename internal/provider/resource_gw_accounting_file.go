@@ -25,8 +25,10 @@ type gwAccountingFileResource struct {
 }
 
 type gwAccountingFileModel struct {
-	ID      types.String `tfsdk:"id"`
-	Primary types.String `tfsdk:"primary_ifs"`
+	ID         types.String `tfsdk:"id"`
+	Primary    types.String `tfsdk:"primary_ifs"`
+	CDRFormat  types.String `tfsdk:"cdr_format"`
+	FlushTimer types.Int64  `tfsdk:"cdr_flush_timer"`
 }
 
 const gwAccountingFileID = "gw-accounting-file"
@@ -49,6 +51,16 @@ func (r *gwAccountingFileResource) Schema(_ context.Context, _ resource.SchemaRe
 				Computed:      true,
 				Description:   "Always `gw-accounting-file`.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"cdr_format": schema.StringAttribute{
+				Optional:    true,
+				Description: "The format of the records (`cdr-format`), such as `compact`. Omit it for the router's default.",
+				Validators:  []validator.String{stringFunc{desc: "must be one word", check: validateWord}},
+			},
+			"cdr_flush_timer": schema.Int64Attribute{
+				Optional:    true,
+				Description: "After how many minutes records are written out (`maximum cdrflush-timer`). Omit it for the router's default.",
+				Validators:  []validator.Int64{positive{}},
 			},
 			"primary_ifs": schema.StringAttribute{
 				Optional:    true,
@@ -74,7 +86,7 @@ func (r *gwAccountingFileResource) write(ctx context.Context, plan tfsdkGetter, 
 	if diags.HasError() {
 		return diags
 	}
-	desired := client.GWAccountingFile{Primary: m.Primary.ValueString()}
+	desired := client.GWAccountingFile{Primary: m.Primary.ValueString(), CDRFormat: m.CDRFormat.ValueString(), FlushTimer: numberText(m.FlushTimer)}
 	err := useRouter(ctx, r.cfg, func(cl *session) error {
 		return cl.converge(ctx, "gw-accounting file", func(cfg client.Lines) (string, error) {
 			current, err := client.RunningGWAccountingFile(cfg)
@@ -119,7 +131,7 @@ func (r *gwAccountingFileResource) Read(ctx context.Context, _ resource.ReadRequ
 		resp.State.RemoveResource(ctx)
 		return
 	}
-	m := gwAccountingFileModel{ID: types.StringValue(gwAccountingFileID), Primary: stringOrNull(g.Primary)}
+	m := gwAccountingFileModel{ID: types.StringValue(gwAccountingFileID), Primary: stringOrNull(g.Primary), CDRFormat: stringOrNull(g.CDRFormat), FlushTimer: numberOrNull(g.FlushTimer)}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
 

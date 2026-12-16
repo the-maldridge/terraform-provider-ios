@@ -38,6 +38,9 @@ type ControllerT1 struct {
 	// DS0Groups are the channel-associated signalling groups by number.
 	// Unlike a PRI, each makes a voice port of its own.
 	DS0Groups map[int]DS0Group
+	// CEMGroups are the timeslots of each "cem-group", by number. Each
+	// makes a "cem" interface.
+	CEMGroups map[int]string
 	// Shutdown is always set by RunningControllerT1. In a desired
 	// ControllerT1, nil leaves it as it is.
 	Shutdown *bool
@@ -157,6 +160,26 @@ func RunningControllerT1(cfg Lines, controller string) (*ControllerT1, error) {
 			c.DS0Groups = map[int]DS0Group{}
 		}
 		c.DS0Groups[n] = DS0Group{Timeslots: ts, Type: l.After(5)}
+	}
+	cems, err := block.Children.Find("cem-group")
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range cems {
+		// "cem-group 0 timeslots 13-24"
+		f := l.Fields()
+		if len(f) != 4 || f[2] != "timeslots" {
+			return nil, fmt.Errorf("ios: controller T1 %s has %q, which this provider does not support", controller, l.Text)
+		}
+		n, err := strconv.Atoi(f[1])
+		ts, err2 := Timeslots(f[3])
+		if _, again := c.CEMGroups[n]; err != nil || err2 != nil || again {
+			return nil, halfRead(l.Text)
+		}
+		if c.CEMGroups == nil {
+			c.CEMGroups = map[int]string{}
+		}
+		c.CEMGroups[n] = ts
 	}
 	shutdown, err := block.Children.One("shutdown")
 	if err != nil {
@@ -285,6 +308,18 @@ func BuildControllerT1Config(cfg Lines, desired ControllerT1) (string, error) {
 		}
 		if err := remove(fmt.Sprintf("ds0-group %d", n), DS0VoicePort(desired.Controller, n), again); err != nil {
 			return "", err
+		}
+	}
+	// The router refuses to remove a cem-group whose interface still has
+	// an xconnect.
+	for _, n := range slices.Sorted(maps.Keys(current.CEMGroups)) {
+		if to := desired.CEMGroups[n]; to != current.CEMGroups[n] {
+			lines = append(lines, fmt.Sprintf("no cem-group %d", n))
+		}
+	}
+	for _, n := range slices.Sorted(maps.Keys(desired.CEMGroups)) {
+		if to := desired.CEMGroups[n]; to != current.CEMGroups[n] {
+			add = append(add, fmt.Sprintf("cem-group %d timeslots %s", n, to))
 		}
 	}
 	for _, n := range slices.Sorted(maps.Keys(desired.DS0Groups)) {

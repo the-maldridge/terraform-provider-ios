@@ -40,6 +40,7 @@ resource "ios_voice_service_voip" "this" {
 - `bind_control_interface` (String) The interface whose address SIP signalling uses. The full name, such as `FastEthernet0/0`. The router refuses to change it during a SIP call.
 - `bind_media_interface` (String) The interface whose address the audio of SIP calls uses. The full name, such as `FastEthernet0/0`. The router refuses to change it during a SIP call.
 - `fax_protocol` (String) How faxes are sent, for dial peers that do not say (`fax protocol`), as IOS shows it: `none`, `cisco`, `pass-through g711ulaw`, or `t38` with all its parameters. One that is the router's default is not shown, and must be left out.
+- `redirect_ip2ip` (Boolean) Whether a call that is redirected is passed on (`redirect ip2ip`). Defaults to false.
 - `trusted_addresses` (Set of String) The IPv4 addresses and networks that may place VoIP calls through the router (`ip address trusted list`), such as `192.0.2.10` or `192.0.2.0/24`. The router also trusts the session targets of its VoIP dial peers. Whoever is on this list can run up a phone bill.
 
 ### Read-Only

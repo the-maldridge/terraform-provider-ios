@@ -27,6 +27,9 @@ type BGP struct {
 	// Redistribute are the sources of further routes: "connected",
 	// "ospf 1".
 	Redistribute []string
+	// Aggregates are "aggregate-address": a network, followed by
+	// " as-set", " summary-only" or both.
+	Aggregates []string
 }
 
 // BGPNeighbor is what a BGP has of one neighbor.
@@ -132,7 +135,7 @@ func RunningBGP(cfg Lines, asn int64) (*BGP, error) {
 		return nil, err
 	}
 	logs := false
-	b := &BGP{ASN: asn, LogNeighborChanges: &logs, Neighbors: map[string]BGPNeighbor{}, Networks: []netip.Prefix{}, Redistribute: []string{}}
+	b := &BGP{ASN: asn, LogNeighborChanges: &logs, Neighbors: map[string]BGPNeighbor{}, Networks: []netip.Prefix{}, Redistribute: []string{}, Aggregates: []string{}}
 	for _, l := range bgpLines(block) {
 		f := l.Fields()
 		more := fmt.Errorf("ios: router bgp has %q, which is more than this provider supports", l.Text)
@@ -154,6 +157,20 @@ func RunningBGP(cfg Lines, asn int64) (*BGP, error) {
 				return nil, halfRead(l.Text)
 			}
 			b.Keepalive, b.HoldTime = keepalive, hold
+		case f[0] == "aggregate-address":
+			if len(f) < 3 {
+				return nil, halfRead(l.Text)
+			}
+			p, ok := prefixFrom(f[1], f[2])
+			if !ok || p != p.Masked() {
+				return nil, halfRead(l.Text)
+			}
+			for _, o := range f[3:] {
+				if o != "as-set" && o != "summary-only" {
+					return nil, more
+				}
+			}
+			b.Aggregates = append(b.Aggregates, strings.Join(append([]string{p.String()}, f[3:]...), " "))
 		case f[0] == "network":
 			p, err := readNetwork(l)
 			if err != nil {
@@ -212,6 +229,7 @@ func RunningBGP(cfg Lines, asn int64) (*BGP, error) {
 	}
 	slices.SortFunc(b.Networks, netip.Prefix.Compare)
 	slices.Sort(b.Redistribute)
+	slices.Sort(b.Aggregates)
 	return b, nil
 }
 
@@ -306,10 +324,32 @@ func BuildBGPConfig(cfg Lines, desired BGP) (string, error) {
 			}
 		}
 	}
+	// Removed before being added again: "no" with an option takes away
+	// only the option (VERIFY).
+	for _, a := range current.Aggregates {
+		if !slices.Contains(desired.Aggregates, a) {
+			lines = append(lines, "no "+aggregateLine(strings.Fields(a)[0]))
+		}
+	}
+	for _, a := range slices.Sorted(slices.Values(desired.Aggregates)) {
+		if !slices.Contains(current.Aggregates, a) {
+			lines = append(lines, aggregateLine(a))
+		}
+	}
 	if len(lines) == 0 && !create {
 		return "", nil
 	}
 	return strings.Join(append([]string{"router bgp " + strconv.FormatInt(desired.ASN, 10)}, lines...), "\n"), nil
+}
+
+// aggregateLine is the line for an entry of BGP.Aggregates.
+func aggregateLine(s string) string {
+	prefix, options, _ := strings.Cut(s, " ")
+	p, err := netip.ParsePrefix(prefix)
+	if err != nil {
+		return "aggregate-address " + s
+	}
+	return strings.TrimSpace("aggregate-address " + p.Addr().String() + " " + netmask(p.Bits()) + " " + options)
 }
 
 func networkLines(p []netip.Prefix) (out []string) {

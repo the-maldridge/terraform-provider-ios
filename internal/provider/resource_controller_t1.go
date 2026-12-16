@@ -43,6 +43,7 @@ type controllerT1Model struct {
 	PRITimeslots types.String `tfsdk:"pri_group_timeslots"`
 
 	DS0Groups map[string]ds0GroupModel `tfsdk:"ds0_groups"`
+	CEMGroups map[string]types.String  `tfsdk:"cem_groups"`
 	Shutdown  types.Bool               `tfsdk:"shutdown"`
 }
 
@@ -108,6 +109,15 @@ func (r *controllerT1Resource) Schema(_ context.Context, _ resource.SchemaReques
 					"but other settings of the PRI's interface and voice port go back to their defaults: " +
 					"run another apply to restore what Terraform manages there.",
 				Validators: []validator.String{stringFunc{desc: "must be timeslots with 24", check: validateTimeslots}},
+			},
+			"cem_groups": schema.MapAttribute{
+				Optional:    true,
+				Computed:    true,
+				ElementType: types.StringType,
+				Default:     mapdefault.StaticValue(types.MapValueMust(types.StringType, map[string]attr.Value{})),
+				Description: "The timeslots of each circuit emulation group (`cem-group`), by its number from 0 to 23, such as `{ \"0\" = \"1-24\" }`. " +
+					"Each makes a `cem` interface, which `ios_cem_interface` sets up and which must have no `xconnect` when its group goes. Omit it for none.",
+				Validators: []validator.Map{ds0Keys{}, cemSlots{}},
 			},
 			"ds0_groups": schema.MapNestedAttribute{
 				Optional: true,
@@ -232,6 +242,22 @@ func validateDS0Type(s string) error {
 	return nil
 }
 
+// cemSlots checks the timeslots of cem_groups.
+type cemSlots struct{}
+
+func (cemSlots) Description(context.Context) string         { return "values must be timeslots" }
+func (cemSlots) MarkdownDescription(context.Context) string { return "values must be timeslots" }
+
+func (cemSlots) ValidateMap(_ context.Context, req validator.MapRequest, resp *validator.MapResponse) {
+	for k, v := range req.ConfigValue.Elements() {
+		if s, ok := v.(types.String); ok && !s.IsUnknown() {
+			if err := validateDS0Timeslots(s.ValueString()); err != nil {
+				resp.Diagnostics.AddAttributeError(req.Path.AtMapKey(k), "Invalid timeslots", err.Error())
+			}
+		}
+	}
+}
+
 // ds0Keys checks that the keys of ds0_groups are group numbers.
 type ds0Keys struct{}
 
@@ -248,12 +274,17 @@ func (ds0Keys) ValidateMap(_ context.Context, req validator.MapRequest, resp *va
 }
 
 func controllerT1State(c client.ControllerT1) controllerT1Model {
+	cems := map[string]types.String{}
+	for n, ts := range c.CEMGroups {
+		cems[strconv.Itoa(n)] = types.StringValue(ts)
+	}
 	groups := map[string]ds0GroupModel{}
 	for n, g := range c.DS0Groups {
 		groups[strconv.Itoa(n)] = ds0GroupModel{Timeslots: types.StringValue(g.Timeslots), Type: types.StringValue(g.Type)}
 	}
 	return controllerT1Model{
 		DS0Groups:    groups,
+		CEMGroups:    cems,
 		Shutdown:     types.BoolPointerValue(c.Shutdown),
 		ID:           types.StringValue(c.Controller),
 		Controller:   types.StringValue(c.Controller),
@@ -282,6 +313,15 @@ func (r *controllerT1Resource) write(ctx context.Context, plan tfsdkGetter, stat
 		ClockSource:  m.ClockSource.ValueString(),
 		PRITimeslots: m.PRITimeslots.ValueString(),
 		DS0Groups:    map[int]client.DS0Group{},
+	}
+	desired.CEMGroups = map[int]string{}
+	for k, ts := range m.CEMGroups {
+		n, err := strconv.Atoi(k)
+		if err != nil {
+			diags.AddError("Invalid CEM group number", err.Error())
+			return diags
+		}
+		desired.CEMGroups[n] = ts.ValueString()
 	}
 	for k, g := range m.DS0Groups {
 		// ds0Keys has checked that it is a number.

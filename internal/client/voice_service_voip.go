@@ -22,6 +22,9 @@ type VoiceServiceVoIP struct {
 	// FaxProtocol is what follows "fax protocol"; "" when the router has
 	// its default.
 	FaxProtocol string
+	// RedirectIP2IP is "redirect ip2ip": a redirected call is passed on.
+	// In a desired one, nil leaves it.
+	RedirectIP2IP *bool
 }
 
 // TrustedAddress returns an address or a network the way
@@ -76,9 +79,16 @@ func readTrustedLine(l *Line) (string, error) {
 func RunningVoiceServiceVoIP(cfg Lines) (VoiceServiceVoIP, error) {
 	v := VoiceServiceVoIP{TrustedAddresses: []string{}, AllowConnections: []string{}}
 	block, err := cfg.One("voice service voip")
+	off := false
+	v.RedirectIP2IP = &off
 	if err != nil || block == nil {
 		return v, err
 	}
+	redirect, err := block.Children.One("redirect ip2ip")
+	if err != nil {
+		return v, err
+	}
+	*v.RedirectIP2IP = redirect != nil
 	list, err := block.Children.One("ip address trusted list")
 	if err != nil {
 		return v, err
@@ -181,6 +191,13 @@ func BuildVoiceServiceVoIPConfig(current, desired VoiceServiceVoIP) string {
 	default:
 		part("", []string{"fax protocol " + desired.FaxProtocol})
 	}
+	if to := desired.RedirectIP2IP; to != nil && *to != (current.RedirectIP2IP != nil && *current.RedirectIP2IP) {
+		if *to {
+			part("", []string{"redirect ip2ip"})
+		} else {
+			part("", []string{"no redirect ip2ip"})
+		}
+	}
 	var binds []string
 	for _, b := range []struct{ kind, from, to string }{
 		{"control", current.BindControl, desired.BindControl},
@@ -201,5 +218,6 @@ func BuildVoiceServiceVoIPConfig(current, desired VoiceServiceVoIP) string {
 // BuildVoiceServiceVoIPClear returns the configuration that removes every
 // setting VoiceServiceVoIP has; "" when there are none.
 func BuildVoiceServiceVoIPClear(current VoiceServiceVoIP) string {
-	return BuildVoiceServiceVoIPConfig(current, VoiceServiceVoIP{TrustedAddresses: []string{}, AllowConnections: []string{}})
+	off := false
+	return BuildVoiceServiceVoIPConfig(current, VoiceServiceVoIP{TrustedAddresses: []string{}, AllowConnections: []string{}, RedirectIP2IP: &off})
 }

@@ -4,11 +4,14 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"slices"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -27,8 +30,9 @@ type ntpResource struct {
 }
 
 type ntpModel struct {
-	ID      types.String `tfsdk:"id"`
-	Servers types.Set    `tfsdk:"servers"`
+	ID       types.String `tfsdk:"id"`
+	Servers  types.Set    `tfsdk:"servers"`
+	Calendar types.Bool   `tfsdk:"update_calendar"`
 }
 
 // ntpID is the id of the one ios_ntp.
@@ -53,6 +57,10 @@ func (r *ntpResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 				Computed:      true,
 				Description:   "Always `" + ntpID + "`.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"update_calendar": schema.BoolAttribute{
+				Optional: true, Computed: true, Default: booldefault.StaticBool(false),
+				Description: "Whether the hardware clock is set from NTP (`ntp update-calendar`). Defaults to false.",
 			},
 			"servers": schema.SetAttribute{
 				Required:    true,
@@ -90,14 +98,19 @@ func validateServer(s string) error {
 	return nil
 }
 
-func (r *ntpResource) set(ctx context.Context, servers []string) error {
+func (r *ntpResource) set(ctx context.Context, servers []string, calendar bool) error {
 	return useRouter(ctx, r.cfg, func(cl *session) error {
 		return cl.converge(ctx, "the NTP servers", func(cfg client.Lines) (string, error) {
 			current, err := client.RunningNTPServers(cfg)
 			if err != nil {
 				return "", err
 			}
-			return client.BuildNTPConfig(current, servers), nil
+			on, err := client.RunningNTPUpdateCalendar(cfg)
+			if err != nil {
+				return "", err
+			}
+			lines := []string{client.BuildNTPConfig(current, servers), client.BuildNTPCalendarConfig(on, calendar)}
+			return strings.Join(slices.DeleteFunc(lines, func(s string) bool { return s == "" }), "\n"), nil
 		})
 	})
 }
@@ -110,7 +123,7 @@ func (r *ntpResource) write(ctx context.Context, plan tfsdkGetter, state tfsdkSe
 	if diags.HasError() {
 		return diags
 	}
-	if err := r.set(ctx, servers); err != nil {
+	if err := r.set(ctx, servers, m.Calendar.ValueBool()); err != nil {
 		diags.AddError("Error writing NTP servers", err.Error())
 		return diags
 	}
@@ -122,25 +135,31 @@ func (r *ntpResource) write(ctx context.Context, plan tfsdkGetter, state tfsdkSe
 // Read never removes the resource: having no servers is something a
 // configuration can ask for.
 func (r *ntpResource) Read(ctx context.Context, _ resource.ReadRequest, resp *resource.ReadResponse) {
-	var servers []string
+	var (
+		servers  []string
+		calendar bool
+	)
 	err := useRouter(ctx, r.cfg, func(cl *session) error {
 		cfg, err := cl.runningConfig(ctx)
 		if err != nil {
 			return err
 		}
-		servers, err = client.RunningNTPServers(cfg)
+		if servers, err = client.RunningNTPServers(cfg); err != nil {
+			return err
+		}
+		calendar, err = client.RunningNTPUpdateCalendar(cfg)
 		return err
 	})
 	if err != nil {
 		resp.Diagnostics.AddError("Error reading NTP servers", err.Error())
 		return
 	}
-	m := ntpModel{ID: types.StringValue(ntpID), Servers: setOfStrings(ctx, types.StringType, servers, &resp.Diagnostics)}
+	m := ntpModel{ID: types.StringValue(ntpID), Servers: setOfStrings(ctx, types.StringType, servers, &resp.Diagnostics), Calendar: types.BoolValue(calendar)}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
 
 func (r *ntpResource) Delete(ctx context.Context, _ resource.DeleteRequest, resp *resource.DeleteResponse) {
-	if err := r.set(ctx, nil); err != nil {
+	if err := r.set(ctx, nil, false); err != nil {
 		resp.Diagnostics.AddError("Error removing NTP servers", err.Error())
 	}
 }

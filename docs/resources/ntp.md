@@ -25,6 +25,10 @@ resource "ios_ntp" "this" {
 
 - `servers` (Set of String) The servers, by IPv4 address or name. The router looks a name up when it is added, so it needs a working name server for that. Servers with options, such as `prefer`, are not supported.
 
+### Optional
+
+- `update_calendar` (Boolean) Whether the hardware clock is set from NTP (`ntp update-calendar`). Defaults to false.
+
 ### Read-Only
 
 - `id` (String) Always `ntp`.

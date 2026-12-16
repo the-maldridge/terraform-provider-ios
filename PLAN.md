@@ -147,6 +147,14 @@ controller's voice port is there, and in what order it wants them with
 `isdn integrate calltype all`; that `no encapsulation ppp` returns a D
 channel to HDLC.
 
+### CEM, source groups and other globals
+
+Read from a 15.1 config; writing them is untested. VERIFY: what IOS asks
+before removing a `cem-group`; that `no xconnect` leaves the interface
+usable for a new one; whether `no aggregate-address A M` removes the
+line whatever its options; whether IOS shows `maximum cdrflush-timer`
+when it is at its default, which would make a `Default` needed.
+
 ### Lockout risk
 
 | Config | Resource | Notes |

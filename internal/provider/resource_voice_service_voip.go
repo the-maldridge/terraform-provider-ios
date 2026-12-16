@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -36,6 +37,7 @@ type voiceServiceVoIPModel struct {
 	BindControl      types.String `tfsdk:"bind_control_interface"`
 	BindMedia        types.String `tfsdk:"bind_media_interface"`
 	FaxProtocol      types.String `tfsdk:"fax_protocol"`
+	RedirectIP2IP    types.Bool   `tfsdk:"redirect_ip2ip"`
 }
 
 // voiceServiceVoIPID is the id of the one ios_voice_service_voip.
@@ -92,6 +94,10 @@ func (r *voiceServiceVoIPResource) Schema(_ context.Context, _ resource.SchemaRe
 					"One that is the router's default is not shown, and must be left out.",
 
 				Validators: []validator.String{stringFunc{desc: "must be a fax protocol", check: validateFaxProtocol}},
+			},
+			"redirect_ip2ip": schema.BoolAttribute{
+				Optional: true, Computed: true, Default: booldefault.StaticBool(false),
+				Description: "Whether a call that is redirected is passed on (`redirect ip2ip`). Defaults to false.",
 			},
 			"bind_control_interface": iface("The interface whose address SIP signalling uses."),
 			"bind_media_interface":   iface("The interface whose address the audio of SIP calls uses."),
@@ -202,6 +208,7 @@ func (r *voiceServiceVoIPResource) read(ctx context.Context, diags *diag.Diagnos
 		BindControl:      stringOrNull(v.BindControl),
 		BindMedia:        stringOrNull(v.BindMedia),
 		FaxProtocol:      stringOrNull(v.FaxProtocol),
+		RedirectIP2IP:    types.BoolValue(v.RedirectIP2IP != nil && *v.RedirectIP2IP),
 	}
 }
 
@@ -226,6 +233,7 @@ func (r *voiceServiceVoIPResource) write(ctx context.Context, plan tfsdkGetter, 
 		BindControl:      m.BindControl.ValueString(),
 		BindMedia:        m.BindMedia.ValueString(),
 		FaxProtocol:      m.FaxProtocol.ValueString(),
+		RedirectIP2IP:    boolOrNil(m.RedirectIP2IP),
 	}
 	if diags.HasError() {
 		return diags

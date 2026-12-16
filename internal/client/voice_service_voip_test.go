@@ -23,11 +23,12 @@ func TestRunningVoiceServiceVoIP(t *testing.T) {
 		TrustedAddresses: []string{"172.16.34.19"},
 		AllowConnections: []string{"h323 to sip", "sip to h323", "sip to sip"},
 		BindControl:      "FastEthernet0/0", BindMedia: "FastEthernet0/0",
+		RedirectIP2IP: new(bool),
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, %v, want %+v", got, err, want)
 	}
-	none := VoiceServiceVoIP{TrustedAddresses: []string{}, AllowConnections: []string{}}
+	none := VoiceServiceVoIP{TrustedAddresses: []string{}, AllowConnections: []string{}, RedirectIP2IP: new(bool)}
 	if got, err := RunningVoiceServiceVoIP(Lines{}); err != nil || !reflect.DeepEqual(got, none) {
 		t.Errorf("none: %+v, %v", got, err)
 	}

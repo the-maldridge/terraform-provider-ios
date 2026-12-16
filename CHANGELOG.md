@@ -81,3 +81,10 @@
   `modem` and `login_timeout_response`.
 - **Changed:** those new settings are removed from the router when left
   out. Add the ones `terraform plan` shows before applying.
+- New `ios_cem_interface`, `ios_voice_source_group` and
+  `ios_voice_vad_time`.
+- `ios_controller_t1` has `cem_groups`; `ios_bgp` has
+  `aggregate_addresses`; `ios_ntp` has `update_calendar`;
+  `ios_gw_accounting_file` has `cdr_format` and `cdr_flush_timer`;
+  `ios_voice_service_voip` has `redirect_ip2ip`. These too are removed
+  from the router when left out.

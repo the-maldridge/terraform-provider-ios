@@ -147,7 +147,7 @@ func TestBGP(t *testing.T) {
 	want := BGP{ASN: 64500, RouterID: "192.0.2.1", LogNeighborChanges: &on, Keepalive: 15, HoldTime: 30,
 		Neighbors:    map[string]BGPNeighbor{"192.0.2.2": {RemoteAS: 64501, NextHopSelf: true}},
 		Networks:     []netip.Prefix{netip.MustParsePrefix("0.0.0.0/0"), netip.MustParsePrefix("198.51.100.0/24"), netip.MustParsePrefix("203.0.113.0/25")},
-		Redistribute: []string{"connected"}}
+		Redistribute: []string{"connected"}, Aggregates: []string{}}
 	for name, cfg := range map[string]Lines{"family": family, "flat": flat} {
 		got, err := RunningBGP(cfg, 64500)
 		if err != nil || !reflect.DeepEqual(got, &want) {

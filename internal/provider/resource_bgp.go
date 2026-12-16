@@ -43,6 +43,7 @@ type bgpModel struct {
 	Neighbors          map[string]bgpNeighborModel `tfsdk:"neighbors"`
 	Networks           []string                    `tfsdk:"networks"`
 	Redistribute       []string                    `tfsdk:"redistribute"`
+	Aggregates         []string                    `tfsdk:"aggregate_addresses"`
 }
 
 type bgpNeighborModel struct {
@@ -144,10 +145,24 @@ func (r *bgpResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 					},
 				}},
 			},
-			"networks":     stringSet("The networks to announce (`network`), such as `192.0.2.0/24`, or `0.0.0.0/0` for the default route.", stringSetOf{"IPv4 networks", validateNetwork}),
+			"networks": stringSet("The networks to announce (`network`), such as `192.0.2.0/24`, or `0.0.0.0/0` for the default route.", stringSetOf{"IPv4 networks", validateNetwork}),
+			"aggregate_addresses": stringSet("Summaries to announce (`aggregate-address`): a network such as `192.0.2.0/24`, optionally followed by `as-set`, `summary-only` or both, in that order.",
+				stringSetOf{"aggregate addresses", validateAggregate}),
 			"redistribute": stringSet("Where further routes to announce come from: `connected`, `static`, `rip`, `ospf N` or `eigrp N`.", stringSetOf{"route sources", validateRedistribute}),
 		},
 	}
+}
+
+var aggregateRe = regexp.MustCompile(`^([0-9./]+)( as-set)?( summary-only)?$`)
+
+func validateAggregate(s string) error {
+	m := aggregateRe.FindStringSubmatch(s)
+	if m != nil {
+		if p, err := netip.ParsePrefix(m[1]); err == nil && p.Addr().Is4() && p == p.Masked() {
+			return nil
+		}
+	}
+	return fmt.Errorf("%q must be a network such as 192.0.2.0/24, optionally followed by as-set, summary-only or both", s)
 }
 
 var redistributeRe = regexp.MustCompile(`^(connected|static|rip|ospf \d+|eigrp \d+)$`)
@@ -212,6 +227,7 @@ func bgpState(b client.BGP) bgpModel {
 		Neighbors:          map[string]bgpNeighborModel{},
 		Networks:           []string{},
 		Redistribute:       append([]string{}, b.Redistribute...),
+		Aggregates:         append([]string{}, b.Aggregates...),
 	}
 	if b.HoldTime != 0 || b.Keepalive != 0 {
 		m.Keepalive, m.HoldTime = types.Int64Value(int64(b.Keepalive)), types.Int64Value(int64(b.HoldTime))
@@ -247,6 +263,7 @@ func (r *bgpResource) write(ctx context.Context, plan tfsdkGetter, state tfsdkSe
 		HoldTime:           int(m.HoldTime.ValueInt64()),
 		Neighbors:          map[string]client.BGPNeighbor{},
 		Redistribute:       m.Redistribute,
+		Aggregates:         m.Aggregates,
 	}
 	for a, n := range m.Neighbors {
 		desired.Neighbors[a] = client.BGPNeighbor{

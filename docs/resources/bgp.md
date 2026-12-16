@@ -40,6 +40,7 @@ resource "ios_bgp" "main" {
 
 ### Optional
 
+- `aggregate_addresses` (Set of String) Summaries to announce (`aggregate-address`): a network such as `192.0.2.0/24`, optionally followed by `as-set`, `summary-only` or both, in that order. Omit it for none.
 - `hold_time` (Number) After how many seconds of silence a neighbor is given up: 3 or more. Set it with `keepalive`, or neither.
 - `keepalive` (Number) How often in seconds a keepalive is sent (`timers bgp`). Set it with `hold_time`, or neither.
 - `log_neighbor_changes` (Boolean) Whether neighbors going up and down are logged (`bgp log-neighbor-changes`). Defaults to false, which turns it off.

@@ -45,3 +45,23 @@ func BuildNTPConfig(current, desired []string) string {
 	}
 	return strings.Join(lines, "\n")
 }
+
+const updateCalendar = "ntp update-calendar"
+
+// RunningNTPUpdateCalendar reports whether NTP sets the hardware clock.
+func RunningNTPUpdateCalendar(cfg Lines) (bool, error) {
+	l, err := cfg.One(updateCalendar)
+	return l != nil, err
+}
+
+// BuildNTPCalendarConfig takes "ntp update-calendar" from current to
+// desired.
+func BuildNTPCalendarConfig(current, desired bool) string {
+	switch {
+	case current == desired:
+		return ""
+	case desired:
+		return updateCalendar
+	}
+	return "no " + updateCalendar
+}
