@@ -100,3 +100,15 @@ func TestProfileNames(t *testing.T) {
 		}
 	}
 }
+
+func TestVoicePortQuality(t *testing.T) {
+	const typ = "ios_voice_port"
+	f := cme00Router(t)
+	emulateBlocks(f, "voice-port")
+	ts := newTestServer(t, f)
+	set := map[string]any{"port": "1/0/1", "vad": false, "non_linear": false, "ring_frequency": 20, "call_disconnect_timeout": 3, "translation_profile_incoming": "a+b"}
+	state := ts.apply(typ, nil, set)
+	wantAttrs(t, "set", ts.read(typ, "1/0/1"), map[string]any{"vad": false, "non_linear": false, "comfort_noise": true, "ring_frequency": 20, "call_disconnect_timeout": 3, "translation_profile_incoming": "a+b"})
+	ts.apply(typ, state, map[string]any{"port": "1/0/1"})
+	wantAttrs(t, "left out", ts.read(typ, "1/0/1"), map[string]any{"vad": true, "non_linear": true, "ring_frequency": nil, "call_disconnect_timeout": nil, "translation_profile_incoming": nil})
+}

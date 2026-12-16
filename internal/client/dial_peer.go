@@ -25,6 +25,16 @@ type DialPeer struct {
 	// IncomingCalledNumber is the pattern of the called numbers whose
 	// incoming calls this dial peer takes.
 	IncomingCalledNumber string
+	// AnswerAddress is the pattern of the calling numbers whose incoming
+	// calls it takes.
+	AnswerAddress string
+	// CorlistIn and CorlistOut are the names of "dial-peer cor list"s.
+	CorlistIn, CorlistOut string
+	// IncomingService is the NAME of "service NAME", the application for
+	// incoming calls.
+	IncomingService string
+	// Shutdown takes the dial peer out of use.
+	Shutdown bool
 	// TranslationIn and TranslationOut are the names of translation
 	// profiles.
 	TranslationIn, TranslationOut string
@@ -44,7 +54,9 @@ type DialPeer struct {
 	OutboundService string
 	SessionProtocol string
 	SessionTarget   string
-	Codec           string
+	// SessionTransport is "udp" or "tcp", for SIP.
+	SessionTransport string
+	Codec            string
 	// CodecClass is the tag of a "voice class codec", used in place of
 	// Codec.
 	CodecClass string
@@ -61,12 +73,16 @@ var dialPeerWords = []struct {
 }{
 	{"destination-pattern", "", func(p *DialPeer) *string { return &p.DestinationPattern }},
 	{"incoming called-number", "", func(p *DialPeer) *string { return &p.IncomingCalledNumber }},
+	{"answer-address", "", func(p *DialPeer) *string { return &p.AnswerAddress }},
+	{"corlist incoming", "", func(p *DialPeer) *string { return &p.CorlistIn }},
+	{"corlist outgoing", "", func(p *DialPeer) *string { return &p.CorlistOut }},
 	{"translation-profile incoming", "", func(p *DialPeer) *string { return &p.TranslationIn }},
 	{"translation-profile outgoing", "", func(p *DialPeer) *string { return &p.TranslationOut }},
 	{"port", DialPeerPOTS, func(p *DialPeer) *string { return &p.Port }},
 	{"forward-digits", DialPeerPOTS, func(p *DialPeer) *string { return &p.ForwardDigits }},
 	{"session protocol", DialPeerVoIP, func(p *DialPeer) *string { return &p.SessionProtocol }},
 	{"session target", DialPeerVoIP, func(p *DialPeer) *string { return &p.SessionTarget }},
+	{"session transport", DialPeerVoIP, func(p *DialPeer) *string { return &p.SessionTransport }},
 	{"codec", DialPeerVoIP, func(p *DialPeer) *string { return &p.Codec }},
 	{"voice-class codec", DialPeerVoIP, func(p *DialPeer) *string { return &p.CodecClass }},
 }
@@ -119,6 +135,25 @@ func RunningDialPeer(cfg Lines, tag int) (*DialPeer, error) {
 		return nil, err
 	}
 	p.Huntstop = huntstop != nil
+	shutdown, err := block.Children.One("shutdown")
+	if err != nil {
+		return nil, err
+	}
+	p.Shutdown = shutdown != nil
+	services, err := block.Children.Find("service")
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range services {
+		switch f := l.Fields(); {
+		case len(f) == 2:
+			p.IncomingService = f[1]
+		case len(f) == 3 && f[2] == "out-bound":
+			p.OutboundService = f[1]
+		default:
+			return nil, halfRead(l.Text)
+		}
+	}
 	switch p.Kind {
 	case DialPeerPOTS:
 		l, err := block.Children.One("direct-inward-dial")
@@ -136,21 +171,6 @@ func RunningDialPeer(cfg Lines, tag int) (*DialPeer, error) {
 			return nil, err
 		}
 		p.NoVAD = l != nil
-		services, err := block.Children.Find("service")
-		if err != nil {
-			return nil, err
-		}
-		for _, l := range services {
-			f := l.Fields()
-			if len(f) < 2 || len(f) == 3 && f[2] != "out-bound" {
-				return nil, halfRead(l.Text)
-			}
-			// "service NAME" alone is for incoming calls, and is left
-			// alone.
-			if len(f) == 3 {
-				p.OutboundService = f[1]
-			}
-		}
 	}
 	return p, nil
 }
@@ -192,6 +212,13 @@ func BuildDialPeerConfig(current *DialPeer, desired DialPeer) (string, error) {
 	}
 	set("description", current.Description, desired.Description)
 	switch {
+	case current.IncomingService == desired.IncomingService:
+	case desired.IncomingService != "":
+		lines = append(lines, "service "+desired.IncomingService)
+	default:
+		lines = append(lines, "no service")
+	}
+	switch {
 	case current.OutboundService == desired.OutboundService:
 	case desired.OutboundService != "":
 		lines = append(lines, "service "+desired.OutboundService+" out-bound")
@@ -211,6 +238,7 @@ func BuildDialPeerConfig(current *DialPeer, desired DialPeer) (string, error) {
 		set(s.keyword, *s.value(current), *s.value(&desired))
 	}
 	flag("huntstop", current.Huntstop, desired.Huntstop)
+	flag("shutdown", current.Shutdown, desired.Shutdown)
 	flag("direct-inward-dial", current.DirectInwardDial, desired.DirectInwardDial)
 	flag(passThroughLine, current.PassThrough, desired.PassThrough)
 	flag("vad", !current.NoVAD, !desired.NoVAD)

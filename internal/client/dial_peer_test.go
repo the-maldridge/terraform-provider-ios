@@ -74,17 +74,26 @@ func TestRunningDialPeerForms(t *testing.T) {
 	}{
 		"other settings": {
 			block: "dial-peer voice 5 voip\n preference 1\n service in\n service out out-bound\n incoming called-number .\n dtmf-relay rtp-nte\n",
-			want:  DialPeer{Tag: 5, Kind: "voip", OutboundService: "out", IncomingCalledNumber: "."},
+			want:  DialPeer{Tag: 5, Kind: "voip", OutboundService: "out", IncomingService: "in", IncomingCalledNumber: "."},
 		},
-		"incoming service only": {block: "dial-peer voice 5 voip\n service in\n", want: DialPeer{Tag: 5, Kind: "voip"}},
-		"another kind":          {block: "dial-peer voice 5 mmoip\n", want: DialPeer{Tag: 5, Kind: "mmoip"}},
-		"no kind":               {block: "dial-peer voice 5\n", err: `"dial-peer voice 5"`},
-		"header cut":            {block: "dial-peer vo\n", err: `"dial-peer vo"`},
-		"target cut":            {block: "dial-peer voice 5 voip\n session target\n", err: `"session target"`},
-		"session cut":           {block: "dial-peer voice 5 voip\n session\n", err: `"session"`},
-		"port cut":              {block: "dial-peer voice 5 pots\n port\n", err: `"port"`},
-		"description cut":       {block: "dial-peer voice 5 pots\n description\n", err: `"description"`},
-		"service cut":           {block: "dial-peer voice 5 voip\n service x out-b\n", err: `"service x out-b"`},
+		"incoming service only": {block: "dial-peer voice 5 voip\n service in\n", want: DialPeer{Tag: 5, Kind: "voip", IncomingService: "in"}},
+		"restricted": {
+			block: "dial-peer voice 5 voip\n corlist incoming in-list\n corlist outgoing out-list\n answer-address .%\n session protocol sipv2\n session transport udp\n shutdown\n",
+			want:  DialPeer{Tag: 5, Kind: "voip", CorlistIn: "in-list", CorlistOut: "out-list", AnswerAddress: ".%", SessionProtocol: "sipv2", SessionTransport: "udp", Shutdown: true},
+		},
+		"POTS service": {
+			block: "dial-peer voice 5 pots\n service fail\n answer-address [46]..\n",
+			want:  DialPeer{Tag: 5, Kind: "pots", IncomingService: "fail", AnswerAddress: "[46].."},
+		},
+		"corlist cut":     {block: "dial-peer voice 5 voip\n corlist incoming\n", err: `"corlist incoming"`},
+		"another kind":    {block: "dial-peer voice 5 mmoip\n", want: DialPeer{Tag: 5, Kind: "mmoip"}},
+		"no kind":         {block: "dial-peer voice 5\n", err: `"dial-peer voice 5"`},
+		"header cut":      {block: "dial-peer vo\n", err: `"dial-peer vo"`},
+		"target cut":      {block: "dial-peer voice 5 voip\n session target\n", err: `"session target"`},
+		"session cut":     {block: "dial-peer voice 5 voip\n session\n", err: `"session"`},
+		"port cut":        {block: "dial-peer voice 5 pots\n port\n", err: `"port"`},
+		"description cut": {block: "dial-peer voice 5 pots\n description\n", err: `"description"`},
+		"service cut":     {block: "dial-peer voice 5 voip\n service x out-b\n", err: `"service x out-b"`},
 		"class and profiles": {
 			block: "dial-peer voice 5 voip\n translation-profile incoming in\n translation-profile outgoing out\n huntstop\n voice-class sip profiles 1\n voice-class codec 10  \n",
 			want:  DialPeer{Tag: 5, Kind: "voip", TranslationIn: "in", TranslationOut: "out", Huntstop: true, CodecClass: "10"},
@@ -181,6 +190,24 @@ func TestDialPeerIncomingCalledNumber(t *testing.T) {
 		out, err := BuildDialPeerConfig(p, gone)
 		if line := "\nno incoming called-number " + want; err != nil || !strings.HasSuffix(out, line) {
 			t.Errorf("%d: %q, %v", tag, out, err)
+		}
+	}
+}
+
+func TestBuildDialPeerRestrictions(t *testing.T) {
+	bare := &DialPeer{Tag: 5, Kind: DialPeerPOTS}
+	full := DialPeer{Tag: 5, Kind: DialPeerPOTS, AnswerAddress: "2...", CorlistIn: "in-list", CorlistOut: "out-list", IncomingService: "fail", Shutdown: true}
+	for name, tc := range map[string]struct {
+		current *DialPeer
+		desired DialPeer
+		want    string
+	}{
+		"set":   {bare, full, "dial-peer voice 5 pots\nservice fail\nanswer-address 2...\ncorlist incoming in-list\ncorlist outgoing out-list\nshutdown"},
+		"clear": {&full, *bare, "dial-peer voice 5 pots\nno service\nno answer-address 2...\nno corlist incoming in-list\nno corlist outgoing out-list\nno shutdown"},
+		"same":  {&full, full, ""},
+	} {
+		if got, err := BuildDialPeerConfig(tc.current, tc.desired); err != nil || got != tc.want {
+			t.Errorf("%s: %q, %v, want %q", name, got, err, tc.want)
 		}
 	}
 }

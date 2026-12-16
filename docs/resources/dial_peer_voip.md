@@ -49,14 +49,20 @@ resource "ios_dial_peer_voip" "inbound" {
 
 ### Optional
 
+- `answer_address` (String) The calling numbers whose incoming calls this dial peer takes (`answer-address`), written like `destination_pattern`. Omit it for none.
 - `codec` (String) The codec, such as `g711ulaw`. Omit it for the router's default, `g729r8`, which must not be given here: the router does not print it.
+- `corlist_incoming` (String) The `dial-peer cor list` that says what a call coming in here may reach. The router must have the list; this provider cannot make one. Omit it for none.
+- `corlist_outgoing` (String) The `dial-peer cor list` that says what a call must be allowed to reach to go out here. The router must have the list. Omit it for none.
 - `description` (String) A description. Omit it for none.
 - `destination_pattern` (String) The numbers this dial peer takes: digits, with `.` for any digit, `[2-5]` for a choice, and `T` at the end for any more digits. Omit it for a dial peer that only takes incoming calls.
 - `huntstop` (Boolean) Whether the router stops looking for another dial peer when a call cannot go out here. Defaults to false, as on the router.
 - `incoming_called_number` (String) The called numbers whose incoming calls this dial peer takes (`incoming called-number`), written like `destination_pattern`. Omit it for none.
+- `incoming_service` (String) The application that handles calls coming in to this dial peer (`service NAME`). The router takes any name, so check the spelling. Omit it for none.
 - `outbound_service` (String) The application that handles calls to this dial peer (`service NAME out-bound`): a `service` under `application`. The router takes any name, so check the spelling. Omit it for none.
 - `session_protocol` (String) `sipv2` for SIP. Omit it for H.323, the router's default.
 - `session_target` (String) Where calls go, such as `ipv4:192.0.2.10`, `dns:pbx.example.net`, or `loopback:rtp` for an application on the router.
+- `session_transport` (String) The transport of SIP (`session transport`): `udp` or `tcp`. Omit it for the router's default.
+- `shutdown` (Boolean) Whether the dial peer is taken out of use. Defaults to false.
 - `translation_profile_incoming` (String) The name of an `ios_voice_translation_profile` for calls that come in here. Omit it for none.
 - `translation_profile_outgoing` (String) The name of an `ios_voice_translation_profile` for calls that go out here. Omit it for none.
 - `vad` (Boolean) Whether voice activity detection stops sending during silence. Defaults to true, as on the router.

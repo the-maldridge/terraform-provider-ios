@@ -51,6 +51,36 @@ func dialPeerAttributes() map[string]schema.Attribute {
 				"Omit it for none.",
 			Validators: []validator.String{stringFunc{desc: "must be a destination pattern", check: validatePattern}},
 		},
+		"answer_address": schema.StringAttribute{
+			Optional: true,
+			Description: "The calling numbers whose incoming calls this dial peer takes (`answer-address`), written like `destination_pattern`. " +
+				"Omit it for none.",
+			Validators: []validator.String{stringFunc{desc: "must be a destination pattern", check: validatePattern}},
+		},
+		"corlist_incoming": schema.StringAttribute{
+			Optional: true,
+			Description: "The `dial-peer cor list` that says what a call coming in here may reach. The router must have the list; this provider cannot make one. " +
+				"Omit it for none.",
+			Validators: []validator.String{stringFunc{desc: "must be one word", check: validateWord}},
+		},
+		"corlist_outgoing": schema.StringAttribute{
+			Optional: true,
+			Description: "The `dial-peer cor list` that says what a call must be allowed to reach to go out here. The router must have the list. " +
+				"Omit it for none.",
+			Validators: []validator.String{stringFunc{desc: "must be one word", check: validateWord}},
+		},
+		"incoming_service": schema.StringAttribute{
+			Optional: true,
+			Description: "The application that handles calls coming in to this dial peer (`service NAME`). The router takes any name, so check the spelling. " +
+				"Omit it for none.",
+			Validators: []validator.String{stringFunc{desc: "must be one word", check: validateWord}},
+		},
+		"shutdown": schema.BoolAttribute{
+			Optional:    true,
+			Computed:    true,
+			Default:     booldefault.StaticBool(false),
+			Description: "Whether the dial peer is taken out of use. Defaults to false.",
+		},
 		"translation_profile_incoming": schema.StringAttribute{
 			Optional:    true,
 			Description: "The name of an `ios_voice_translation_profile` for calls that come in here. Omit it for none.",

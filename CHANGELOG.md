@@ -60,3 +60,10 @@
 - `ios_voice_port` has `connection_trunk`.
 - `ios_user` reads a user with an `aaa attribute list` line of its own.
 - Voice translation profile names may hold `+`.
+- Dial peers have `answer_address`, `corlist_incoming`, `corlist_outgoing`,
+  `incoming_service` and `shutdown`; VoIP ones have `session_transport`.
+- `ios_voice_port` has `translation_profile_incoming` and `_outgoing`,
+  `vad`, `non_linear`, `comfort_noise`, `battery_reversal`,
+  `playout_delay_mode`, `ring_frequency` and `call_disconnect_timeout`.
+- **Changed:** a "service NAME" for incoming calls of a VoIP dial peer is
+  removed when `incoming_service` is left out.

@@ -40,6 +40,15 @@ type voicePortModel struct {
 	StationName    types.String `tfsdk:"station_id_name"`
 	StationNumber  types.String `tfsdk:"station_id_number"`
 	CallerID       types.Bool   `tfsdk:"caller_id"`
+	TranslationIn  types.String `tfsdk:"translation_profile_incoming"`
+	TranslationOut types.String `tfsdk:"translation_profile_outgoing"`
+	VAD            types.Bool   `tfsdk:"vad"`
+	NonLinear      types.Bool   `tfsdk:"non_linear"`
+	ComfortNoise   types.Bool   `tfsdk:"comfort_noise"`
+	BatteryRev     types.Bool   `tfsdk:"battery_reversal"`
+	PlayoutMode    types.String `tfsdk:"playout_delay_mode"`
+	RingFrequency  types.Int64  `tfsdk:"ring_frequency"`
+	CallDisconnect types.Int64  `tfsdk:"call_disconnect_timeout"`
 }
 
 // NewVoicePortResource returns the ios_voice_port resource.
@@ -52,6 +61,16 @@ func (r *voicePortResource) Metadata(_ context.Context, req resource.MetadataReq
 }
 
 func (r *voicePortResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	on := func(desc string) schema.BoolAttribute {
+		return schema.BoolAttribute{Optional: true, Computed: true, Default: booldefault.StaticBool(true), Description: desc + " Defaults to true, as on the router."}
+	}
+	profile := func(calls string) schema.StringAttribute {
+		return schema.StringAttribute{
+			Optional:    true,
+			Description: "The name of an `ios_voice_translation_profile` for calls that " + calls + " this port. Omit it for none.",
+			Validators:  []validator.String{stringFunc{desc: "must be a profile name", check: validateProfileName}},
+		}
+	}
 	resp.Schema = schema.Schema{
 		Description: "Manages the settings of a voice port (`voice-port`): an analog port, or the one a PRI has. " +
 			"The hardware makes the ports, so creating this resource takes over a port that must already be there, and destroying it clears the settings below. " +
@@ -109,6 +128,32 @@ func (r *voicePortResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Default:     booldefault.StaticBool(false),
 				Description: "Whether the phone on an analog port is sent the caller's number and name (`caller-id enable`). Defaults to false, as on the router.",
 			},
+			"translation_profile_incoming": profile("come in on"),
+			"translation_profile_outgoing": profile("go out of"),
+			"vad":                          on("Whether voice activity detection stops sending during silence."),
+			"non_linear":                   on("Whether the echo canceller removes what is left of an echo (`non-linear`)."),
+			"comfort_noise":                on("Whether background noise is played during silence that VAD leaves."),
+			"battery_reversal":             on("Whether an analog port reverses the line's polarity to signal that a call was answered or ended."),
+			"playout_delay_mode": schema.StringAttribute{
+				Optional:    true,
+				Description: "`fixed` for a jitter buffer of one size. Omit it for the router's default, one that adapts.",
+				Validators: []validator.String{stringFunc{desc: "must be fixed", check: func(s string) error {
+					if s != "fixed" {
+						return fmt.Errorf("%q must be fixed; omit it for the default", s)
+					}
+					return nil
+				}}},
+			},
+			"ring_frequency": schema.Int64Attribute{
+				Optional:    true,
+				Description: "The frequency of the ringing of an analog phone, in Hz (`ring frequency`). Which ones there are depends on the card. Omit it for none.",
+				Validators:  []validator.Int64{positive{}},
+			},
+			"call_disconnect_timeout": schema.Int64Attribute{
+				Optional:    true,
+				Description: "How long, in seconds, the port stays in use after the other end hung up (`timeouts call-disconnect`). Omit it for the router's default.",
+				Validators:  []validator.Int64{between{0, 120}},
+			},
 		},
 	}
 }
@@ -154,6 +199,16 @@ func (r *voicePortResource) write(ctx context.Context, plan tfsdkGetter, state t
 	}
 	if !m.Attenuation.IsNull() {
 		desired.OutputAttenuation = strconv.FormatInt(m.Attenuation.ValueInt64(), 10)
+	}
+	desired.TranslationIn, desired.TranslationOut = m.TranslationIn.ValueString(), m.TranslationOut.ValueString()
+	desired.NoVAD, desired.NoNonLinear = !m.VAD.ValueBool(), !m.NonLinear.ValueBool()
+	desired.NoComfortNoise, desired.NoBatteryReversal = !m.ComfortNoise.ValueBool(), !m.BatteryRev.ValueBool()
+	desired.PlayoutDelayMode = m.PlayoutMode.ValueString()
+	if !m.RingFrequency.IsNull() {
+		desired.RingFrequency = strconv.FormatInt(m.RingFrequency.ValueInt64(), 10)
+	}
+	if !m.CallDisconnect.IsNull() {
+		desired.CallDisconnect = strconv.FormatInt(m.CallDisconnect.ValueInt64(), 10)
 	}
 	err := useRouter(ctx, r.cfg, func(cl *session) error {
 		return cl.converge(ctx, "voice-port "+desired.Port, func(cfg client.Lines) (string, error) {
@@ -220,6 +275,24 @@ func (r *voicePortResource) Read(ctx context.Context, req resource.ReadRequest, 
 		StationName:    stringOrNull(p.StationName),
 		StationNumber:  stringOrNull(p.StationNumber),
 		CallerID:       types.BoolValue(p.CallerID),
+	}
+	m.TranslationIn, m.TranslationOut = stringOrNull(p.TranslationIn), stringOrNull(p.TranslationOut)
+	m.VAD, m.NonLinear = types.BoolValue(!p.NoVAD), types.BoolValue(!p.NoNonLinear)
+	m.ComfortNoise, m.BatteryRev = types.BoolValue(!p.NoComfortNoise), types.BoolValue(!p.NoBatteryReversal)
+	m.PlayoutMode = stringOrNull(p.PlayoutDelayMode)
+	for _, s := range []struct {
+		from string
+		to   *types.Int64
+	}{{p.RingFrequency, &m.RingFrequency}, {p.CallDisconnect, &m.CallDisconnect}} {
+		if s.from == "" {
+			continue
+		}
+		n, err := strconv.ParseInt(s.from, 10, 64)
+		if err != nil {
+			resp.Diagnostics.AddError("Error reading voice port", fmt.Sprintf("ios: voice-port %s has %q where a number goes", p.Port, s.from))
+			return
+		}
+		*s.to = types.Int64Value(n)
 	}
 	// RunningVoicePort has checked that it is a number.
 	if n, err := strconv.ParseInt(p.OutputAttenuation, 10, 64); err == nil {

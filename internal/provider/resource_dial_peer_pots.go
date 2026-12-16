@@ -39,6 +39,11 @@ type dialPeerPOTSModel struct {
 	TranslationIn      types.String `tfsdk:"translation_profile_incoming"`
 	TranslationOut     types.String `tfsdk:"translation_profile_outgoing"`
 	Huntstop           types.Bool   `tfsdk:"huntstop"`
+	AnswerAddress      types.String `tfsdk:"answer_address"`
+	CorlistIn          types.String `tfsdk:"corlist_incoming"`
+	CorlistOut         types.String `tfsdk:"corlist_outgoing"`
+	IncomingService    types.String `tfsdk:"incoming_service"`
+	Shutdown           types.Bool   `tfsdk:"shutdown"`
 }
 
 // NewDialPeerPOTSResource returns the ios_dial_peer_pots resource.
@@ -129,6 +134,11 @@ func (r *dialPeerPOTSResource) write(ctx context.Context, plan tfsdkGetter, stat
 		ForwardDigits:        m.ForwardDigits.ValueString(),
 		DirectInwardDial:     m.DirectInwardDial.ValueBool(),
 		PassThrough:          m.PassThrough.ValueBool(),
+		AnswerAddress:        m.AnswerAddress.ValueString(),
+		CorlistIn:            m.CorlistIn.ValueString(),
+		CorlistOut:           m.CorlistOut.ValueString(),
+		IncomingService:      m.IncomingService.ValueString(),
+		Shutdown:             m.Shutdown.ValueBool(),
 	}
 	if err := writeDialPeer(ctx, r.cfg, p); err != nil {
 		diags.AddError("Error writing dial peer", err.Error())
@@ -175,6 +185,11 @@ func (r *dialPeerPOTSResource) Read(ctx context.Context, req resource.ReadReques
 		ForwardDigits:      stringOrNull(p.ForwardDigits),
 		DirectInwardDial:   types.BoolValue(p.DirectInwardDial),
 		PassThrough:        types.BoolValue(p.PassThrough),
+		AnswerAddress:      stringOrNull(p.AnswerAddress),
+		CorlistIn:          stringOrNull(p.CorlistIn),
+		CorlistOut:         stringOrNull(p.CorlistOut),
+		IncomingService:    stringOrNull(p.IncomingService),
+		Shutdown:           types.BoolValue(p.Shutdown),
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }

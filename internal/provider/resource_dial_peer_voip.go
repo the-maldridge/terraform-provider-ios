@@ -42,6 +42,12 @@ type dialPeerVoIPModel struct {
 	TranslationIn      types.String `tfsdk:"translation_profile_incoming"`
 	TranslationOut     types.String `tfsdk:"translation_profile_outgoing"`
 	Huntstop           types.Bool   `tfsdk:"huntstop"`
+	AnswerAddress      types.String `tfsdk:"answer_address"`
+	CorlistIn          types.String `tfsdk:"corlist_incoming"`
+	CorlistOut         types.String `tfsdk:"corlist_outgoing"`
+	IncomingService    types.String `tfsdk:"incoming_service"`
+	Shutdown           types.Bool   `tfsdk:"shutdown"`
+	SessionTransport   types.String `tfsdk:"session_transport"`
 }
 
 // NewDialPeerVoIPResource returns the ios_dial_peer_voip resource.
@@ -76,6 +82,16 @@ func (r *dialPeerVoIPResource) Schema(_ context.Context, _ resource.SchemaReques
 		Validators: []validator.String{stringFunc{desc: "must be sipv2", check: func(s string) error {
 			if s != "sipv2" {
 				return fmt.Errorf("%q must be sipv2; omit it for H.323", s)
+			}
+			return nil
+		}}},
+	}
+	attrs["session_transport"] = schema.StringAttribute{
+		Optional:    true,
+		Description: "The transport of SIP (`session transport`): `udp` or `tcp`. Omit it for the router's default.",
+		Validators: []validator.String{stringFunc{desc: "must be udp or tcp", check: func(s string) error {
+			if s != "udp" && s != "tcp" {
+				return fmt.Errorf("%q must be udp or tcp", s)
 			}
 			return nil
 		}}},
@@ -132,6 +148,12 @@ func (r *dialPeerVoIPResource) write(ctx context.Context, plan tfsdkGetter, stat
 		SessionTarget:        m.SessionTarget.ValueString(),
 		Codec:                m.Codec.ValueString(),
 		NoVAD:                !m.VAD.ValueBool(),
+		AnswerAddress:        m.AnswerAddress.ValueString(),
+		CorlistIn:            m.CorlistIn.ValueString(),
+		CorlistOut:           m.CorlistOut.ValueString(),
+		IncomingService:      m.IncomingService.ValueString(),
+		Shutdown:             m.Shutdown.ValueBool(),
+		SessionTransport:     m.SessionTransport.ValueString(),
 	}
 	if !m.CodecClass.IsNull() {
 		p.CodecClass = strconv.FormatInt(m.CodecClass.ValueInt64(), 10)
@@ -182,6 +204,12 @@ func (r *dialPeerVoIPResource) Read(ctx context.Context, req resource.ReadReques
 		SessionTarget:      stringOrNull(p.SessionTarget),
 		Codec:              stringOrNull(p.Codec),
 		VAD:                types.BoolValue(!p.NoVAD),
+		AnswerAddress:      stringOrNull(p.AnswerAddress),
+		CorlistIn:          stringOrNull(p.CorlistIn),
+		CorlistOut:         stringOrNull(p.CorlistOut),
+		IncomingService:    stringOrNull(p.IncomingService),
+		Shutdown:           types.BoolValue(p.Shutdown),
+		SessionTransport:   stringOrNull(p.SessionTransport),
 	}
 	if p.CodecClass != "" {
 		n, err := strconv.ParseInt(p.CodecClass, 10, 64)

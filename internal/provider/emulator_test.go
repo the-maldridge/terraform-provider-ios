@@ -113,7 +113,9 @@ func emulateBlocks(f *fakeRouter, keyword string) {
 				if name == "forward-digits" && w[0] == "no" {
 					w, line = []string{name}, "forward-digits 0"
 				}
-				if w[0] != "default" && (w[0] != "no") != (name == "vad") {
+				// These are on by default, and only their "no" form is shown.
+				onByDefault := slices.Contains([]string{"vad", "non-linear", "comfort-noise", "battery-reversal"}, name)
+				if w[0] != "default" && (w[0] != "no") != onByDefault {
 					lines = slices.Insert(lines, at, " "+line)
 				}
 			}

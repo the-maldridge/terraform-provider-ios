@@ -97,11 +97,12 @@ func TestDialPeerVoIPResource(t *testing.T) {
 		"outbound_service": "app", "session_protocol": nil, "session_target": "loopback:rtp", "codec": nil, "vad": true,
 		"huntstop": false, "translation_profile_outgoing": nil, "voice_class_codec": nil,
 	})
-	// Removing the outbound service leaves one for incoming calls alone.
+	// Removing the outbound service keeps the one for incoming calls that
+	// the configuration names.
 	f.shows["show running-config"] = strings.Replace(f.shows["show running-config"], "dial-peer voice 2400 voip\n", "dial-peer voice 2400 voip\n service in\n", 1)
 	ts = newTestServer(t, f)
-	state = ts.apply(typ, state, map[string]any{"tag": 2400, "destination_pattern": "24..", "session_target": "loopback:rtp"})
-	wantAttrs(t, "without the service", ts.read(typ, "2400"), map[string]any{"outbound_service": nil})
+	state = ts.apply(typ, state, map[string]any{"tag": 2400, "destination_pattern": "24..", "incoming_service": "in", "session_target": "loopback:rtp"})
+	wantAttrs(t, "without the service", ts.read(typ, "2400"), map[string]any{"outbound_service": nil, "incoming_service": "in"})
 	if !strings.Contains(f.shows["show running-config"], "dial-peer voice 2400 voip\n service in\n") {
 		t.Error("the service for incoming calls is gone")
 	}

@@ -130,6 +130,13 @@ for each setting a resource removes; and `no ip ssh ...` for defaults.
 VERIFY: whether `connection trunk` takes effect, or is taken at all,
 while the port is up, and what `no connection trunk` wants.
 
+### Dial peer and voice port settings
+
+Read from a 15.1 config; writing them is untested. VERIFY: `no service`
+removes only the service for incoming calls; what IOS shows after
+`no ring frequency`; which voice settings are on by default per port
+type, `battery-reversal` above all.
+
 ### Lockout risk
 
 | Config | Resource | Notes |

@@ -40,13 +40,18 @@ resource "ios_dial_peer_pots" "trunk" {
 
 ### Optional
 
+- `answer_address` (String) The calling numbers whose incoming calls this dial peer takes (`answer-address`), written like `destination_pattern`. Omit it for none.
+- `corlist_incoming` (String) The `dial-peer cor list` that says what a call coming in here may reach. The router must have the list; this provider cannot make one. Omit it for none.
+- `corlist_outgoing` (String) The `dial-peer cor list` that says what a call must be allowed to reach to go out here. The router must have the list. Omit it for none.
 - `description` (String) A description. Omit it for none.
 - `destination_pattern` (String) The numbers this dial peer takes: digits, with `.` for any digit, `[2-5]` for a choice, and `T` at the end for any more digits. Omit it for a dial peer that only takes incoming calls.
 - `direct_inward_dial` (Boolean) Whether an incoming call is sent straight to the number it called, without a second dial tone. Defaults to false.
 - `forward_digits` (String) How many of the dialled digits to send on, counted from the last: `0` to `32`, or `all`. When omitted, the router sends the digits the pattern does not spell out.
 - `huntstop` (Boolean) Whether the router stops looking for another dial peer when a call cannot go out here. Defaults to false, as on the router.
 - `incoming_called_number` (String) The called numbers whose incoming calls this dial peer takes (`incoming called-number`), written like `destination_pattern`. Omit it for none.
+- `incoming_service` (String) The application that handles calls coming in to this dial peer (`service NAME`). The router takes any name, so check the spelling. Omit it for none.
 - `port` (String) The voice port calls go to, such as `1/0/0` for an analog port or `0/0/0:23` for a PRI. Omit it for none.
+- `shutdown` (Boolean) Whether the dial peer is taken out of use. Defaults to false.
 - `supplementary_service_pass_through` (Boolean) Whether supplementary services, such as transfer and hold, are passed on to the other end (`supplementary-service pass-through`). Defaults to false.
 - `translation_profile_incoming` (String) The name of an `ios_voice_translation_profile` for calls that come in here. Omit it for none.
 - `translation_profile_outgoing` (String) The name of an `ios_voice_translation_profile` for calls that go out here. Omit it for none.

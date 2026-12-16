@@ -43,6 +43,12 @@ func TestRunningVoicePortForms(t *testing.T) {
 		"station cut":     {block: "voice-port 1/0/1\n station-id name\n", err: `"station-id name"`},
 		"caller-id odd":   {block: "voice-port 1/0/1\n caller-id enable type 2\n", err: "more than"},
 		"trunk":           {block: "voice-port 1/0/1\n connection trunk 25\n", want: VoicePort{Port: "1/0/1", ConnectionTrunk: "25"}},
+		"turned off": {
+			block: "voice-port 1/0/1\n no vad\n no non-linear\n no comfort-noise\n no battery-reversal\n translation-profile incoming a+b\n translation-profile outgoing c\n playout-delay mode fixed\n ring frequency 20\n timeouts call-disconnect 3\n",
+			want: VoicePort{Port: "1/0/1", NoVAD: true, NoNonLinear: true, NoComfortNoise: true, NoBatteryReversal: true,
+				TranslationIn: "a+b", TranslationOut: "c", PlayoutDelayMode: "fixed", RingFrequency: "20", CallDisconnect: "3"},
+		},
+		"playout cut":     {block: "voice-port 1/0/1\n playout-delay mode\n", err: `"playout-delay mode"`},
 		"trunk answering": {block: "voice-port 1/0/1\n connection trunk 25 answer-mode\n", err: "only"},
 		"tie-line":        {block: "voice-port 1/0/1\n connection tie-line 25\n", err: "only"},
 		"opx":             {block: "voice-port 1/0/1\n connection plar opx 25\n", err: "only"},
@@ -85,6 +91,23 @@ func TestBuildVoicePortConfig(t *testing.T) {
 		"from a trunk": {VoicePort{Port: "1/0/1", ConnectionTrunk: "26"}, VoicePort{Port: "1/0/1", ConnectionPLAR: "25"}, "voice-port 1/0/1\nno connection trunk 26\nconnection plar 25"},
 		"caller ID":    {bare, VoicePort{Port: "1/0/1", StationName: "FRONT DOOR", StationNumber: "25", CallerID: true}, "voice-port 1/0/1\nstation-id name FRONT DOOR\nstation-id number 25\ncaller-id enable"},
 		"no caller ID": {VoicePort{Port: "1/0/1", StationName: "A", StationNumber: "25", CallerID: true}, bare, "voice-port 1/0/1\nno station-id name\nno station-id number\nno caller-id enable"},
+	} {
+		if got := BuildVoicePortConfig(tc.current, tc.desired); got != tc.want {
+			t.Errorf("%s: got %q, want %q", name, got, tc.want)
+		}
+	}
+}
+
+func TestBuildVoicePortQuality(t *testing.T) {
+	bare := VoicePort{Port: "1/0/1"}
+	set := VoicePort{Port: "1/0/1", TranslationIn: "in", PlayoutDelayMode: "fixed", CallDisconnect: "3", NoVAD: true, NoComfortNoise: true}
+	for name, tc := range map[string]struct {
+		current, desired VoicePort
+		want             string
+	}{
+		"set":   {bare, set, "voice-port 1/0/1\ntranslation-profile incoming in\nplayout-delay mode fixed\ntimeouts call-disconnect 3\nno vad\nno comfort-noise"},
+		"clear": {set, bare, "voice-port 1/0/1\nno translation-profile incoming\nno playout-delay mode\nno timeouts call-disconnect\nvad\ncomfort-noise"},
+		"same":  {set, set, ""},
 	} {
 		if got := BuildVoicePortConfig(tc.current, tc.desired); got != tc.want {
 			t.Errorf("%s: got %q, want %q", name, got, tc.want)

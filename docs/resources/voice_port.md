@@ -37,13 +37,22 @@ resource "ios_voice_port" "lobby" {
 
 ### Optional
 
+- `battery_reversal` (Boolean) Whether an analog port reverses the line's polarity to signal that a call was answered or ended. Defaults to true, as on the router.
+- `call_disconnect_timeout` (Number) How long, in seconds, the port stays in use after the other end hung up (`timeouts call-disconnect`). Omit it for the router's default.
 - `caller_id` (Boolean) Whether the phone on an analog port is sent the caller's number and name (`caller-id enable`). Defaults to false, as on the router.
+- `comfort_noise` (Boolean) Whether background noise is played during silence that VAD leaves. Defaults to true, as on the router.
 - `connection_plar` (String) The number called as soon as the phone is lifted, without a dial tone (`connection plar`). Omit it for none. Conflicts with `connection_trunk`. A port with another kind of `connection`, such as `tie-line`, is an error.
 - `connection_trunk` (String) The number of a permanent trunk the port is tied to (`connection trunk`). Omit it for none. Conflicts with `connection_plar`. The router may apply a change only after the port is shut down and brought up again, which this resource does not do.
 - `description` (String) A description. Omit it for none.
+- `non_linear` (Boolean) Whether the echo canceller removes what is left of an echo (`non-linear`). Defaults to true, as on the router.
 - `output_attenuation` (Number) By how many dB the sound sent out of the port is lowered, from -6 to 14; a negative number makes it louder. Omit it for the router's default. That default is not the same for every card, and setting it is an error, since the router does not print it.
+- `playout_delay_mode` (String) `fixed` for a jitter buffer of one size. Omit it for the router's default, one that adapts.
+- `ring_frequency` (Number) The frequency of the ringing of an analog phone, in Hz (`ring frequency`). Which ones there are depends on the card. Omit it for none.
 - `station_id_name` (String) The name sent as the caller ID of calls from this port (`station-id name`). Omit it for none.
 - `station_id_number` (String) The number sent as the caller ID of calls from this port (`station-id number`). Omit it for none.
+- `translation_profile_incoming` (String) The name of an `ios_voice_translation_profile` for calls that come in on this port. Omit it for none.
+- `translation_profile_outgoing` (String) The name of an `ios_voice_translation_profile` for calls that go out of this port. Omit it for none.
+- `vad` (Boolean) Whether voice activity detection stops sending during silence. Defaults to true, as on the router.
 
 ### Read-Only
 
