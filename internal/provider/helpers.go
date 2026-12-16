@@ -6,6 +6,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -145,4 +146,14 @@ type tfsdkGetter interface {
 // tfsdkSetter is satisfied by *tfsdk.State.
 type tfsdkSetter interface {
 	Set(ctx context.Context, val any) diag.Diagnostics
+}
+
+// tfsdkPlan and tfsdkState are for resources that handle attributes by
+// name.
+type tfsdkPlan interface {
+	GetAttribute(ctx context.Context, p path.Path, target any) diag.Diagnostics
+}
+
+type tfsdkState interface {
+	SetAttribute(ctx context.Context, p path.Path, val any) diag.Diagnostics
 }

@@ -1,0 +1,1 @@
+terraform import ios_bba_group_pppoe.global global

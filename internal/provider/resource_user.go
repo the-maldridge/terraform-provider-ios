@@ -34,6 +34,7 @@ type userModel struct {
 	Name       types.String `tfsdk:"name"`
 	Privilege  types.Int64  `tfsdk:"privilege"`
 	SecretHash types.String `tfsdk:"secret_hash"`
+	Attributes types.String `tfsdk:"aaa_attribute_list"`
 }
 
 // NewUserResource returns the ios_user resource.
@@ -70,6 +71,12 @@ func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				Description: "The privilege level, from 0 to 15; 15 can do everything. Defaults to 1.",
 				Default:     int64default.StaticInt64(client.DefaultUserPrivilege),
 				Validators:  []validator.Int64{between{0, 15}},
+			},
+			"aaa_attribute_list": schema.StringAttribute{
+				Optional: true,
+				Description: "The `ios_aaa_attribute_list` given to this user when it calls in (`aaa attribute list`). " +
+					"Once set it can be changed but not left out: IOS may remove the whole user with the line, so that is an error.",
+				Validators: []validator.String{stringFunc{desc: "must be one word", check: validateWord}},
 			},
 			"secret_hash": schema.StringAttribute{
 				Optional:  true,
@@ -143,6 +150,7 @@ func userState(u client.User) userModel {
 		Name:       types.StringValue(u.Name),
 		Privilege:  types.Int64Value(int64(u.Privilege)),
 		SecretHash: stringOrNull(u.SecretHash),
+		Attributes: stringOrNull(u.AttributeList),
 	}
 }
 
@@ -154,7 +162,8 @@ func (r *userResource) write(ctx context.Context, plan tfsdkGetter, state tfsdkS
 		return diags
 	}
 	name := m.Name.ValueString()
-	desired := client.UserSettings{SecretHash: m.SecretHash.ValueString()}
+	list := m.Attributes.ValueString()
+	desired := client.UserSettings{SecretHash: m.SecretHash.ValueString(), AttributeList: &list}
 	if !m.Privilege.IsNull() && !m.Privilege.IsUnknown() {
 		n := int(m.Privilege.ValueInt64())
 		desired.Privilege = &n

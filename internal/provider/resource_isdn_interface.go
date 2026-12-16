@@ -49,6 +49,9 @@ type isdnInterfaceModel struct {
 	DisplayIE     types.Bool   `tfsdk:"outgoing_display_ie"`
 	Connected     types.Bool   `tfsdk:"outgoing_connected_number"`
 	NumberMaps    types.List   `tfsdk:"number_maps"`
+	Unnumbered    types.String `tfsdk:"ip_unnumbered"`
+	T310          types.Int64  `tfsdk:"t310_timeout"`
+	Integrate     types.Bool   `tfsdk:"integrate_calltype_all"`
 }
 
 // NewISDNInterfaceResource returns the ios_isdn_interface resource.
@@ -126,6 +129,17 @@ func (r *isdnInterfaceResource) Schema(_ context.Context, _ resource.SchemaReque
 			"send_alerting":             flag("Whether the caller is told that the phone rings before the call is answered (`isdn send-alerting`).", false),
 			"outgoing_display_ie":       flag("Whether the display information element is sent; false is `no isdn outgoing display-ie`.", true),
 			"outgoing_connected_number": flag("Whether the connected number is sent; false is `no isdn outgoing ie connected-number`.", true),
+			"ip_unnumbered": schema.StringAttribute{
+				Optional:    true,
+				Description: "The interface whose address a D channel that carries data borrows (`ip unnumbered`). Omit it for no address.",
+				Validators:  []validator.String{stringFunc{desc: "must be the full name of an interface", check: validateInterface}},
+			},
+			"t310_timeout": schema.Int64Attribute{
+				Optional:    true,
+				Description: "How many milliseconds a call may stay proceeding (`isdn timer T310`). Omit it for the router's default.",
+				Validators:  []validator.Int64{positive{}},
+			},
+			"integrate_calltype_all": flag("Whether the B channels take data calls as well as voice (`isdn integrate calltype all`). The router may want the voice port gone first.", false),
 			"number_maps": schema.ListAttribute{
 				Optional:    true,
 				Computed:    true,
@@ -218,6 +232,9 @@ func isdnInterfaceState(i client.ISDNInterface) isdnInterfaceModel {
 		DisplayIE:     types.BoolPointerValue(i.DisplayIE),
 		Connected:     types.BoolPointerValue(i.ConnectedNumber),
 		NumberMaps:    stringList(i.NumberMaps),
+		Unnumbered:    stringOrNull(i.Unnumbered),
+		T310:          numberOrNull(i.T310),
+		Integrate:     types.BoolValue(i.IntegrateCalltype),
 	}
 }
 
@@ -241,6 +258,8 @@ func (r *isdnInterfaceResource) write(ctx context.Context, plan tfsdkGetter, sta
 		SendAlerting:    boolOrNil(m.SendAlerting),
 		DisplayIE:       boolOrNil(m.DisplayIE),
 		ConnectedNumber: boolOrNil(m.Connected),
+
+		Unnumbered: m.Unnumbered.ValueString(), T310: numberText(m.T310), IntegrateCalltype: m.Integrate.ValueBool(),
 	}
 	if !m.NumberMaps.IsUnknown() && !m.NumberMaps.IsNull() {
 		// Not nil even when empty, which leaves them alone.

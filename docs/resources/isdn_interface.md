@@ -50,6 +50,8 @@ resource "ios_isdn_interface" "pbx" {
 - `cdp` (Boolean) Whether CDP runs on the interface. Defaults to false.
 - `description` (String) A description. Omit it for none.
 - `incoming_voice` (String) How incoming voice calls are handled: `voice`, `modem` to send them to the modems, or `none` for no `isdn incoming-voice` line, as on a D channel that takes data calls. Defaults to `voice`.
+- `integrate_calltype_all` (Boolean) Whether the B channels take data calls as well as voice (`isdn integrate calltype all`). The router may want the voice port gone first.
+- `ip_unnumbered` (String) The interface whose address a D channel that carries data borrows (`ip unnumbered`). Omit it for no address.
 - `negotiate_bchan` (Boolean) Whether the router takes another B channel than the one it asked for (`isdn negotiate-bchan`). One with options, such as `resend-setup`, is an error.
 - `number_maps` (List of String) The numbering plan and type given to numbers (`isdn map address`), each as IOS shows it after `address`, such as `.* plan isdn type national`, in the router's order. Omit it for none.
 - `outgoing_connected_number` (Boolean) Whether the connected number is sent; false is `no isdn outgoing ie connected-number`.
@@ -57,6 +59,7 @@ resource "ios_isdn_interface" "pbx" {
 - `protocol_emulate` (String) The side of the line the router plays (`isdn protocol-emulate`): `user`, as towards a carrier and the router's default, or `network`, as towards a PBX. One end of the line must be each, or no calls pass. Defaults to `user`.
 - `send_alerting` (Boolean) Whether the caller is told that the phone rings before the call is answered (`isdn send-alerting`).
 - `switch_type` (String) The switch type, such as `primary-ni`. A new PRI starts with the one of `ios_isdn_switch_type`, but does not follow it later. Omit it for the one of `ios_isdn_switch_type`.
+- `t310_timeout` (Number) How many milliseconds a call may stay proceeding (`isdn timer T310`). Omit it for the router's default.
 
 ### Read-Only
 

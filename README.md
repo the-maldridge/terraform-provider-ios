@@ -16,6 +16,11 @@ Resources:
 - `ios_controller_t1`: a T1 controller and the PRI or DS0 groups on it.
 - `ios_dns`: the router's name servers and DNS server.
 - `ios_dial_peer_cor_custom`, `ios_dial_peer_cor_list`: class of restriction, which calls a dial peer may make.
+- `ios_aaa_attribute_list`: attributes of a caller, such as a fixed address.
+- `ios_bba_group_pppoe`: which virtual template answers PPPoE callers.
+- `ios_dial_peer_data`: a dial peer that takes data calls.
+- `ios_ip_local_pool`: addresses handed to callers.
+- `ios_ppp_interface`: PPP and dial-up settings of a D channel, virtual template or async group.
 - `ios_dial_peer_pots`: a dial peer to a voice port, such as an analog phone or a PRI.
 - `ios_dial_peer_voip`: a dial peer to another system over IP, or to an application.
 - `ios_domain_name`: the router's domain name.

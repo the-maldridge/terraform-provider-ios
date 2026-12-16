@@ -37,6 +37,8 @@ type aaaModel struct {
 	Login   types.Map    `tfsdk:"authentication_login"`
 	Exec    types.Map    `tfsdk:"authorization_exec"`
 	Console types.Bool   `tfsdk:"authorization_console"`
+	PPP     types.Map    `tfsdk:"authentication_ppp"`
+	Network types.Map    `tfsdk:"authorization_network"`
 }
 
 // aaaID is the id of the one ios_aaa.
@@ -85,8 +87,10 @@ func (r *aaaResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 				Description:   "Always `" + aaaID + "`.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
-			"authentication_login": lists("How users prove who they are (`aaa authentication login`). Without a `default` list the router asks its local users, and lets anyone in on the console.", client.LoginMethods),
-			"authorization_exec":   lists("What users get once they are in (`aaa authorization exec`). Without one, the privilege of an `ios_user` does not count, only that of the line.", client.ExecMethods),
+			"authentication_login":  lists("How users prove who they are (`aaa authentication login`). Without a `default` list the router asks its local users, and lets anyone in on the console.", client.LoginMethods),
+			"authorization_exec":    lists("What users get once they are in (`aaa authorization exec`). Without one, the privilege of an `ios_user` does not count, only that of the line.", client.ExecMethods),
+			"authentication_ppp":    lists("How callers prove who they are over PPP (`aaa authentication ppp`).", client.PPPMethods),
+			"authorization_network": lists("What network services callers get, such as the address of their attribute list (`aaa authorization network`).", client.NetworkMethods),
 			"authorization_console": schema.BoolAttribute{
 				Optional:    true,
 				Computed:    true,
@@ -205,14 +209,16 @@ func (r *aaaResource) read(ctx context.Context) (*aaaModel, error) {
 	if err != nil || !a.NewModel {
 		return nil, err
 	}
-	return &aaaModel{ID: types.StringValue(aaaID), Login: listsValue(a.Login), Exec: listsValue(a.Exec), Console: types.BoolValue(a.Console)}, nil
+	return &aaaModel{ID: types.StringValue(aaaID), Login: listsValue(a.Login), Exec: listsValue(a.Exec), Console: types.BoolValue(a.Console),
+		PPP: listsValue(a.PPP), Network: listsValue(a.Network)}, nil
 }
 
 // write is Create and Update.
 func (r *aaaResource) write(ctx context.Context, plan tfsdkGetter, state tfsdkSetter) (diags diag.Diagnostics) {
 	var m aaaModel
 	diags.Append(plan.Get(ctx, &m)...)
-	desired := client.AAASettings{Login: listsFrom(ctx, m.Login, &diags), Exec: listsFrom(ctx, m.Exec, &diags)}
+	desired := client.AAASettings{Login: listsFrom(ctx, m.Login, &diags), Exec: listsFrom(ctx, m.Exec, &diags),
+		PPP: listsFrom(ctx, m.PPP, &diags), Network: listsFrom(ctx, m.Network, &diags)}
 	if diags.HasError() {
 		return diags
 	}

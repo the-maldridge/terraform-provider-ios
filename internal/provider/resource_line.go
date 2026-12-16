@@ -43,6 +43,10 @@ type lineModel struct {
 	Input       types.Set    `tfsdk:"transport_input"`
 	Speed       types.Int64  `tfsdk:"speed"`
 	Synchronous types.Bool   `tfsdk:"logging_synchronous"`
+	AutoPPP     types.Bool   `tfsdk:"autoselect_ppp"`
+	AutoLogin   types.Bool   `tfsdk:"autoselect_during_login"`
+	Modem       types.String `tfsdk:"modem"`
+	LoginTime   types.Int64  `tfsdk:"login_timeout_response"`
 }
 
 // NewLineResource returns the ios_line resource.
@@ -104,6 +108,24 @@ func (r *lineResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			},
 			"speed": speedIfPresent(number("The speed of the console or auxiliary port in bit/s, such as 9600. Not for virtual terminals. "+
 				"Over the console it cannot be changed, as the session would end; over SSH, remember to change the `serial_baud` of providers that use the console.", baudRate{}, client.DefaultBaud)),
+			"autoselect_ppp": schema.BoolAttribute{
+				Optional: true, Computed: true, Default: booldefault.StaticBool(false),
+				Description: "Whether a caller that speaks PPP is recognised (`autoselect ppp`). Defaults to false.",
+			},
+			"autoselect_during_login": schema.BoolAttribute{
+				Optional: true, Computed: true, Default: booldefault.StaticBool(false),
+				Description: "Whether that happens while the login prompt is shown (`autoselect during-login`). Defaults to false.",
+			},
+			"modem": schema.StringAttribute{
+				Optional:    true,
+				Description: "How a modem line is used, as the config shows it after `modem`, such as `InOut` or `Dialin`. Omit it for none.",
+				Validators:  []validator.String{stringFunc{desc: "must be plain text", check: validateText}},
+			},
+			"login_timeout_response": schema.Int64Attribute{
+				Optional:    true,
+				Description: "How many seconds a login may take to answer (`timeout login response`). Omit it for the router's default.",
+				Validators:  []validator.Int64{positive{}},
+			},
 			"logging_synchronous": schema.BoolAttribute{
 				Optional:    true,
 				Computed:    true,
@@ -236,6 +258,13 @@ func lineState(ctx context.Context, l client.TTYLine, diags *diag.Diagnostics) l
 		ExecTimeout: types.Int64Value(int64(l.ExecTimeout)),
 		Input:       types.SetNull(types.StringType),
 		Synchronous: types.BoolValue(l.Synchronous),
+		AutoPPP:     types.BoolValue(l.AutoselectPPP),
+		AutoLogin:   types.BoolValue(l.AutoselectLogin),
+		Modem:       stringOrNull(l.Modem),
+		LoginTime:   types.Int64Null(),
+	}
+	if l.LoginTimeout != 0 {
+		m.LoginTime = types.Int64Value(int64(l.LoginTimeout))
 	}
 	if l.Input != nil {
 		m.Input = setOfStrings(ctx, types.StringType, l.Input, diags)
@@ -273,6 +302,9 @@ func (r *lineResource) write(ctx context.Context, plan tfsdkGetter, state tfsdkS
 	if !m.Synchronous.IsNull() && !m.Synchronous.IsUnknown() {
 		desired.Synchronous = m.Synchronous.ValueBoolPointer()
 	}
+	modem, timeout := m.Modem.ValueString(), int(m.LoginTime.ValueInt64())
+	desired.Modem, desired.LoginTimeout = &modem, &timeout
+	desired.AutoselectPPP, desired.AutoselectLogin = m.AutoPPP.ValueBoolPointer(), m.AutoLogin.ValueBoolPointer()
 	var got client.TTYLine
 	removed := false
 	err := useRouter(ctx, r.cfg, func(cl *session) error {

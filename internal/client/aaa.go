@@ -18,6 +18,9 @@ type AAA struct {
 	// login" and "aaa authorization exec", in order. A method is one
 	// word, or "group" and the name of a server group.
 	Login, Exec map[string][]string
+	// PPP and Network are the lists of "aaa authentication ppp" and "aaa
+	// authorization network".
+	PPP, Network map[string][]string
 	// Console is "aaa authorization console": without it the Exec lists
 	// do not count on the console.
 	Console bool
@@ -27,14 +30,18 @@ type AAA struct {
 // leaves it as it is; a map that is not nil names every list there
 // should be.
 type AAASettings struct {
-	Login, Exec map[string][]string
-	Console     *bool
+	Login, Exec  map[string][]string
+	PPP, Network map[string][]string
+	Console      *bool
 }
 
 // The methods this provider knows, besides "group NAME".
 var (
 	LoginMethods = []string{"enable", "krb5", "krb5-telnet", "line", "local", "local-case", "none"}
 	ExecMethods  = []string{"if-authenticated", "krb5-instance", "local", "none"}
+
+	PPPMethods     = []string{"if-needed", "krb5", "local", "local-case", "none"}
+	NetworkMethods = []string{"if-authenticated", "local", "none"}
 )
 
 // methodLists reads the lists that start with keywords.
@@ -79,6 +86,12 @@ func RunningAAA(cfg Lines) (a AAA, err error) {
 	if a.Exec, err = methodLists(cfg, "aaa authorization exec", ExecMethods); err != nil {
 		return a, err
 	}
+	if a.PPP, err = methodLists(cfg, "aaa authentication ppp", PPPMethods); err != nil {
+		return a, err
+	}
+	if a.Network, err = methodLists(cfg, "aaa authorization network", NetworkMethods); err != nil {
+		return a, err
+	}
 	console, err := cfg.One("aaa authorization console")
 	a.Console = console != nil
 	return a, err
@@ -92,6 +105,12 @@ func (a AAA) With(desired AAASettings) AAA {
 	}
 	if desired.Exec != nil {
 		a.Exec = desired.Exec
+	}
+	if desired.PPP != nil {
+		a.PPP = desired.PPP
+	}
+	if desired.Network != nil {
+		a.Network = desired.Network
 	}
 	if desired.Console != nil {
 		a.Console = *desired.Console
@@ -111,7 +130,8 @@ func BuildAAAConfig(current AAA, desired AAASettings) string {
 	for _, k := range []struct {
 		keywords      string
 		current, want map[string][]string
-	}{{"aaa authentication login ", current.Login, want.Login}, {"aaa authorization exec ", current.Exec, want.Exec}} {
+	}{{"aaa authentication login ", current.Login, want.Login}, {"aaa authorization exec ", current.Exec, want.Exec},
+		{"aaa authentication ppp ", current.PPP, want.PPP}, {"aaa authorization network ", current.Network, want.Network}} {
 		for _, name := range slices.Sorted(maps.Keys(k.want)) {
 			if !slices.Equal(k.current[name], k.want[name]) {
 				set = append(set, k.keywords+name+" "+strings.Join(k.want[name], " "))

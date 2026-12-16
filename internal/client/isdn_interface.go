@@ -39,6 +39,12 @@ type ISDNInterface struct {
 	// order: ".* plan isdn type national". Never nil when read; nil in a
 	// desired ISDNInterface leaves them, and empty removes them.
 	NumberMaps []string
+	// Unnumbered is the interface of "ip unnumbered", and T310 the
+	// milliseconds of "isdn timer T310"; "" for none.
+	Unnumbered, T310 string
+	// IntegrateCalltype is "isdn integrate calltype all": the B channels
+	// take data calls as well as voice.
+	IntegrateCalltype bool
 }
 
 // The values of "isdn protocol-emulate". A PRI is the user side unless
@@ -74,6 +80,27 @@ func RunningISDNInterface(cfg Lines, name string) (*ISDNInterface, error) {
 		}
 		i.IncomingVoice = f[2]
 	}
+	for _, s := range []struct {
+		keyword string
+		value   *string
+	}{{"ip unnumbered", &i.Unnumbered}, {t310Line, &i.T310}} {
+		l, err := block.Children.One(s.keyword)
+		if err != nil {
+			return nil, err
+		}
+		if l != nil {
+			f, n := l.Fields(), len(strings.Fields(s.keyword))
+			if len(f) != n+1 {
+				return nil, halfRead(l.Text)
+			}
+			*s.value = f[n]
+		}
+	}
+	integrate, err := block.Children.One(integrateLine)
+	if err != nil {
+		return nil, err
+	}
+	i.IntegrateCalltype = integrate != nil
 	noCDP, err := block.Children.One("no cdp enable")
 	if err != nil {
 		return nil, err
@@ -149,6 +176,8 @@ const (
 	displayIELine       = "isdn outgoing display-ie"
 	connectedNumberLine = "isdn outgoing ie connected-number"
 	numberMapLine       = "isdn map address"
+	t310Line            = "isdn timer T310"
+	integrateLine       = "isdn integrate calltype all"
 )
 
 // BuildISDNInterfaceConfig returns the configuration that takes the
@@ -161,6 +190,22 @@ func BuildISDNInterfaceConfig(current, desired ISDNInterface) string {
 		lines = append(lines, "no description")
 	default:
 		lines = append(lines, "description "+desired.Description)
+	}
+	for _, s := range []struct{ keyword, from, to string }{{"ip unnumbered", current.Unnumbered, desired.Unnumbered}, {t310Line, current.T310, desired.T310}} {
+		switch {
+		case s.from == s.to:
+		case s.to == "":
+			lines = append(lines, "no "+s.keyword)
+		default:
+			lines = append(lines, s.keyword+" "+s.to)
+		}
+	}
+	switch {
+	case current.IntegrateCalltype == desired.IntegrateCalltype:
+	case desired.IntegrateCalltype:
+		lines = append(lines, integrateLine)
+	default:
+		lines = append(lines, "no "+integrateLine)
 	}
 	if desired.SwitchType != "" && current.SwitchType != desired.SwitchType {
 		lines = append(lines, "isdn switch-type "+desired.SwitchType)

@@ -42,6 +42,10 @@ type interfaceModel struct {
 	NAT         types.String `tfsdk:"nat"`
 	H323Source  types.String `tfsdk:"h323_source_address"`
 	Portfast    types.Bool   `tfsdk:"portfast"`
+	Dot1Q       types.Int64  `tfsdk:"dot1q_vlan"`
+	Native      types.Bool   `tfsdk:"dot1q_native"`
+	PPPoE       types.String `tfsdk:"pppoe_group"`
+	MTU         types.Int64  `tfsdk:"mtu"`
 }
 
 // NewInterfaceResource returns the ios_interface resource.
@@ -104,6 +108,25 @@ func (r *interfaceResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Description: "The address the H.323 gateway sends from (`h323-gateway voip bind srcaddr`), or `none`. Defaults to `none`, which removes the line.",
 				Default:     stringdefault.StaticString(client.NoAddress),
 				Validators:  []validator.String{stringFunc{desc: "must be an IPv4 address or none", check: validateH323Source}},
+			},
+			"dot1q_vlan": schema.Int64Attribute{
+				Optional:    true,
+				Description: "The VLAN of a subinterface (`encapsulation dot1Q`). Omit it for none.",
+				Validators:  []validator.Int64{between{1, 4094}},
+			},
+			"dot1q_native": schema.BoolAttribute{
+				Optional: true, Computed: true, Default: booldefault.StaticBool(false),
+				Description: "Whether the VLAN of `dot1q_vlan` is the untagged one (`native`). Defaults to false.",
+			},
+			"pppoe_group": schema.StringAttribute{
+				Optional:    true,
+				Description: "The `ios_bba_group_pppoe` that answers PPPoE callers here (`pppoe enable group`). Omit it for none.",
+				Validators:  []validator.String{stringFunc{desc: "must be one word", check: validateWord}},
+			},
+			"mtu": schema.Int64Attribute{
+				Optional:    true,
+				Description: "The largest packet, in bytes (`mtu`). Omit it for the default of the kind of interface.",
+				Validators:  []validator.Int64{between{64, 18000}},
 			},
 			"portfast": schema.BoolAttribute{
 				Optional: true,
@@ -254,6 +277,10 @@ func interfaceState(i client.Interface) interfaceModel {
 		NAT:         types.StringValue(i.NAT),
 		H323Source:  types.StringValue(i.H323Source),
 		Portfast:    types.BoolValue(i.Portfast),
+		Dot1Q:       numberOrNull(strings.TrimSuffix(i.Dot1Q, " native")),
+		Native:      types.BoolValue(strings.HasSuffix(i.Dot1Q, " native")),
+		PPPoE:       stringOrNull(i.PPPoEGroup),
+		MTU:         numberOrNull(i.MTU),
 	}
 }
 
@@ -276,6 +303,11 @@ func (r *interfaceResource) write(ctx context.Context, plan tfsdkGetter, state t
 		H323Source:  m.H323Source.ValueString(),
 		Portfast:    boolOrNil(m.Portfast),
 	}
+	dot1q, pppoe, mtu := numberText(m.Dot1Q), m.PPPoE.ValueString(), numberText(m.MTU)
+	if m.Native.ValueBool() && dot1q != "" {
+		dot1q += " native"
+	}
+	desired.Dot1Q, desired.PPPoEGroup, desired.MTU = &dot1q, &pppoe, &mtu
 	if !m.Shutdown.IsNull() && !m.Shutdown.IsUnknown() {
 		desired.Shutdown = m.Shutdown.ValueBoolPointer()
 	}

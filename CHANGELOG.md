@@ -70,3 +70,14 @@
 - New `ios_dial_peer_cor_custom` and `ios_dial_peer_cor_list`.
 - `ios_line` takes async lines, such as `4/0 4/23`.
 - `incoming_voice` of `ios_isdn_interface` can be `none`, for no such line.
+- PPP and dial-up: new `ios_ppp_interface`, `ios_ip_local_pool`,
+  `ios_bba_group_pppoe`, `ios_aaa_attribute_list` and
+  `ios_dial_peer_data`.
+- `ios_aaa` has `authentication_ppp` and `authorization_network`;
+  `ios_user` has `aaa_attribute_list`; `ios_isdn_interface` has
+  `ip_unnumbered`, `t310_timeout` and `integrate_calltype_all`;
+  `ios_interface` has `dot1q_vlan`, `dot1q_native`, `pppoe_group` and
+  `mtu`; `ios_line` has `autoselect_ppp`, `autoselect_during_login`,
+  `modem` and `login_timeout_response`.
+- **Changed:** those new settings are removed from the router when left
+  out. Add the ones `terraform plan` shows before applying.

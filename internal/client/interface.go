@@ -55,7 +55,13 @@ type Interface struct {
 	Portfast bool
 	// Duplex and Speed are "" for an interface that has none.
 	Duplex, Speed string
+	// Dot1Q is the VLAN of "encapsulation dot1Q" of a subinterface,
+	// PPPoEGroup the group of "pppoe enable group" and MTU "mtu"; "" for
+	// none.
+	Dot1Q, PPPoEGroup, MTU string
 }
+
+const nativeVLAN = "native"
 
 // InterfaceSettings are what an interface should have. A description of
 // "" is none; any other "" or nil leaves the setting as it is.
@@ -67,6 +73,8 @@ type InterfaceSettings struct {
 	NAT           string
 	H323Source    string
 	Portfast      *bool
+	// Dot1Q, PPPoEGroup and MTU: nil leaves the setting, "" removes it.
+	Dot1Q, PPPoEGroup, MTU *string
 }
 
 // The sides of "ip nat", and NoNAT for an interface on neither.
@@ -131,6 +139,26 @@ func RunningInterface(cfg Lines, name string) (*Interface, error) {
 			if *s.value = l.After(1); *s.value == "" {
 				return nil, halfRead(l.Text)
 			}
+		}
+	}
+	for _, s := range []struct {
+		keyword string
+		value   *string
+	}{{"encapsulation dot1Q", &i.Dot1Q}, {"pppoe enable group", &i.PPPoEGroup}, {"mtu", &i.MTU}} {
+		l, err := block.Children.One(s.keyword)
+		if err != nil {
+			return nil, err
+		}
+		if l != nil {
+			f, n := l.Fields(), len(strings.Fields(s.keyword))
+			if len(f) == n+2 && s.value == &i.Dot1Q && f[n+1] == nativeVLAN {
+				*s.value = f[n] + " " + nativeVLAN
+				continue
+			}
+			if len(f) != n+1 {
+				return nil, halfRead(l.Text)
+			}
+			*s.value = f[n]
 		}
 	}
 	shutdown, err := block.Children.One("shutdown")
@@ -236,6 +264,20 @@ func BuildInterfaceConfig(current Interface, desired InterfaceSettings) (string,
 	default:
 		lines = append(lines, "description "+desired.Description)
 	}
+	// The encapsulation is set before what needs it, and removed after.
+	set := func(keyword, from string, to *string) {
+		switch {
+		case to == nil || *to == from:
+		case *to == "":
+			lines = append(lines, "no "+keyword)
+		default:
+			lines = append(lines, keyword+" "+*to)
+		}
+	}
+	if desired.Dot1Q != nil && *desired.Dot1Q != "" {
+		set("encapsulation dot1Q", current.Dot1Q, desired.Dot1Q)
+	}
+	set("mtu", current.MTU, desired.MTU)
 	if desired.Address != "" && desired.Address != current.Address {
 		switch desired.Address {
 		case NoAddress:
@@ -295,6 +337,10 @@ func BuildInterfaceConfig(current Interface, desired InterfaceSettings) (string,
 			lines = append(lines, "no spanning-tree portfast")
 		}
 	}
+	set("pppoe enable group", current.PPPoEGroup, desired.PPPoEGroup)
+	if desired.Dot1Q != nil && *desired.Dot1Q == "" {
+		set("encapsulation dot1Q", current.Dot1Q, desired.Dot1Q)
+	}
 	if desired.Shutdown != nil && *desired.Shutdown != current.Shutdown {
 		if *desired.Shutdown {
 			lines = append(lines, "shutdown")
@@ -342,7 +388,8 @@ func InterfaceLease(output, name string) (netip.Addr, error) {
 func ClearedInterface(current Interface) InterfaceSettings {
 	down := true
 	off := false
-	s := InterfaceSettings{Address: NoAddress, Shutdown: &down, NAT: NoNAT, H323Source: NoAddress, Portfast: &off}
+	none := ""
+	s := InterfaceSettings{Address: NoAddress, Shutdown: &down, NAT: NoNAT, H323Source: NoAddress, Portfast: &off, Dot1Q: &none, PPPoEGroup: &none, MTU: &none}
 	if current.Duplex != "" {
 		s.Duplex = autoNegotiate
 	}

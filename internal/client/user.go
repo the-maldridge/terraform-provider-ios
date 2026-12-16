@@ -42,6 +42,8 @@ type User struct {
 	// HasPassword is set for an account with a "password", which IOS
 	// stores readably or in type 7, as good as readable.
 	HasPassword bool
+	// AttributeList is the "aaa attribute list" of the user, or "".
+	AttributeList string
 }
 
 // UserSettings are what a user should have. A nil privilege and a "" hash
@@ -49,6 +51,8 @@ type User struct {
 type UserSettings struct {
 	Privilege  *int
 	SecretHash string
+	// AttributeList: nil leaves it as it is.
+	AttributeList *string
 }
 
 // RunningUser returns the user called name, or nil when there is none.
@@ -63,8 +67,8 @@ func RunningUser(cfg Lines, name string) (*User, error) {
 	u := &User{Name: name, Privilege: DefaultUserPrivilege}
 	for _, l := range lines {
 		f := l.Fields()[2:]
-		// Not managed, and left as it is.
 		if len(f) == 4 && slices.Equal(f[:3], []string{"aaa", "attribute", "list"}) {
+			u.AttributeList = f[3]
 			continue
 		}
 		if err := u.parse(f); err != nil {
@@ -116,7 +120,11 @@ func BuildUserConfig(name string, current *User, desired UserSettings) (string, 
 		if desired.Privilege != nil {
 			privilege = *desired.Privilege
 		}
-		return fmt.Sprintf("username %s privilege %d secret %s %s", name, privilege, SecretHashType(desired.SecretHash), desired.SecretHash), nil
+		out := fmt.Sprintf("username %s privilege %d secret %s %s", name, privilege, SecretHashType(desired.SecretHash), desired.SecretHash)
+		if desired.AttributeList != nil && *desired.AttributeList != "" {
+			out += "\nusername " + name + " aaa attribute list " + *desired.AttributeList
+		}
+		return out, nil
 	}
 	var lines []string
 	if desired.SecretHash != "" && desired.SecretHash != current.SecretHash {
@@ -127,6 +135,14 @@ func BuildUserConfig(name string, current *User, desired UserSettings) (string, 
 	}
 	if desired.Privilege != nil && *desired.Privilege != current.Privilege {
 		lines = append(lines, fmt.Sprintf("username %s privilege %d", name, *desired.Privilege))
+	}
+	if a := desired.AttributeList; a != nil && *a != current.AttributeList {
+		if *a == "" {
+			// VERIFY: IOS is known to take "no username NAME ..." for the
+			// removal of the whole user.
+			return "", fmt.Errorf("ios: user %s has the attribute list %s, which is not removed here, since IOS may remove the whole user with it: set aaa_attribute_list, or remove it on the router", name, current.AttributeList)
+		}
+		lines = append(lines, "username "+name+" aaa attribute list "+*a)
 	}
 	return strings.Join(lines, "\n"), nil
 }

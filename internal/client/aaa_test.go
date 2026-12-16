@@ -14,7 +14,7 @@ func lists(kv ...string) map[string][]string {
 }
 
 func TestRunningAAA(t *testing.T) {
-	cme00 := AAA{NewModel: true, Login: lists("console", "local"), Exec: lists("default", "local", "default", "none"), Console: true}
+	cme00 := AAA{NewModel: true, Login: lists("console", "local"), Exec: lists("default", "local", "default", "none"), PPP: lists(), Network: lists(), Console: true}
 	if got, err := RunningAAA(cme00Config(t)); err != nil || !reflect.DeepEqual(got, cme00) {
 		t.Errorf("cme00: %+v, %v", got, err)
 	}
@@ -22,7 +22,7 @@ func TestRunningAAA(t *testing.T) {
 		t.Errorf("off: %+v, %v", got, err)
 	}
 	got, err := RunningAAA(parse(t, "aaa new-model\naaa authentication login default group tacacs+ group lab local enable\naaa authentication ppp x local\naaa authorization exec ops if-authenticated \naaa authorization commands 15 default local\naaa accounting exec default none\n"))
-	want := AAA{NewModel: true, Login: lists("default", "group tacacs+", "default", "group lab", "default", "local", "default", "enable"), Exec: lists("ops", "if-authenticated")}
+	want := AAA{NewModel: true, Login: lists("default", "group tacacs+", "default", "group lab", "default", "local", "default", "enable"), Exec: lists("ops", "if-authenticated"), PPP: lists("x", "local"), Network: lists()}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("groups: %+v, %v", got, err)
 	}

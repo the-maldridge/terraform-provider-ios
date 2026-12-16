@@ -137,6 +137,16 @@ removes only the service for incoming calls; what IOS shows after
 `no ring frequency`; which voice settings are on by default per port
 type, `battery-reversal` above all.
 
+### PPP and dial-up
+
+Read from a 15.1 config; writing them is untested. VERIFY: whether
+`no username NAME aaa attribute list L` removes only the list or the
+whole user (the provider refuses to send it); that IOS takes
+`ip unnumbered` and `encapsulation ppp` on a D channel while its
+controller's voice port is there, and in what order it wants them with
+`isdn integrate calltype all`; that `no encapsulation ppp` returns a D
+channel to HDLC.
+
 ### Lockout risk
 
 | Config | Resource | Notes |

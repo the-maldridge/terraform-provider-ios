@@ -34,6 +34,13 @@ type TTYLine struct {
 	// Speed is 0 for a virtual terminal.
 	Speed       int
 	Synchronous bool
+	// AutoselectPPP and AutoselectLogin are "autoselect ppp" and
+	// "autoselect during-login": a caller's PPP is recognised.
+	AutoselectPPP, AutoselectLogin bool
+	// Modem is "modem InOut" and the like; LoginTimeout the seconds of
+	// "timeout login response", 0 without the line.
+	Modem        string
+	LoginTimeout int
 }
 
 // TTYSettings are what a line should have; "" or nil leaves the setting
@@ -48,6 +55,10 @@ type TTYSettings struct {
 	NoInput     bool
 	Speed       *int
 	Synchronous *bool
+	// The rest: nil leaves the setting; "" and 0 remove the line.
+	AutoselectPPP, AutoselectLogin *bool
+	Modem                          *string
+	LoginTimeout                   *int
 }
 
 // IsVTY and IsConsole tell the kinds of line apart.
@@ -138,6 +149,18 @@ func ttyLine(b *Line) (TTYLine, error) {
 	if v := values(0, 0, "logging synchronous"); err == nil && v != nil {
 		l.Synchronous = true
 	}
+	if v := values(0, 0, "autoselect ppp"); err == nil && v != nil {
+		l.AutoselectPPP = true
+	}
+	if v := values(0, 0, "autoselect during-login"); err == nil && v != nil {
+		l.AutoselectLogin = true
+	}
+	if v := values(1, 8, "modem"); err == nil && v != nil {
+		l.Modem = strings.Join(v, " ")
+	}
+	if v := values(1, 1, "timeout login response"); err == nil && v != nil {
+		l.LoginTimeout = number(v[0])
+	}
 	return l, err
 }
 
@@ -181,6 +204,18 @@ func (l TTYLine) With(s TTYSettings) TTYLine {
 	if s.Synchronous != nil {
 		l.Synchronous = *s.Synchronous
 	}
+	if s.AutoselectPPP != nil {
+		l.AutoselectPPP = *s.AutoselectPPP
+	}
+	if s.AutoselectLogin != nil {
+		l.AutoselectLogin = *s.AutoselectLogin
+	}
+	if s.Modem != nil {
+		l.Modem = *s.Modem
+	}
+	if s.LoginTimeout != nil {
+		l.LoginTimeout = *s.LoginTimeout
+	}
 	return l
 }
 
@@ -218,6 +253,26 @@ func BuildTTYLineConfig(current TTYLine, desired TTYSettings) string {
 			lines = append(lines, "no logging synchronous")
 		}
 	}
+	flag := func(line string, from, to bool) {
+		if from != to {
+			if !to {
+				line = "no " + line
+			}
+			lines = append(lines, line)
+		}
+	}
+	if want.Modem != current.Modem {
+		if want.Modem == "" {
+			lines = append(lines, "no modem "+current.Modem)
+		} else {
+			lines = append(lines, "modem "+want.Modem)
+		}
+	}
+	if want.LoginTimeout != current.LoginTimeout {
+		lines = append(lines, orNo(want.LoginTimeout == 0, "timeout login response", strconv.Itoa(want.LoginTimeout)))
+	}
+	flag("autoselect during-login", current.AutoselectLogin, want.AutoselectLogin)
+	flag("autoselect ppp", current.AutoselectPPP, want.AutoselectPPP)
 	if len(lines) == 0 {
 		return ""
 	}
@@ -240,6 +295,10 @@ func BuildTTYLineDelete(current TTYLine) string {
 		{current.Input != nil, "transport input"},
 		{!current.IsVTY() && current.Speed != DefaultBaud, "speed"},
 		{current.Synchronous, "logging synchronous"},
+		{current.Modem != "", "modem " + current.Modem},
+		{current.LoginTimeout != 0, "timeout login response"},
+		{current.AutoselectLogin, "autoselect during-login"},
+		{current.AutoselectPPP, "autoselect ppp"},
 	} {
 		if s.set {
 			lines = append(lines, "no "+s.command)

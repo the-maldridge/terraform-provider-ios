@@ -45,9 +45,13 @@ resource "ios_line" "terminals" {
 ### Optional
 
 - `authorization_exec` (String) The list that decides the privilege of who logs in (`authorization exec`). `default` is the list of lines that name none. Any other must exist in `authorization_exec` of `ios_aaa`: refer to that resource with `depends_on`.
+- `autoselect_during_login` (Boolean) Whether that happens while the login prompt is shown (`autoselect during-login`). Defaults to false.
+- `autoselect_ppp` (Boolean) Whether a caller that speaks PPP is recognised (`autoselect ppp`). Defaults to false.
 - `exec_timeout` (Number) After how many seconds without input a session ends (`exec-timeout`): at least 60, or 0 for never. The router's own default is 600.
 - `logging_synchronous` (Boolean) Whether the prompt and what has been typed are shown again after a log message (`logging synchronous`). The provider does not need it.
 - `login_authentication` (String) The list that decides who may log in (`login authentication`). `default` is the list of lines that name none. Any other must exist in `authentication_login` of `ios_aaa`: refer to that resource with `depends_on`.
+- `login_timeout_response` (Number) How many seconds a login may take to answer (`timeout login response`). Omit it for the router's default.
+- `modem` (String) How a modem line is used, as the config shows it after `modem`, such as `InOut` or `Dialin`. Omit it for none.
 - `privilege_level` (Number) The privilege of who logs in, from 0 to 15, unless the `authorization_exec` list says otherwise (`privilege level`). **With 15, everyone who gets in on the line can do everything.**
 - `speed` (Number) The speed of the console or auxiliary port in bit/s, such as 9600. Not for virtual terminals. Over the console it cannot be changed, as the session would end; over SSH, remember to change the `serial_baud` of providers that use the console.
 - `transport_input` (Set of String) The protocols that may connect (`transport input`): `ssh`, `telnet`, or `all` or `none` on its own. Not for the console. Omit it to remove the line: what the router then does depends on the release.

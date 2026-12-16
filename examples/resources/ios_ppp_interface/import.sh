@@ -1,0 +1,1 @@
+terraform import ios_ppp_interface.template Virtual-Template1
