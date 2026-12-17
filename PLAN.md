@@ -217,8 +217,10 @@ Recorded on a 3825, IOS 15.0(1)M4, over SSH: the listing; generating (no
 question, `[OK]` within seconds for 1024 and 2048 bits); generating over a
 key of the same name, which replaces it without asking; the zeroize
 question; and that the SSH session and new logins were unaffected by a
-second key being made and removed. VERIFY: the "replace them? [yes/no]:"
-question other releases are documented to ask; a session that survives
+second key being made and removed. A 3845 on 15.1(4)M12a and a 2921 on
+15.7(3)M8 do the same (their zeroize question says "named" once). VERIFY:
+the "replace them? [yes/no]:" question other releases are documented to
+ask; a session that survives
 zeroizing the only key; the console; and `ip ssh rsa keypair-name`.
 
 ### Lockout risk
