@@ -28,7 +28,7 @@ debug:
 	go run . -debug
 
 local:
-	goreleaser local --clean
+	goreleaser release --snapshot --clean --skip=sign,publish
 
 release:
 	goreleaser release --clean

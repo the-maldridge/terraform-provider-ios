@@ -21,6 +21,9 @@ jobs:
           go-version-file: 'go.mod'
           cache: true
 
+      - name: Test
+        run: make vet test
+
       - name: Import GPG key
         uses: crazy-max/ghaction-import-gpg@v7.0.0
         id: import_gpg

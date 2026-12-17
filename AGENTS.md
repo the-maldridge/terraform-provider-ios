@@ -201,6 +201,10 @@ Recorded from cme00 (2811, 15.1(4)M12a) unless PLAN.md says VERIFY.
 - Branch: `master`. History is a straight line. Never make a merge
   commit; only fast-forward (`git merge --ff-only`). The repo is
   configured with `merge.ff = only` and `pull.ff = only`.
+- Commit each finished piece without asking: short imperative subject,
+  with the changelog, docs and example in the same commit. That covers
+  local commits and fast-forwarding `master`, not pushing, tagging or
+  releasing.
 - Work on a feature branch per scoped segment (see `PLAN.md`), rebase
   onto `master` if it moved, then fast-forward `master`.
 - **Never commit the owner's real router config.** Keep it untracked and
