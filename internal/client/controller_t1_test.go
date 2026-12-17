@@ -65,7 +65,7 @@ func TestRunningControllerT1Forms(t *testing.T) {
 			}
 			continue
 		}
-		if err != nil || !reflect.DeepEqual(got, &ControllerT1{Controller: "1/0", CableLength: "long 0db", Framing: "sf", LineCode: "ami", ClockSource: "internal", Shutdown: new(bool)}) {
+		if err != nil || !reflect.DeepEqual(got, &ControllerT1{Controller: "1/0", CableLength: "long 0db", Framing: "sf", LineCode: "ami", ClockSource: "internal", ChannelGroups: map[int]string{0: "1"}, Shutdown: new(bool)}) {
 			t.Errorf("%q: got %+v, %v", block, got, err)
 		}
 	}
@@ -226,4 +226,34 @@ func TestControllerT1ClearCableLength(t *testing.T) {
 	cfg := syntheticConfig(t, "controller T1 1/0\n cablelength short 110\n")
 	got, err := BuildControllerT1Clear(cfg, "1/0")
 	check(t, "clear", got, err, "controller T1 1/0\nno cablelength", "")
+}
+
+// SYNTHETIC: the groups are made up.
+func TestControllerT1ChannelGroups(t *testing.T) {
+	cfg := parse(t, "controller T1 0/0/1\n cablelength short 110\n channel-group 1 timeslots 1-17\n pri-group timeslots 18-24\n!\n")
+	c, err := RunningControllerT1(cfg, "0/0/1")
+	if err != nil || len(c.ChannelGroups) != 1 || c.ChannelGroups[1] != "1-17" || c.PRITimeslots != "18-24" {
+		t.Fatalf("got %+v, %v", c, err)
+	}
+	for _, tc := range []struct {
+		groups map[int]string
+		want   string
+	}{
+		{map[int]string{1: "1-17"}, ""},
+		{map[int]string{1: "1-4"}, "controller T1 0/0/1\nno channel-group 1\nchannel-group 1 timeslots 1-4"},
+		{map[int]string{2: "1-17"}, "controller T1 0/0/1\nno channel-group 1\nchannel-group 2 timeslots 1-17"},
+		{nil, "controller T1 0/0/1\nno channel-group 1"},
+	} {
+		desired := *c
+		desired.ChannelGroups = tc.groups
+		got, err := BuildControllerT1Config(cfg, desired)
+		if err != nil || got != tc.want {
+			t.Errorf("%v: %q, %v, want %q", tc.groups, got, err, tc.want)
+		}
+	}
+	for _, line := range []string{"channel-group 1 timeslots 1-24 speed 56", "channel-group 1", "channel-group x timeslots 1", "channel-gr"} {
+		if _, err := RunningControllerT1(parse(t, "controller T1 0/0/1\n "+line+"\n!\n"), "0/0/1"); err == nil {
+			t.Errorf("%q: no error", line)
+		}
+	}
 }

@@ -63,6 +63,7 @@ func (r *interfaceResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 		Description: "Manages the settings of an interface of the router. " +
 			"A loopback that is not there is created, and destroying the resource removes a loopback, with every setting it has. " +
 			"Other interfaces must already be there: this does not create VLAN interfaces or subinterfaces. " +
+			"The serial interface of a channel group, such as `Serial0/0/1:1`, is made by `channel_groups` of an `ios_controller_t1`. " +
 			"Creating this resource takes over such an interface, and destroying it clears the settings below and shuts the interface down. " +
 			"Settings this resource does not have are left as they are.\n\n" +
 			"**The address the provider connects to is protected**: taking it off its interface, changing it or shutting that interface down is an error. Destroying the resource does not check this, and can cut the provider off. " +

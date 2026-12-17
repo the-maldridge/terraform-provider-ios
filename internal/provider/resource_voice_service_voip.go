@@ -125,7 +125,7 @@ func validateTrustedAddress(s string) error {
 var (
 	connectionRe = regexp.MustCompile(`^(h323|sip) to (h323|sip)$`)
 	faxRe        = regexp.MustCompile(`^(none|cisco|pass-through g711[ua]law|t38( [a-z0-9-]+)*)$`)
-	interfaceRe  = regexp.MustCompile(`^[A-Z][A-Za-z-]{2,}\d+(/\d+)*(\.\d+)?$`)
+	interfaceRe  = regexp.MustCompile(`^[A-Z][A-Za-z-]{2,}\d+(/\d+)*(\.\d+)?(:\d+)?$`)
 )
 
 func validateConnection(s string) error {

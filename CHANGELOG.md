@@ -103,3 +103,8 @@
   `voice-card` and every `mgcp` line.
 - `ios_static_route` has `interface`, for a route out of an interface,
   with or without `next_hop`.
+- `ios_controller_t1` has `channel_groups`, and interface names may end
+  in a group number, such as `Serial0/0/1:1`.
+- **Changed:** channel groups are removed from the router when left out,
+  with their serial interfaces. Add the ones `terraform plan` shows
+  before applying.

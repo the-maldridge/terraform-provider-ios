@@ -41,6 +41,9 @@ type ControllerT1 struct {
 	// CEMGroups are the timeslots of each "cem-group", by number. Each
 	// makes a "cem" interface.
 	CEMGroups map[int]string
+	// ChannelGroups are the timeslots of each "channel-group", by number.
+	// Each makes a serial interface, such as "Serial0/0/1:1" for group 1.
+	ChannelGroups map[int]string
 	// Shutdown is always set by RunningControllerT1. In a desired
 	// ControllerT1, nil leaves it as it is.
 	Shutdown *bool
@@ -181,6 +184,26 @@ func RunningControllerT1(cfg Lines, controller string) (*ControllerT1, error) {
 		}
 		c.CEMGroups[n] = ts
 	}
+	channels, err := block.Children.Find("channel-group")
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range channels {
+		// "channel-group 1 timeslots 1-17"
+		f := l.Fields()
+		if len(f) != 4 || f[2] != "timeslots" {
+			return nil, fmt.Errorf("ios: controller T1 %s has %q, which this provider does not support", controller, l.Text)
+		}
+		n, err := strconv.Atoi(f[1])
+		ts, err2 := Timeslots(f[3])
+		if _, again := c.ChannelGroups[n]; err != nil || err2 != nil || again {
+			return nil, halfRead(l.Text)
+		}
+		if c.ChannelGroups == nil {
+			c.ChannelGroups = map[int]string{}
+		}
+		c.ChannelGroups[n] = ts
+	}
 	shutdown, err := block.Children.One("shutdown")
 	if err != nil {
 		return nil, err
@@ -315,6 +338,18 @@ func BuildControllerT1Config(cfg Lines, desired ControllerT1) (string, error) {
 	for _, n := range slices.Sorted(maps.Keys(current.CEMGroups)) {
 		if to := desired.CEMGroups[n]; to != current.CEMGroups[n] {
 			lines = append(lines, fmt.Sprintf("no cem-group %d", n))
+		}
+	}
+	// Its serial interface goes with a channel-group, and every setting
+	// of that.
+	for _, n := range slices.Sorted(maps.Keys(current.ChannelGroups)) {
+		if to := desired.ChannelGroups[n]; to != current.ChannelGroups[n] {
+			lines = append(lines, fmt.Sprintf("no channel-group %d", n))
+		}
+	}
+	for _, n := range slices.Sorted(maps.Keys(desired.ChannelGroups)) {
+		if to := desired.ChannelGroups[n]; to != current.ChannelGroups[n] {
+			add = append(add, fmt.Sprintf("channel-group %d timeslots %s", n, to))
 		}
 	}
 	for _, n := range slices.Sorted(maps.Keys(desired.CEMGroups)) {

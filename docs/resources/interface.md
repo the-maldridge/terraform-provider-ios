@@ -3,13 +3,13 @@
 page_title: "ios_interface Resource - terraform-provider-ios"
 subcategory: ""
 description: |-
-  Manages the settings of an interface of the router. A loopback that is not there is created, and destroying the resource removes a loopback, with every setting it has. Other interfaces must already be there: this does not create VLAN interfaces or subinterfaces. Creating this resource takes over such an interface, and destroying it clears the settings below and shuts the interface down. Settings this resource does not have are left as they are.
+  Manages the settings of an interface of the router. A loopback that is not there is created, and destroying the resource removes a loopback, with every setting it has. Other interfaces must already be there: this does not create VLAN interfaces or subinterfaces. The serial interface of a channel group, such as Serial0/0/1:1, is made by channel_groups of an ios_controller_t1. Creating this resource takes over such an interface, and destroying it clears the settings below and shuts the interface down. Settings this resource does not have are left as they are.
   The address the provider connects to is protected: taking it off its interface, changing it or shutting that interface down is an error. Destroying the resource does not check this, and can cut the provider off. The same goes for an unnumbered interface that uses that address. Use terraform state rm to stop managing that interface. The provider cannot tell when it reaches the router through another interface than the one with that address.
 ---
 
 # ios_interface (Resource)
 
-Manages the settings of an interface of the router. A loopback that is not there is created, and destroying the resource removes a loopback, with every setting it has. Other interfaces must already be there: this does not create VLAN interfaces or subinterfaces. Creating this resource takes over such an interface, and destroying it clears the settings below and shuts the interface down. Settings this resource does not have are left as they are.
+Manages the settings of an interface of the router. A loopback that is not there is created, and destroying the resource removes a loopback, with every setting it has. Other interfaces must already be there: this does not create VLAN interfaces or subinterfaces. The serial interface of a channel group, such as `Serial0/0/1:1`, is made by `channel_groups` of an `ios_controller_t1`. Creating this resource takes over such an interface, and destroying it clears the settings below and shuts the interface down. Settings this resource does not have are left as they are.
 
 **The address the provider connects to is protected**: taking it off its interface, changing it or shutting that interface down is an error. Destroying the resource does not check this, and can cut the provider off. The same goes for an unnumbered interface that uses that address. Use `terraform state rm` to stop managing that interface. The provider cannot tell when it reaches the router *through* another interface than the one with that address.
 

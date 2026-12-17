@@ -291,3 +291,22 @@ func withoutCableLength(cfg string) string {
 	}
 	return head + "controller T1 0/0/1" + strings.Replace(tail, " cablelength short 110\n", "", 1)
 }
+
+// The config here is SYNTHETIC.
+func TestChannelGroupResources(t *testing.T) {
+	const config = "!\ncontroller T1 0/0/1\n cablelength short 110\n channel-group 1 timeslots 1-17\n!\n" +
+		"interface Serial0/0/1:1\n description lab\n no ip address\n encapsulation ppp\n!\nend\n"
+	f := &fakeRouter{shows: map[string]string{"show running-config": config}}
+	ts := newTestServer(t, f)
+	wantAttrs(t, "interface", ts.read("ios_interface", "Serial0/0/1:1"), map[string]any{"interface": "Serial0/0/1:1", "description": "lab", "duplex": nil})
+	wantAttrs(t, "ppp", ts.read("ios_ppp_interface", "Serial0/0/1:1"), map[string]any{"encapsulation_ppp": true})
+	attrs := map[string]any{"controller": "0/0/1", "cablelength": "short 110",
+		"channel_groups": map[string]tftypes.Value{"1": tftypes.NewValue(tftypes.String, "1-17")}}
+	state := ts.apply("ios_controller_t1", nil, attrs)
+	wantSent(t, f)
+	f.onConfig = func(string) {
+		f.shows["show running-config"] = "!\ncontroller T1 0/0/1\n!\nend\n"
+	}
+	ts.apply("ios_controller_t1", state, nil)
+	wantSent(t, f, "controller T1 0/0/1\nno cablelength\nno channel-group 1")
+}

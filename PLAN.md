@@ -188,6 +188,12 @@ VERIFY on hardware:
 VERIFY on hardware that giving a route again with another distance or
 name replaces its line, as it does for one with only a next hop.
 
+### Channel groups
+
+VERIFY on hardware that `no channel-group` needs nothing done to its
+serial interface first, and that the interface of a new group is there
+as soon as the group is, and is up.
+
 ### Lockout risk
 
 | Config | Resource | Notes |

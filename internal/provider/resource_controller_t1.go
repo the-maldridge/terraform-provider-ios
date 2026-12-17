@@ -44,6 +44,7 @@ type controllerT1Model struct {
 
 	DS0Groups map[string]ds0GroupModel `tfsdk:"ds0_groups"`
 	CEMGroups map[string]types.String  `tfsdk:"cem_groups"`
+	Channels  map[string]types.String  `tfsdk:"channel_groups"`
 	Shutdown  types.Bool               `tfsdk:"shutdown"`
 }
 
@@ -117,6 +118,16 @@ func (r *controllerT1Resource) Schema(_ context.Context, _ resource.SchemaReques
 				Default:     mapdefault.StaticValue(types.MapValueMust(types.StringType, map[string]attr.Value{})),
 				Description: "The timeslots of each circuit emulation group (`cem-group`), by its number from 0 to 23, such as `{ \"0\" = \"1-24\" }`. " +
 					"Each makes a `cem` interface, which `ios_cem_interface` sets up and which must have no `xconnect` when its group goes. Omit it for none.",
+				Validators: []validator.Map{ds0Keys{}, cemSlots{}},
+			},
+			"channel_groups": schema.MapAttribute{
+				Optional:    true,
+				Computed:    true,
+				ElementType: types.StringType,
+				Default:     mapdefault.StaticValue(types.MapValueMust(types.StringType, map[string]attr.Value{})),
+				Description: "The timeslots of each channel group (`channel-group`), by its number from 0 to 23, such as `{ \"1\" = \"1-17\" }`. " +
+					"Each makes a serial interface, named after the controller and the number, such as `Serial0/0/1:1`, which `ios_interface` and `ios_ppp_interface` set up. " +
+					"**Removing or changing a group removes its interface with its settings.** A group with options, such as `speed 56`, is an error. Omit it for none.",
 				Validators: []validator.Map{ds0Keys{}, cemSlots{}},
 			},
 			"ds0_groups": schema.MapNestedAttribute{
@@ -268,7 +279,7 @@ func (v ds0Keys) MarkdownDescription(ctx context.Context) string { return v.Desc
 func (ds0Keys) ValidateMap(_ context.Context, req validator.MapRequest, resp *validator.MapResponse) {
 	for k := range req.ConfigValue.Elements() {
 		if n, err := strconv.Atoi(k); err != nil || n < 0 || n > 23 || strconv.Itoa(n) != k {
-			resp.Diagnostics.AddAttributeError(req.Path, "Invalid DS0 group number", fmt.Sprintf("%q must be a number from 0 to 23", k))
+			resp.Diagnostics.AddAttributeError(req.Path, "Invalid group number", fmt.Sprintf("%q must be a number from 0 to 23", k))
 		}
 	}
 }
@@ -278,6 +289,10 @@ func controllerT1State(c client.ControllerT1) controllerT1Model {
 	for n, ts := range c.CEMGroups {
 		cems[strconv.Itoa(n)] = types.StringValue(ts)
 	}
+	channels := map[string]types.String{}
+	for n, ts := range c.ChannelGroups {
+		channels[strconv.Itoa(n)] = types.StringValue(ts)
+	}
 	groups := map[string]ds0GroupModel{}
 	for n, g := range c.DS0Groups {
 		groups[strconv.Itoa(n)] = ds0GroupModel{Timeslots: types.StringValue(g.Timeslots), Type: types.StringValue(g.Type)}
@@ -285,6 +300,7 @@ func controllerT1State(c client.ControllerT1) controllerT1Model {
 	return controllerT1Model{
 		DS0Groups:    groups,
 		CEMGroups:    cems,
+		Channels:     channels,
 		Shutdown:     types.BoolPointerValue(c.Shutdown),
 		ID:           types.StringValue(c.Controller),
 		Controller:   types.StringValue(c.Controller),
@@ -322,6 +338,15 @@ func (r *controllerT1Resource) write(ctx context.Context, plan tfsdkGetter, stat
 			return diags
 		}
 		desired.CEMGroups[n] = ts.ValueString()
+	}
+	desired.ChannelGroups = map[int]string{}
+	for k, ts := range m.Channels {
+		n, err := strconv.Atoi(k)
+		if err != nil {
+			diags.AddError("Invalid channel group number", err.Error())
+			return diags
+		}
+		desired.ChannelGroups[n] = ts.ValueString()
 	}
 	for k, g := range m.DS0Groups {
 		// ds0Keys has checked that it is a number.
