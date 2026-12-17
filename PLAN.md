@@ -183,6 +183,11 @@ VERIFY on hardware:
   of them comes back as a default of its own. A voice card's codec
   complexity may only change with its voice ports shut down or gone.
 
+### Static routes by interface
+
+VERIFY on hardware that giving a route again with another distance or
+name replaces its line, as it does for one with only a next hop.
+
 ### Lockout risk
 
 | Config | Resource | Notes |

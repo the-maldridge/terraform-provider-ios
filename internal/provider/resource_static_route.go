@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/netip"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -30,6 +31,7 @@ type staticRouteResource struct {
 type staticRouteModel struct {
 	ID       types.String `tfsdk:"id"`
 	Prefix   types.String `tfsdk:"prefix"`
+	Via      types.String `tfsdk:"interface"`
 	NextHop  types.String `tfsdk:"next_hop"`
 	Distance types.Int64  `tfsdk:"distance"`
 	Name     types.String `tfsdk:"name"`
@@ -46,14 +48,14 @@ func (r *staticRouteResource) Metadata(_ context.Context, req resource.MetadataR
 
 func (r *staticRouteResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages a static IPv4 route to a next hop (`ip route`). " +
+		Description: "Manages a static IPv4 route to a next hop, out of an interface, or both (`ip route`). " +
 			"Creating one that already exists adopts it and changes only what differs. " +
-			"Routes out of an interface and routes of a VRF are not supported. " +
+			"Routes of a VRF are not supported. " +
 			"**Removing the route Terraform itself reaches the router by cuts it off**; the provider cannot tell which one that is.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
-				Description:   "The network and the next hop, separated by a space.",
+				Description:   "The network, the interface if there is one and the next hop if there is one, separated by spaces.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"prefix": schema.StringAttribute{
@@ -62,9 +64,21 @@ func (r *staticRouteResource) Schema(_ context.Context, _ resource.SchemaRequest
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 				Validators:    []validator.String{stringFunc{desc: "must be an IPv4 network", check: validateNetwork}},
 			},
+			"interface": schema.StringAttribute{
+				Optional: true,
+				Description: "The interface the route leaves by, by its full name, such as `Serial0/2/0:1` or `Null0`. " +
+					"Give this, `next_hop` or both. Changing it replaces the route.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				Validators: []validator.String{stringFunc{desc: "must be the full name of an interface", check: func(s string) error {
+					if !client.IsRouteInterface(s) {
+						return fmt.Errorf("%q must be the full name of an interface, such as GigabitEthernet0/0", s)
+					}
+					return nil
+				}}},
+			},
 			"next_hop": schema.StringAttribute{
-				Required:      true,
-				Description:   "The address of the next router. Changing it replaces the route.",
+				Optional:      true,
+				Description:   "The address of the next router. Give this, `interface` or both. Changing it replaces the route.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 				Validators:    []validator.String{stringFunc{desc: "must be an IPv4 address", check: validateIPv4}},
 			},
@@ -100,6 +114,14 @@ func (r *staticRouteResource) Update(ctx context.Context, req resource.UpdateReq
 	resp.Diagnostics.Append(r.write(ctx, req.Plan, &resp.State)...)
 }
 
+func (r *staticRouteResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var m staticRouteModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &m)...)
+	if m.Via.IsNull() && m.NextHop.IsNull() {
+		resp.Diagnostics.AddAttributeError(path.Root("next_hop"), "Missing setting", "a route needs an interface, a next_hop or both")
+	}
+}
+
 func validateNetwork(s string) error {
 	p, err := netip.ParsePrefix(s)
 	if err != nil || !p.Addr().Is4() {
@@ -118,7 +140,7 @@ func (r *staticRouteResource) write(ctx context.Context, plan tfsdkGetter, state
 	if diags.HasError() {
 		return diags
 	}
-	desired, err := client.ParseStaticRouteID(m.Prefix.ValueString() + " " + m.NextHop.ValueString())
+	desired, err := client.ParseStaticRouteID(strings.Join([]string{m.Prefix.ValueString(), m.Via.ValueString(), m.NextHop.ValueString()}, " "))
 	if err == nil {
 		desired.Distance, desired.Name = int(m.Distance.ValueInt64()), m.Name.ValueString()
 		err = useRouter(ctx, r.cfg, func(cl *session) error {
@@ -169,9 +191,13 @@ func (r *staticRouteResource) Read(ctx context.Context, req resource.ReadRequest
 	m := staticRouteModel{
 		ID:       types.StringValue(route.ID()),
 		Prefix:   types.StringValue(route.Prefix.String()),
-		NextHop:  types.StringValue(route.NextHop.String()),
+		Via:      stringOrNull(route.Interface),
+		NextHop:  types.StringNull(),
 		Distance: types.Int64Value(int64(route.Distance)),
 		Name:     stringOrNull(route.Name),
+	}
+	if route.NextHop.IsValid() {
+		m.NextHop = types.StringValue(route.NextHop.String())
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }

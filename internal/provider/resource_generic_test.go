@@ -190,6 +190,17 @@ func TestStaticRouteResource(t *testing.T) {
 	wantError(t, "long id", diags, "is not a route")
 }
 
+func TestStaticRouteByInterfaceResource(t *testing.T) {
+	const typ, id = "ios_static_route", "198.51.100.0/24 Serial0/0/0:1"
+	f := cme00Router(t)
+	emulateRoutes(f)
+	ts := newTestServer(t, f)
+	state := ts.apply(typ, nil, map[string]any{"prefix": "198.51.100.0/24", "interface": "Serial0/0/0:1"})
+	wantAttrs(t, "read", ts.read(typ, id), map[string]any{"id": id, "interface": "Serial0/0/0:1", "next_hop": nil, "distance": 1})
+	ts.apply(typ, state, nil)
+	wantSent(t, f, "ip route 198.51.100.0 255.255.255.0 Serial0/0/0:1", "no ip route 198.51.100.0 255.255.255.0 Serial0/0/0:1")
+}
+
 func TestNTPResource(t *testing.T) {
 	const typ = "ios_ntp"
 	f := cme00Router(t)

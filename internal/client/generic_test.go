@@ -57,7 +57,7 @@ func TestStaticRoute(t *testing.T) {
 		_, err := RunningStaticRoute(parse(t, line+"\n"), def)
 		wantErr(t, line, err, "cannot parse")
 	}
-	for _, id := range []string{"", "0.0.0.0/0", "0.0.0.0/0 Null0", "192.0.2.1/24 192.0.2.1", "::/0 2001:db8::1", "0.0.0.0/0 192.0.2.1 5"} {
+	for _, id := range []string{"", "0.0.0.0/0", "0.0.0.0/0 nowhere", "0.0.0.0/0 192.0.2.1 Null0", "192.0.2.1/24 192.0.2.1", "::/0 2001:db8::1", "0.0.0.0/0 192.0.2.1 5"} {
 		_, err := ParseStaticRouteID(id)
 		wantErr(t, id, err, "is not a route")
 	}
@@ -83,6 +83,50 @@ func TestStaticRoute(t *testing.T) {
 	if got, err := BuildStaticRouteDelete(cfg, def); err != nil || got != "" {
 		t.Errorf("delete none: %q, %v", got, err)
 	}
+}
+
+// SYNTHETIC: the routes are made up.
+func TestStaticRouteByInterface(t *testing.T) {
+	cfg := parse(t, "ip route 192.0.2.0 255.255.255.0 Serial0/2/0:1\nip route 198.51.100.0 255.255.255.0 GigabitEthernet0/0.2 192.0.2.1 5 name lab\n"+
+		"ip route 203.0.113.0 255.255.255.0 Null0 250\nip route 0.0.0.0 0.0.0.0 dhcp\nip route 0.0.0.0 0.0.0.0 192.0.2.1\n")
+	for id, want := range map[string]struct {
+		distance int
+		name     string
+		line     string
+	}{
+		"192.0.2.0/24 Serial0/2/0:1":                     {1, "", "ip route 192.0.2.0 255.255.255.0 Serial0/2/0:1"},
+		"198.51.100.0/24 GigabitEthernet0/0.2 192.0.2.1": {5, "lab", "ip route 198.51.100.0 255.255.255.0 GigabitEthernet0/0.2 192.0.2.1 5 name lab"},
+		"203.0.113.0/24 Null0":                           {250, "", "ip route 203.0.113.0 255.255.255.0 Null0 250"},
+		"0.0.0.0/0 192.0.2.1":                            {1, "", "ip route 0.0.0.0 0.0.0.0 192.0.2.1"},
+	} {
+		like, err := ParseStaticRouteID(id)
+		if err != nil || like.ID() != id {
+			t.Fatalf("%s: %q, %v", id, like.ID(), err)
+		}
+		got, err := RunningStaticRoute(cfg, like)
+		if err != nil || got == nil || got.Distance != want.distance || got.Name != want.name {
+			t.Fatalf("%s: %+v, %v", id, got, err)
+		}
+		if line := BuildStaticRouteConfig(nil, *got); line != want.line {
+			t.Errorf("%s: %q, want %q", id, line, want.line)
+		}
+		if out, err := BuildStaticRouteDelete(cfg, like); err != nil || out != "no "+want.line {
+			t.Errorf("%s: delete %q, %v", id, out, err)
+		}
+	}
+	// The interface and the next hop each tell routes apart.
+	for _, id := range []string{"198.51.100.0/24 192.0.2.1", "198.51.100.0/24 GigabitEthernet0/0.2", "192.0.2.0/24 Serial0/2/1:1"} {
+		like, err := ParseStaticRouteID(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := RunningStaticRoute(cfg, like); err != nil || got != nil {
+			t.Errorf("%s: %+v, %v, want none", id, got, err)
+		}
+	}
+	like, _ := ParseStaticRouteID("192.0.2.0/24 Null0")
+	_, err := RunningStaticRoute(parse(t, "ip route 192.0.2.0 255.255.255.0 Null0 permanent\n"), like)
+	wantErr(t, "permanent", err, "more than this provider supports")
 }
 
 func TestNTP(t *testing.T) {

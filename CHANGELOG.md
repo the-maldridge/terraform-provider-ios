@@ -101,3 +101,5 @@
   two are removed from the router when left out.
 - New `ios_voice_card` and `ios_mgcp`, which own every line under a
   `voice-card` and every `mgcp` line.
+- `ios_static_route` has `interface`, for a route out of an interface,
+  with or without `next_hop`.

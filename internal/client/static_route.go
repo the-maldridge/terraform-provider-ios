@@ -3,6 +3,7 @@ package client
 import (
 	"fmt"
 	"net/netip"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -11,22 +12,46 @@ import (
 // none.
 const DefaultRouteDistance = 1
 
-// StaticRoute is an "ip route" to a next hop. The prefix and the next hop
-// together tell one from another.
+// StaticRoute is an "ip route" to a next hop, out of an interface, or
+// both. The prefix, interface and next hop together tell one from
+// another.
 type StaticRoute struct {
 	// Prefix is the network, "0.0.0.0/0", without host bits.
 	Prefix netip.Prefix
-	// NextHop is an address. Routes out of an interface are not read.
+	// Interface is the one the route leaves by, "Serial0/2/0:1"; ""
+	// for none.
+	Interface string
+	// NextHop is an address; the zero Addr for a route that names only
+	// its interface.
 	NextHop  netip.Addr
 	Distance int
 	Name     string
 }
 
-// ID is the prefix and the next hop: "0.0.0.0/0 192.0.2.1".
-func (r StaticRoute) ID() string { return r.Prefix.String() + " " + r.NextHop.String() }
+var routeInterfaceRe = regexp.MustCompile(`^[A-Z][A-Za-z-]{2,}\d+(/\d+)*(\.\d+)?(:\d+)?$`)
+
+// IsRouteInterface reports whether s is the full name of an interface a
+// route can leave by.
+func IsRouteInterface(s string) bool { return routeInterfaceRe.MatchString(s) }
+
+// via is what follows the mask: the interface, the next hop or both.
+func (r StaticRoute) via() string {
+	var via []string
+	if r.Interface != "" {
+		via = append(via, r.Interface)
+	}
+	if r.NextHop.IsValid() {
+		via = append(via, r.NextHop.String())
+	}
+	return strings.Join(via, " ")
+}
+
+// ID is the prefix and where the route goes: "0.0.0.0/0 192.0.2.1",
+// "192.0.2.0/24 Serial0/0/0:1".
+func (r StaticRoute) ID() string { return r.Prefix.String() + " " + r.via() }
 
 func (r StaticRoute) line() string {
-	s := fmt.Sprintf("ip route %s %s %s", r.Prefix.Addr(), netmask(r.Prefix.Bits()), r.NextHop)
+	s := fmt.Sprintf("ip route %s %s %s", r.Prefix.Addr(), netmask(r.Prefix.Bits()), r.via())
 	if r.Distance != DefaultRouteDistance {
 		s += " " + strconv.Itoa(r.Distance)
 	}
@@ -38,18 +63,39 @@ func (r StaticRoute) line() string {
 
 // ParseStaticRouteID reads what ID writes.
 func ParseStaticRouteID(id string) (StaticRoute, error) {
-	if f := strings.Fields(id); len(f) == 2 {
-		p, err := netip.ParsePrefix(f[0])
-		hop, err2 := netip.ParseAddr(f[1])
-		if err == nil && err2 == nil && p.Addr().Is4() && hop.Is4() && p == p.Masked() {
-			return StaticRoute{Prefix: p, NextHop: hop, Distance: DefaultRouteDistance}, nil
-		}
+	bad := fmt.Errorf("ios: id %q is not a route: want a network and then an interface, a next hop or both, such as %q", id, "0.0.0.0/0 192.0.2.1")
+	f := strings.Fields(id)
+	if len(f) < 2 {
+		return StaticRoute{}, bad
 	}
-	return StaticRoute{}, fmt.Errorf("ios: id %q is not a route: want a network and a next hop, such as %q", id, "0.0.0.0/0 192.0.2.1")
+	p, err := netip.ParsePrefix(f[0])
+	if err != nil || !p.Addr().Is4() || p != p.Masked() {
+		return StaticRoute{}, bad
+	}
+	r := StaticRoute{Prefix: p, Distance: DefaultRouteDistance}
+	rest := r.readVia(f[1:])
+	if len(rest) != 0 {
+		return StaticRoute{}, bad
+	}
+	return r, nil
 }
 
-// RunningStaticRoute returns the route with the prefix and next hop of
-// like, or nil when there is none. Options it cannot hold, such as
+// readVia takes the interface and next hop off the front of f, and
+// returns what follows them.
+func (r *StaticRoute) readVia(f []string) []string {
+	if len(f) > 0 && IsRouteInterface(f[0]) {
+		r.Interface, f = f[0], f[1:]
+	}
+	if len(f) > 0 {
+		if hop, err := netip.ParseAddr(f[0]); err == nil && hop.Is4() {
+			r.NextHop, f = hop, f[1:]
+		}
+	}
+	return f
+}
+
+// RunningStaticRoute returns the route with the prefix, interface and
+// next hop of like, or nil when there is none. Options it cannot hold, such as
 // "track 1", are an error.
 func RunningStaticRoute(cfg Lines, like StaticRoute) (*StaticRoute, error) {
 	found, err := cfg.Find("ip route")
@@ -72,15 +118,15 @@ func RunningStaticRoute(cfg Lines, like StaticRoute) (*StaticRoute, error) {
 		if !ok {
 			return nil, halfRead(l.Text)
 		}
-		hop, err := netip.ParseAddr(f[2])
-		if err != nil || p != like.Prefix || hop != like.NextHop {
-			continue // Out of an interface, or another route.
+		route := StaticRoute{Prefix: p, Distance: DefaultRouteDistance}
+		rest := route.readVia(f[2:])
+		if route.via() == "" || p != like.Prefix || route.Interface != like.Interface || route.NextHop != like.NextHop {
+			continue // Another route, or "dhcp".
 		}
 		if out != nil {
 			return nil, fmt.Errorf("ios: running config has two routes %s", like.ID())
 		}
-		out = &StaticRoute{Prefix: p, NextHop: hop, Distance: DefaultRouteDistance}
-		f = f[3:]
+		out, f = &route, rest
 		if len(f) > 0 {
 			if n, err := strconv.Atoi(f[0]); err == nil {
 				out.Distance = n
@@ -113,7 +159,7 @@ func BuildStaticRouteConfig(current *StaticRoute, desired StaticRoute) string {
 }
 
 // BuildStaticRouteDelete returns the configuration that removes the route
-// with the prefix and next hop of like; "" when there is none.
+// with the prefix, interface and next hop of like; "" when there is none.
 func BuildStaticRouteDelete(cfg Lines, like StaticRoute) (string, error) {
 	r, err := RunningStaticRoute(cfg, like)
 	if err != nil || r == nil {

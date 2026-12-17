@@ -10,3 +10,9 @@ resource "ios_static_route" "backup" {
   distance = 10
   name     = "backup"
 }
+
+# Out of an interface, with no next hop.
+resource "ios_static_route" "lab" {
+  prefix    = "198.51.100.0/24"
+  interface = "Serial0/0/0:1"
+}

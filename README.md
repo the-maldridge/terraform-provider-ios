@@ -47,7 +47,7 @@ Resources:
 - `ios_services`: password encryption, source routing and the time in front of messages.
 - `ios_ssh_pubkey`: a user's SSH key, given in OpenSSH format.
 - `ios_spanning_tree_vlan`: the spanning tree priority of a VLAN.
-- `ios_static_route`: a static route.
+- `ios_static_route`: a static route, by next hop, interface or both.
 - `ios_telephony_service`: the settings of CME, the phone system.
 - `ios_tftp_server_file`: a file the router serves over TFTP.
 - `ios_user`: a local user account.
