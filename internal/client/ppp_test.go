@@ -52,6 +52,11 @@ func TestPPPInterface(t *testing.T) {
 	if out := BuildPPPInterfaceConfig(full, bare); out != want {
 		t.Errorf("clear: %q", out)
 	}
+	quiet := bare
+	quiet.NoCDP = true
+	if out := BuildPPPInterfaceConfig(quiet, PPPInterface{Interface: bare.Interface, Encapsulation: true}); out != "interface Serial0/0/0:23\nencapsulation ppp\nno cdp enable" {
+		t.Errorf("cdp: %q", out)
+	}
 	if out := BuildPPPInterfaceConfig(full, full); out != "" {
 		t.Errorf("same: %q", out)
 	}

@@ -12,6 +12,9 @@ type PPPInterface struct {
 	Encapsulation, HeaderCompression, Multilink bool
 	// NoKeepalive is "no keepalive".
 	NoKeepalive bool
+	// NoCDP is "no cdp enable". It is read only, to be put back: the line
+	// is not this type's to change.
+	NoCDP bool
 
 	DialerIdleTimeout string
 	// Autodetect is "autodetect encapsulation", such as "ppp v120".
@@ -97,6 +100,10 @@ func RunningPPPInterface(cfg Lines, name string) (*PPPInterface, error) {
 		return nil, err
 	}
 	p.NoKeepalive = l != nil
+	if l, err = block.Children.One("no cdp enable"); err != nil {
+		return nil, err
+	}
+	p.NoCDP = l != nil
 	return p, nil
 }
 
@@ -135,6 +142,10 @@ func BuildPPPInterfaceConfig(current, desired PPPInterface) string {
 	}
 	if current.Encapsulation && !desired.Encapsulation {
 		lines = append(lines, "no encapsulation ppp")
+	}
+	// 15.0 turns CDP back on when the encapsulation changes.
+	if current.NoCDP && current.Encapsulation != desired.Encapsulation {
+		lines = append(lines, "no cdp enable")
 	}
 	if len(lines) == 0 {
 		return ""
