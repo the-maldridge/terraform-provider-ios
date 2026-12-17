@@ -243,7 +243,11 @@ func BuildISDNInterfaceConfig(current, desired ISDNInterface) string {
 	if desired.SwitchType != "" && current.SwitchType != desired.SwitchType {
 		lines = append(lines, "isdn switch-type "+desired.SwitchType)
 	}
-	if current.IncomingVoice != desired.IncomingVoice {
+	// Integrating the call types removes "isdn incoming-voice voice"
+	// by itself.
+	integrating := desired.IntegrateCalltype && !current.IntegrateCalltype
+	removedByRouter := integrating && desired.IncomingVoice == "" && current.IncomingVoice == DefaultIncomingVoice
+	if current.IncomingVoice != desired.IncomingVoice && !removedByRouter {
 		if desired.IncomingVoice == "" {
 			lines = append(lines, "no isdn incoming-voice "+current.IncomingVoice)
 		} else {

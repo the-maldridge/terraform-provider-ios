@@ -143,9 +143,15 @@ Read from a 15.1 config; writing them is untested. VERIFY: whether
 `no username NAME aaa attribute list L` removes only the list or the
 whole user (the provider refuses to send it); that IOS takes
 `ip unnumbered` and `encapsulation ppp` on a D channel while its
-controller's voice port is there, and in what order it wants them with
-`isdn integrate calltype all`; that `no encapsulation ppp` returns a D
+controller's voice port is there; that `no encapsulation ppp` returns a D
 channel to HDLC.
+
+Recorded on a 3825, IOS 15.0(1)M4, with the controller shut: `isdn
+integrate calltype all` asks `[confirm]` and removes `isdn
+incoming-voice voice`; `no` asks nothing and puts it back; while it is
+on, `voice` is refused with `% ERROR: Input CLI is NOT accepted ...` and
+`modem` is taken. VERIFY the same on a running D channel, and on the
+3845.
 
 ### CEM, source groups and other globals
 

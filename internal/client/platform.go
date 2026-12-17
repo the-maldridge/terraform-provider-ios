@@ -79,6 +79,11 @@ var failures = []string{
 	// session stays at "(config)#", where the lines meant for the
 	// ephone-dn must not be sent.
 	" exceeds max-dn ",
+	// "isdn incoming-voice voice" on a D channel with "isdn integrate
+	// calltype all": "% ERROR: Input CLI is NOT accepted due to the
+	// interface being" "% currently in integrated service mode."
+	// Recorded on a 3825, IOS 15.0(1)M4.
+	"% ERROR: Input CLI is NOT accepted",
 }
 
 // enablePasswordPrompt is what "enable" asks when the router has an

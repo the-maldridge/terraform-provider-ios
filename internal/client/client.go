@@ -497,6 +497,14 @@ func (cl *Client) questions(line string) []channel.Step {
 		// documentation; cme00 removes a user without asking.
 		return []channel.Step{{Name: "remove the user", When: confirm, Send: cl.newline(), Raw: true}}
 	}
+	if line == integrateLine {
+		// Recorded on a 3825, IOS 15.0(1)M4: '%% This will enable the
+		// interface to "integrated service" mode', '%% Command "isdn
+		// incoming-voice voice" will be removed', "%% You may want to
+		// shutdown the interface first. [confirm]". Turning it off
+		// asks nothing.
+		return []channel.Step{{Name: "integrate call types", When: confirm, Send: cl.newline(), Raw: true}}
+	}
 	if strings.HasPrefix(line, "no ip nat inside source ") {
 		// "Dynamic mapping in use, do you want to delete all entries?
 		// [no]:". Without the translations gone the rule stays. VERIFY:

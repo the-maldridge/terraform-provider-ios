@@ -27,6 +27,7 @@ import (
 var (
 	_ resource.ResourceWithConfigure   = (*isdnInterfaceResource)(nil)
 	_ resource.ResourceWithImportState = (*isdnInterfaceResource)(nil)
+	_ resource.ResourceWithModifyPlan  = (*isdnInterfaceResource)(nil)
 )
 
 type isdnInterfaceResource struct {
@@ -105,7 +106,8 @@ func (r *isdnInterfaceResource) Schema(_ context.Context, _ resource.SchemaReque
 				Computed: true,
 				Default:  stringdefault.StaticString(client.DefaultIncomingVoice),
 				Description: "How incoming voice calls are handled: `voice`, `modem` to send them to the modems, or `none` for no `isdn incoming-voice` line, " +
-					"as on a D channel that takes data calls. Defaults to `voice`.",
+					"as on a D channel that takes data calls. Defaults to `voice`, or to `none` with `integrate_calltype_all`, " +
+					"with which the router does not take `voice`.",
 				Validators: []validator.String{stringFunc{desc: "must be voice or modem", check: func(s string) error {
 					if s != "voice" && s != "modem" && s != noIncomingVoice {
 						return fmt.Errorf("%q must be voice, modem or none", s)
@@ -147,7 +149,7 @@ func (r *isdnInterfaceResource) Schema(_ context.Context, _ resource.SchemaReque
 				Description: "How many milliseconds a call may stay proceeding (`isdn timer T310`). Omit it for the router's default.",
 				Validators:  []validator.Int64{positive{}},
 			},
-			"integrate_calltype_all": flag("Whether the B channels take data calls as well as voice (`isdn integrate calltype all`). The router may want the voice port gone first.", false),
+			"integrate_calltype_all": flag("Whether the B channels take data calls as well as voice (`isdn integrate calltype all`). The router drops `isdn incoming-voice voice` when this is turned on.", false),
 			"number_maps": schema.ListAttribute{
 				Optional:    true,
 				Computed:    true,
@@ -206,6 +208,24 @@ func (r *isdnInterfaceResource) ValidateConfig(ctx context.Context, req resource
 	resp.Diagnostics.Append(req.Config.Get(ctx, &m)...)
 	if !m.Address.IsNull() && !m.Unnumbered.IsNull() {
 		resp.Diagnostics.AddAttributeError(path.Root("ipv4_address"), "Invalid setting", "an interface has an ipv4_address or is ip_unnumbered, not both")
+	}
+	if m.Integrate.ValueBool() && m.IncomingVoice.ValueString() == client.DefaultIncomingVoice {
+		resp.Diagnostics.AddAttributeError(path.Root("incoming_voice"), "Invalid setting", "with integrate_calltype_all the router takes modem or none, not voice")
+	}
+}
+
+// ModifyPlan gives incoming_voice the only default a D channel with
+// integrated call types can have.
+func (r *isdnInterfaceResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.Plan.Raw.IsNull() {
+		return
+	}
+	var configured types.String
+	var integrate types.Bool
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("incoming_voice"), &configured)...)
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("integrate_calltype_all"), &integrate)...)
+	if configured.IsNull() && integrate.ValueBool() {
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("incoming_voice"), noIncomingVoice)...)
 	}
 }
 

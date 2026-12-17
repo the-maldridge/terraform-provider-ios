@@ -112,3 +112,6 @@
   `ios_services` has `frame_relay_switching`.
 - **Changed:** `frame-relay switching` is removed from the router by
   `ios_services` when `frame_relay_switching` is left out.
+- Fixed: `integrate_calltype_all` answers the router's `[confirm]`
+  instead of waiting for it for ever, and `incoming_voice` defaults to
+  `none` with it.
