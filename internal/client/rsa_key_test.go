@@ -12,7 +12,7 @@ import (
 	"github.com/the-maldridge/bowden/transcript"
 )
 
-// syntheticKeyListing lays a made-up key out as Cisco documents it.
+// syntheticKeyListing lays a made-up key out as IOS does.
 func syntheticKeyListing(t *testing.T, name string, bits int) string {
 	t.Helper()
 	k, err := rsa.GenerateKey(rand.Reader, bits)
@@ -68,7 +68,8 @@ func TestRunningRSAKey(t *testing.T) {
 	}
 }
 
-// SYNTHETIC: the questions are from Cisco documentation.
+// The zeroize question is the text a 3825 printed; the replace question
+// is from Cisco documentation, and the session is SYNTHETIC.
 func TestRSAKeyQuestions(t *testing.T) {
 	cl := &Client{}
 	for line, want := range map[string]int{GenerateRSAKeyCommand("rtr1", 2048): 1, ZeroizeRSAKeyCommand("rtr1"): 1} {
@@ -76,7 +77,7 @@ func TestRSAKeyQuestions(t *testing.T) {
 			t.Errorf("%q: %d answers, want %d", line, got, want)
 		}
 	}
-	const ask = "% Keys to be removed are named 'rtr1'.\r\nDo you really want to remove these keys? [yes/no]: "
+	const ask = "% Keys to be removed are named named 'rtr1'.\r\n% All router certs issued using these keys will also be removed.\r\nDo you really want to remove these keys? [yes/no]: "
 	synthetic(t, "", join(
 		loginPrivileged(),
 		cmd("configure terminal", "Enter configuration commands, one per line.  End with CNTL/Z.\r\n", "rtr1(config)#"),

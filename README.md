@@ -45,7 +45,7 @@ Resources:
 - `ios_network_clock`: where the voice hardware takes its clock from.
 - `ios_ntp`: the router's time servers.
 - `ios_pki_token`: when the keys of a USB token that is taken out are forgotten.
-- `ios_rsa_key`: RSA keys, such as the one SSH uses. Not yet tried on hardware.
+- `ios_rsa_key`: RSA keys, such as the one SSH uses.
 - `ios_scheduler`: how the processor is divided between traffic and the rest.
 - `ios_services`: password encryption, source routing and the time in front of messages.
 - `ios_ssh_pubkey`: a user's SSH key, given in OpenSSH format.

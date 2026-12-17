@@ -68,7 +68,7 @@ func (r *rsaKeyResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			"modulus": schema.Int64Attribute{
 				Required: true,
 				Description: "The size of the key in bits, such as 2048. SSH version 2 needs 768 or more, and releases differ in the largest they take. " +
-					"Changing it removes the key and makes a new one in the same session.",
+					"Changing it replaces the key.",
 				Validators: []validator.Int64{between{client.MinRSAModulus, client.MaxRSAModulus}},
 			},
 			"public_key": schema.StringAttribute{
@@ -124,7 +124,8 @@ func (r *rsaKeyResource) Update(ctx context.Context, req resource.UpdateRequest,
 }
 
 // write makes the key. An update may find one of another size, which it
-// replaces; a create must find none.
+// replaces; a create must find none, since IOS replaces a key without
+// always asking.
 func (r *rsaKeyResource) write(ctx context.Context, plan tfsdkGetter, state tfsdkSetter, replace bool) (diags diag.Diagnostics) {
 	var m rsaKeyModel
 	diags.Append(plan.Get(ctx, &m)...)
@@ -142,13 +143,9 @@ func (r *rsaKeyResource) write(ctx context.Context, plan tfsdkGetter, state tfsd
 			return fmt.Errorf("ios: the router already has a key %q; import it", label)
 		}
 		if have == nil || have.Modulus != modulus {
-			commands := client.GenerateRSAKeyCommand(label, modulus)
-			if have != nil {
-				// Both in one session: once the key is gone a new
-				// login may not be possible.
-				commands = client.ZeroizeRSAKeyCommand(label) + "\n" + commands
-			}
-			said, err := cl.SendConfig(ctx, commands)
+			// One command even over an old key, so there is no moment
+			// without one.
+			said, err := cl.SendConfig(ctx, client.GenerateRSAKeyCommand(label, modulus))
 			if err != nil {
 				return err
 			}

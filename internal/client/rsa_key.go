@@ -13,8 +13,8 @@ import (
 
 // RSA keys are not part of the running config. They are listed by
 // ShowRSAKeys and made and removed by commands given in configuration
-// mode. All of the router's words here are VERIFY: they are from Cisco
-// documentation and have not been recorded from a router.
+// mode. The layout of the listing and the words of the commands are as a
+// 3825 on IOS 15.0(1)M4 printed them.
 
 // ShowRSAKeys lists the public halves of the router's RSA keys.
 const ShowRSAKeys = "show crypto key mypubkey rsa"
@@ -33,8 +33,8 @@ type RSAKey struct {
 	PublicKey string
 }
 
-// GenerateRSAKeyCommand makes a key. With the modulus given IOS asks
-// nothing, unless there is a key of that name already.
+// GenerateRSAKeyCommand makes a key, replacing one of that name. With
+// the modulus given IOS asks nothing else.
 func GenerateRSAKeyCommand(label string, modulus int) string {
 	return generateRSAPrefix + label + " modulus " + strconv.Itoa(modulus)
 }

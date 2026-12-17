@@ -45,7 +45,7 @@ output "ssh_host_key" {
 ### Required
 
 - `label` (String) The name of the key. Changing it removes the old key and makes a new one; use `create_before_destroy` if it is the key SSH uses.
-- `modulus` (Number) The size of the key in bits, such as 2048. SSH version 2 needs 768 or more, and releases differ in the largest they take. Changing it removes the key and makes a new one in the same session.
+- `modulus` (Number) The size of the key in bits, such as 2048. SSH version 2 needs 768 or more, and releases differ in the largest they take. Changing it replaces the key.
 
 ### Read-Only
 

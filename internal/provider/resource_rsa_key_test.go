@@ -56,7 +56,7 @@ func TestRSAKeyResource(t *testing.T) {
 	}
 
 	state = ts.apply("ios_rsa_key", state, config(2048))
-	wantSent(t, f, "crypto key zeroize rsa rtr1\ncrypto key generate rsa label rtr1 modulus 2048")
+	wantSent(t, f, "crypto key generate rsa label rtr1 modulus 2048")
 
 	f.config = nil
 	ts.apply("ios_rsa_key", state, nil)

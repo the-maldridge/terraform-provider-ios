@@ -509,16 +509,20 @@ func (cl *Client) questions(line string) []channel.Step {
 		return []channel.Step{{Name: "integrate call types", When: confirm, Send: cl.newline(), Raw: true}}
 	}
 	if strings.HasPrefix(line, zeroizeRSAPrefix) {
-		// "% Keys to be removed are named 'NAME'.", "Do you really
-		// want to remove these keys? [yes/no]: ". VERIFY.
+		// Recorded on a 3825, IOS 15.0(1)M4: "% Keys to be removed
+		// are named named 'NAME'.", "% All router certs issued using
+		// these keys will also be removed.", "Do you really want to
+		// remove these keys? [yes/no]: ".
 		return []channel.Step{{Name: "remove the key", When: zeroizeKeys, Send: "yes" + cl.newline(), Raw: true}}
 	}
 	if strings.HasPrefix(line, generateRSAPrefix) {
-		// "% You already have RSA keys defined named NAME.", "Do you
-		// really want to replace them? [yes/no]: ". A key is only made
-		// where there is none, so the answer is no: without one the
-		// session would wait for ever. VERIFY.
-		return []channel.Step{{Name: "keep the key", When: replaceKeys, Send: "no" + cl.newline(), Raw: true}}
+		// Over a key of the same name a 3825 on IOS 15.0(1)M4 asks
+		// nothing: "% You already have RSA keys defined named NAME.",
+		// "% They will be replaced.". Other releases are documented to
+		// ask "Do you really want to replace them? [yes/no]: "
+		// (VERIFY). The provider only makes a key over another when
+		// that is what it is doing, so the answer is yes.
+		return []channel.Step{{Name: "replace the key", When: replaceKeys, Send: "yes" + cl.newline(), Raw: true}}
 	}
 	if strings.HasPrefix(line, "no ip nat inside source ") {
 		// "Dynamic mapping in use, do you want to delete all entries?

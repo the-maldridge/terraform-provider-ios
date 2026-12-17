@@ -213,13 +213,13 @@ VERIFY on hardware:
 
 ### RSA keys
 
-Nothing about `ios_rsa_key` is recorded from a router. VERIFY: the layout
-of `show crypto key mypubkey rsa` (the parser wants "Key name:", "Key
-Data:" and hex of the DER public key); what `crypto key generate rsa label
-NAME modulus N` prints and how long the prompt takes to come back; the
-"replace them? [yes/no]:" and "remove these keys? [yes/no]:" questions;
-that a session survives zeroizing the key it was opened with; and `ip ssh
-rsa keypair-name`.
+Recorded on a 3825, IOS 15.0(1)M4, over SSH: the listing; generating (no
+question, `[OK]` within seconds for 1024 and 2048 bits); generating over a
+key of the same name, which replaces it without asking; the zeroize
+question; and that the SSH session and new logins were unaffected by a
+second key being made and removed. VERIFY: the "replace them? [yes/no]:"
+question other releases are documented to ask; a session that survives
+zeroizing the only key; the console; and `ip ssh rsa keypair-name`.
 
 ### Lockout risk
 
