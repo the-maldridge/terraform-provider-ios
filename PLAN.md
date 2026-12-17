@@ -77,7 +77,7 @@ Serial0/0/0:23` and `voice-port 0/0/0:23` -> `ios_dial_peer_pots`
 | `network-clock-participate wic 0`, `network-clock-select 8 T1 0/0/1` | `ios_network_clock` | Singleton: `participate` set (`wic 0`, later `slot N`), `select` list of `{priority, controller}`. Clocking the PRI from the wrong source slips frames, so plan output must show both. |
 | `voice-card 0`, `voice-card 1` | `ios_voice_card` | Per card: adopts the DSP card (the line exists only while the hardware does). Settings such as `dspfarm` and `codec complexity` later; for now it exists so the cards are owned and their sub-settings have a home. Destroy clears settings, never the card. |
 | `isdn switch-type primary-ni` (global) | `ios_isdn_switch_type` | Singleton: `switch_type`. |
-| `controller T1 0/0/0`, `0/0/1` + `cablelength`, `pri-group timeslots`, `description`, later `framing`, `linecode`, `clock source` | `ios_controller_t1` | Adopts a controller that `card type` made: `controller`, `description`, `cablelength` (`short 110`, `long 0db`, ...; destroy removes one other than `long 0db`, VERIFY that IOS then shows that), `pri_group_timeslots` (`1-4,24`), plus framing/linecode/clock source when the router shows their defaults. Adding `pri-group` creates `Serial0/0/0:23` and `voice-port 0/0/0:23`; removing it destroys both, so it is an error while a dial peer uses the voice port (segment 13). `ds0-group N timeslots ... type ...` (`ds0_groups`) makes `voice-port 0/0/0:N` and is handled the same way; `shutdown` too. VERIFY on hardware: that removing a `ds0-group` is taken with its voice port shut down, what becomes of the port's dial peers, and that a group made again is not left shut down. None of this is on cme00. |
+| `controller T1 0/0/0`, `0/0/1` + `cablelength`, `pri-group timeslots`, `description`, later `framing`, `linecode`, `clock source` | `ios_controller_t1` | Adopts a controller that `card type` made: `controller`, `description`, `cablelength` (`short 110`, `long 0db`, ...; destroy removes one other than `long 0db`, VERIFY that IOS then shows that), `pri_group_timeslots` (`1-4,24`), plus framing/linecode/clock source when the router shows their defaults. Adding `pri-group` creates `Serial0/0/0:23` and `voice-port 0/0/0:23`; removing it destroys both, so it is an error while a dial peer uses the voice port (segment 13). `ds0-group N timeslots ... type ...` (`ds0_groups`) makes `voice-port 0/0/0:N` and is handled the same way; `shutdown` too. Recorded on a 3825, 15.0(1)M4, with the controller shut down: groups are made, changed and removed, and one made again is not left shut down; destroy leaves `cablelength long 0db`. A group made again has lost its voice port's settings until the next apply. |
 | `interface Serial0/0/0:23` + `isdn switch-type`, `isdn incoming-voice voice`, `encapsulation hdlc`, `no ip address`, `no cdp enable` | `ios_isdn_interface` | Adopts the D-channel interface: `switch_type`, `incoming_voice`, `cdp`, `isdn protocol-emulate`, `isdn send-alerting`, `isdn outgoing` (`display-ie`, `ie connected-number`), `isdn map address`. VERIFY on hardware: that both information elements are sent by default with every switch type, and that maps are kept in the order entered. Depends on the controller's `pri_group_timeslots`. |
 | `voice-port 0/0/0:23` | `ios_voice_port` | The same resource as the FXS ports. |
 
@@ -127,24 +127,25 @@ for each setting a resource removes; and `no ip ssh ...` for defaults.
 
 ### Voice port trunks
 
-VERIFY: whether `connection trunk` takes effect, or is taken at all,
-while the port is up, and what `no connection trunk` wants.
+Recorded on a 3825 (a DS0 voice port, controller shut down): `connection
+trunk` is set, changed and removed without shutting the port. VERIFY:
+whether it takes effect on a live port.
 
 ### Dial peer and voice port settings
 
-Read from a 15.1 config; writing them is untested. VERIFY: `no service`
-removes only the service for incoming calls; what IOS shows after
-`no ring frequency`; which voice settings are on by default per port
-type, `battery-reversal` above all.
+Read from a 15.1 config; writing them is untested. Recorded on a 3825, 15.0(1)M4: `no
+service` removes only the service for incoming calls; on a DS0 voice
+port `no ring frequency` leaves no line and `battery-reversal` is on by
+default. VERIFY: the same on analog ports.
 
 ### PPP and dial-up
 
 Read from a 15.1 config; writing them is untested. VERIFY: whether
 `no username NAME aaa attribute list L` removes only the list or the
-whole user (the provider refuses to send it); that IOS takes
-`ip unnumbered` and `encapsulation ppp` on a D channel while its
-controller's voice port is there; that `no encapsulation ppp` returns a D
-channel to HDLC.
+whole user (the provider refuses to send it); Recorded on a 3825: IOS takes
+`ip unnumbered` and `encapsulation ppp` on a D channel, `no
+encapsulation ppp` returns it to HDLC, and a change of encapsulation
+turns CDP back on, so the provider sends `no cdp enable` again.
 
 Recorded on a 3825, IOS 15.0(1)M4, with the controller shut: `isdn
 integrate calltype all` asks `[confirm]` and removes `isdn
@@ -198,11 +199,14 @@ name replaces its line, as it does for one with only a next hop.
 
 ### Channel groups
 
-VERIFY on hardware that `no channel-group` needs nothing done to its
-serial interface first, and that the interface of a new group is there
-as soon as the group is, and is up.
+Recorded on a 3825: `no channel-group` needs nothing done to its serial
+interface first, and the interface of a new group is there at once.
+VERIFY that it comes up, which needs a line.
 
 ### Frame relay and license boot
+
+Recorded on a 3825, 15.0(1)M4: `frame-relay intf-type dce` and routes are
+taken, and `no frame-relay intf-type` needs the side named.
 
 VERIFY on hardware:
 
@@ -625,6 +629,9 @@ VERIFY:
     replaces `ip address dhcp`, whether a dial peer takes a codec class
     while it has a codec, and what removing a rule, profile or class in
     use answers.
+    Recorded on a 3825, 15.0(1)M4: removing any of the three in use is
+    taken without a word. A codec class goes from the dial peers that
+    name it too; references to a rule or profile stay behind.
 
 ## 4. Hardware requests
 
