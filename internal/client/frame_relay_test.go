@@ -34,7 +34,7 @@ func TestFrameRelay(t *testing.T) {
 	if got := BuildFrameRelayConfig(a, moved); got != "interface Serial0/0/0:1\nencapsulation frame-relay IETF\nno frame-relay route 100 interface Serial0/0/1:1 200\nframe-relay route 100 interface Serial0/0/1:1 201" {
 		t.Errorf("changed: %q", got)
 	}
-	if got := BuildFrameRelayDelete(a); got != "interface Serial0/0/0:1\nno frame-relay route 100 interface Serial0/0/1:1 200\nno frame-relay intf-type\nno encapsulation" {
+	if got := BuildFrameRelayDelete(a); got != "interface Serial0/0/0:1\nno frame-relay route 100 interface Serial0/0/1:1 200\nno frame-relay intf-type dce\nno encapsulation" {
 		t.Errorf("delete: %q", got)
 	}
 	for _, line := range []string{"encapsulation frame-relay mfr", "encapsulation frame-relay\n frame-relay route 100", "encapsulation frame-relay\n frame-relay intf-type"} {

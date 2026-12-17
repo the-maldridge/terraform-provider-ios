@@ -124,14 +124,16 @@ func BuildFrameRelayConfig(current *FrameRelay, desired FrameRelay) string {
 	}
 	if have.IntfType != desired.IntfType {
 		if desired.IntfType == FrameRelayDTE {
-			lines = append(lines, "no frame-relay intf-type")
+			// 15.0 wants the side named: without it the command is
+			// "% Incomplete command."
+			lines = append(lines, "no frame-relay intf-type "+have.IntfType)
 		} else {
 			lines = append(lines, "frame-relay intf-type "+desired.IntfType)
 		}
 	}
 	if have.LMIType != desired.LMIType {
 		if desired.LMIType == "" {
-			lines = append(lines, "no frame-relay lmi-type")
+			lines = append(lines, "no frame-relay lmi-type "+have.LMIType)
 		} else {
 			lines = append(lines, "frame-relay lmi-type "+desired.LMIType)
 		}

@@ -10,7 +10,7 @@ func TestFrameRelayAndLicenseResources(t *testing.T) {
 		id, del string
 		attrs   map[string]any
 	}{
-		"ios_frame_relay_interface": {"Serial0/0/0:1", "interface Serial0/0/0:1\nno frame-relay intf-type\nno encapsulation",
+		"ios_frame_relay_interface": {"Serial0/0/0:1", "interface Serial0/0/0:1\nno frame-relay intf-type dce\nno encapsulation",
 			map[string]any{"interface": "Serial0/0/0:1", "intf_type": "dce"}},
 		"ios_license_boot": {"license-boot", "no license boot suite B\nno license accept end user agreement",
 			map[string]any{"lines": stringSet("suite B"), "accept_end_user_agreement": true}},
