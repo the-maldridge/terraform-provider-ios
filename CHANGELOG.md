@@ -115,3 +115,9 @@
 - Fixed: `integrate_calltype_all` answers the router's `[confirm]`
   instead of waiting for it for ever, and `incoming_voice` defaults to
   `none` with it.
+- New `ios_rsa_key`, and `ssh_rsa_keypair_name` on
+  `ios_management_services`.
+- **Changed:** `ip ssh rsa keypair-name` is removed from the router by
+  `ios_management_services` when `ssh_rsa_keypair_name` is left out.
+- Fixed: answering the question about NAT translations, when removing an
+  `ios_nat_inside_source` in use, ended in a session error.

@@ -22,7 +22,13 @@ type ManagementServices struct {
 	// SSHTimeout is in seconds, and is for logging in only.
 	SSHTimeout, SSHRetries *int
 	SCP, HTTP, HTTPS       *bool
+	// RSAKeyPair names the key SSH uses; "" is for IOS to pick one. A
+	// nil one, in a desired value, leaves it.
+	RSAKeyPair *string
 }
+
+// rsaKeyPairLine ties SSH to one RSA key.
+const rsaKeyPairLine = "ip ssh rsa keypair-name"
 
 // RunningManagementServices returns the settings; only SSHVersion may be
 // nil.
@@ -58,6 +64,17 @@ func RunningManagementServices(cfg Lines) (ManagementServices, error) {
 		on := l != nil
 		*s.value = &on
 	}
+	pair := ""
+	l, err := cfg.One(rsaKeyPairLine)
+	if err != nil {
+		return m, err
+	}
+	if l != nil {
+		if pair = l.After(4); pair == "" {
+			return m, halfRead(l.Text)
+		}
+	}
+	m.RSAKeyPair = &pair
 	return m, nil
 }
 
@@ -69,6 +86,13 @@ func BuildManagementServicesConfig(current, desired ManagementServices) string {
 	number := func(line string, from, to *int, def int) {
 		if to != nil && (from == nil || *from != *to) {
 			lines = append(lines, orNo(*to == def, line, strconv.Itoa(*to)))
+		}
+	}
+	if to := desired.RSAKeyPair; to != nil && (current.RSAKeyPair == nil && *to != "" || current.RSAKeyPair != nil && *current.RSAKeyPair != *to) {
+		if *to == "" {
+			lines = append(lines, "no "+rsaKeyPairLine)
+		} else {
+			lines = append(lines, rsaKeyPairLine+" "+*to)
 		}
 	}
 	number("ip ssh version", current.SSHVersion, desired.SSHVersion, 0)
@@ -106,6 +130,7 @@ func BuildManagementServicesDelete(current ManagementServices) string {
 		{*current.SCP, "ip scp server enable"},
 		{*current.HTTP, "ip http server"},
 		{*current.HTTPS, "ip http secure-server"},
+		{current.RSAKeyPair != nil && *current.RSAKeyPair != "", rsaKeyPairLine},
 	} {
 		if s.set {
 			lines = append(lines, "no "+s.line)

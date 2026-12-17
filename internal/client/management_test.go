@@ -132,16 +132,26 @@ func TestQuestions(t *testing.T) {
 }
 
 func TestManagementServices(t *testing.T) {
-	cme00 := ManagementServices{SSHVersion: ptr(2), SSHTimeout: ptr(60), SSHRetries: ptr(2), SCP: ptr(true), HTTP: ptr(false), HTTPS: ptr(false)}
+	cme00 := ManagementServices{SSHVersion: ptr(2), SSHTimeout: ptr(60), SSHRetries: ptr(2), SCP: ptr(true), HTTP: ptr(false), HTTPS: ptr(false), RSAKeyPair: ptr("")}
 	if got, err := RunningManagementServices(cme00Config(t)); err != nil || !reflect.DeepEqual(got, cme00) {
 		t.Errorf("cme00: %+v, %v", got, err)
 	}
-	none := ManagementServices{SSHTimeout: ptr(120), SSHRetries: ptr(3), SCP: ptr(false), HTTP: ptr(false), HTTPS: ptr(false)}
+	none := ManagementServices{SSHTimeout: ptr(120), SSHRetries: ptr(3), SCP: ptr(false), HTTP: ptr(false), HTTPS: ptr(false), RSAKeyPair: ptr("")}
 	if got, err := RunningManagementServices(parse(t, "ip ssh logging events\nip http port 8080\n")); err != nil || !reflect.DeepEqual(got, none) {
 		t.Errorf("none: %+v, %v", got, err)
 	}
 	if got, err := RunningManagementServices(parse(t, "ip http server\nip http secure-server\n")); err != nil || !*got.HTTP || !*got.HTTPS || *got.SCP {
 		t.Errorf("web: %+v, %v", got, err)
+	}
+	pair := ManagementServices{RSAKeyPair: ptr("rtr1")}
+	if got, err := RunningManagementServices(parse(t, "ip ssh rsa keypair-name rtr1\n")); err != nil || *got.RSAKeyPair != "rtr1" {
+		t.Errorf("key pair: %+v, %v", got, err)
+	}
+	if got := BuildManagementServicesConfig(none, pair); got != "ip ssh rsa keypair-name rtr1" {
+		t.Errorf("tie: %q", got)
+	}
+	if got := BuildManagementServicesConfig(pair, ManagementServices{RSAKeyPair: ptr("")}); got != "no ip ssh rsa keypair-name" {
+		t.Errorf("untie: %q", got)
 	}
 	for _, line := range []string{"ip ssh time-out", "ip ssh time-out x", "ip ssh version 2 3", "ip ssh authentication-retries", "ip scp server", "ip http"} {
 		_, err := RunningManagementServices(parse(t, line+"\n"))

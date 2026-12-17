@@ -35,6 +35,7 @@ type managementServicesModel struct {
 	SCP        types.Bool   `tfsdk:"scp_server"`
 	HTTP       types.Bool   `tfsdk:"http_server"`
 	HTTPS      types.Bool   `tfsdk:"https_server"`
+	RSAKeyPair types.String `tfsdk:"ssh_rsa_keypair_name"`
 }
 
 // managementServicesID is the id of the one ios_management_services.
@@ -80,6 +81,12 @@ func (r *managementServicesResource) Schema(_ context.Context, _ resource.Schema
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"ssh_version": noDefault(number("The only SSH version the router takes (`ip ssh version`). It can only be set to 2. Omit it to take versions 1 and 2.", 2, 2, 0)),
+			"ssh_rsa_keypair_name": schema.StringAttribute{
+				Optional: true,
+				Description: "The RSA key SSH uses (`ip ssh rsa keypair-name`), such as the `label` of an `ios_rsa_key`. " +
+					"The router must have the key already. Omit it for IOS to pick one.",
+				Validators: []validator.String{stringFunc{desc: "must be the label of a key", check: validateKeyLabel}},
+			},
 			"ssh_timeout": number("How many seconds a client has to log in (`ip ssh time-out`), from 1 to 120. A session that is logged in is not affected.", 1, 120, client.DefaultSSHTimeout),
 			"ssh_authentication_retries": number("How often a client may try again to log in (`ip ssh authentication-retries`), from 0 to 5. "+
 				"Clients that offer several keys use up tries: a low number can keep them out.", 0, 5, client.DefaultSSHRetries),
@@ -157,6 +164,7 @@ func (r *managementServicesResource) read(ctx context.Context, diags *diag.Diagn
 		SCP:        types.BoolPointerValue(v.SCP),
 		HTTP:       types.BoolPointerValue(v.HTTP),
 		HTTPS:      types.BoolPointerValue(v.HTTPS),
+		RSAKeyPair: stringOrNull(*v.RSAKeyPair),
 	}
 }
 
@@ -185,6 +193,11 @@ func (r *managementServicesResource) write(ctx context.Context, plan tfsdkGetter
 	desired := client.ManagementServices{
 		SSHVersion: number(m.SSHVersion), SSHTimeout: number(m.SSHTimeout), SSHRetries: number(m.SSHRetries),
 		SCP: service(m.SCP), HTTP: service(m.HTTP), HTTPS: service(m.HTTPS),
+		RSAKeyPair: m.RSAKeyPair.ValueStringPointer(),
+	}
+	if desired.RSAKeyPair == nil {
+		// Left out, it is removed.
+		desired.RSAKeyPair = new(string)
 	}
 	err := useRouter(ctx, r.cfg, func(cl *session) error {
 		return cl.converge(ctx, "the management services", func(cfg client.Lines) (string, error) {

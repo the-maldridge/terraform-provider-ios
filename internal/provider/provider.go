@@ -324,6 +324,7 @@ func (p *iosProvider) Resources(context.Context) []func() resource.Resource {
 		NewManagementServicesResource,
 		NewNetworkClockResource,
 		NewNTPResource,
+		NewRSAKeyResource,
 		NewPKITokenResource,
 		NewSchedulerResource,
 		NewServicesResource,

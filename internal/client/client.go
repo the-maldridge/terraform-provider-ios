@@ -483,6 +483,9 @@ func (cl *Client) SendConfig(ctx context.Context, input string) (string, error) 
 	return answers(results), nil
 }
 
+// A typed answer is sent Raw: bowden would otherwise swallow its echo
+// with the newline, leaving the next prompt on the question's line.
+
 // confirm is how IOS ends a question that Enter says yes to.
 var confirm = channel.Contains(`\[confirm\]`)
 
@@ -505,14 +508,32 @@ func (cl *Client) questions(line string) []channel.Step {
 		// asks nothing.
 		return []channel.Step{{Name: "integrate call types", When: confirm, Send: cl.newline(), Raw: true}}
 	}
+	if strings.HasPrefix(line, zeroizeRSAPrefix) {
+		// "% Keys to be removed are named 'NAME'.", "Do you really
+		// want to remove these keys? [yes/no]: ". VERIFY.
+		return []channel.Step{{Name: "remove the key", When: zeroizeKeys, Send: "yes" + cl.newline(), Raw: true}}
+	}
+	if strings.HasPrefix(line, generateRSAPrefix) {
+		// "% You already have RSA keys defined named NAME.", "Do you
+		// really want to replace them? [yes/no]: ". A key is only made
+		// where there is none, so the answer is no: without one the
+		// session would wait for ever. VERIFY.
+		return []channel.Step{{Name: "keep the key", When: replaceKeys, Send: "no" + cl.newline(), Raw: true}}
+	}
 	if strings.HasPrefix(line, "no ip nat inside source ") {
 		// "Dynamic mapping in use, do you want to delete all entries?
 		// [no]:". Without the translations gone the rule stays. VERIFY:
 		// from Cisco documentation.
-		return []channel.Step{{Name: "drop the translations", When: translations, Send: "yes"}}
+		return []channel.Step{{Name: "drop the translations", When: translations, Send: "yes" + cl.newline(), Raw: true}}
 	}
 	return nil
 }
+
+// What IOS asks about RSA keys.
+var (
+	zeroizeKeys = channel.Contains(`remove these keys\? \[yes/no\]:`)
+	replaceKeys = channel.Contains(`replace them\? \[yes/no\]:`)
+)
 
 // translations is what IOS asks before it removes a NAT rule in use.
 var translations = channel.Contains(`delete all entries\? \[no\]:`)

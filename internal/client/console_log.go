@@ -106,7 +106,7 @@ var (
 		logStamp + `%[A-Z0-9_-]*:?)$`)
 	// A line that waits for input, which is where a message leaves the
 	// session stuck.
-	inputLine = regexp.MustCompile(`^(?:` + userPrompt.String() + `|` + privilegedPrompt.String() + `|` + configPrompt.String() + `|Username:|Password:|.*\[confirm\]|.*\[no\]:)[ \t]*$`)
+	inputLine = regexp.MustCompile(`^(?:` + userPrompt.String() + `|` + privilegedPrompt.String() + `|` + configPrompt.String() + `|Username:|Password:|.*\[confirm\]|.*\[no\]:|.*\[yes/no\]:)[ \t]*$`)
 )
 
 // consoleLines is a Normalizer that takes log messages out of the text

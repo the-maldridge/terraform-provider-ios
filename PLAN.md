@@ -211,6 +211,16 @@ VERIFY on hardware:
   accepted, and that a removed one leaves the configuration before a
   reload.
 
+### RSA keys
+
+Nothing about `ios_rsa_key` is recorded from a router. VERIFY: the layout
+of `show crypto key mypubkey rsa` (the parser wants "Key name:", "Key
+Data:" and hex of the DER public key); what `crypto key generate rsa label
+NAME modulus N` prints and how long the prompt takes to come back; the
+"replace them? [yes/no]:" and "remove these keys? [yes/no]:" questions;
+that a session survives zeroizing the key it was opened with; and `ip ssh
+rsa keypair-name`.
+
 ### Lockout risk
 
 | Config | Resource | Notes |
