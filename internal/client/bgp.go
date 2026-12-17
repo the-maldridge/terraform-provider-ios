@@ -265,8 +265,9 @@ func RunningBGP(cfg Lines, asn int64) (*BGP, error) {
 // BuildBGPConfig returns the configuration that takes BGP from what cfg
 // has to desired; "" when there is nothing to change.
 //
-// Every line is given to "router bgp" itself, which IOS takes for IPv4
-// unicast whether or not the router prints an address family (VERIFY).
+// What a neighbor is goes under "router bgp", and what is exchanged under
+// "address-family ipv4", as IOS prints them; given to "router bgp" itself
+// the latter leaves the router in the older form, without the family.
 // New neighbors and networks come before old ones go.
 func BuildBGPConfig(cfg Lines, desired BGP) (string, error) {
 	have, err := RunningBGPNumber(cfg)
@@ -284,7 +285,8 @@ func BuildBGPConfig(cfg Lines, desired BGP) (string, error) {
 	if create {
 		current = &BGP{}
 	}
-	var lines []string
+	// family are the lines of "address-family ipv4".
+	var lines, family []string
 	if from, to := current.RouterID, desired.RouterID; from != to {
 		if to == "" {
 			lines = append(lines, "no bgp router-id")
@@ -327,9 +329,9 @@ func BuildBGPConfig(cfg Lines, desired BGP) (string, error) {
 		}
 		if from.NextHopSelf != to.NextHopSelf {
 			if to.NextHopSelf {
-				lines = append(lines, n+"next-hop-self")
+				family = append(family, n+"next-hop-self")
 			} else {
-				lines = append(lines, "no "+n+"next-hop-self")
+				family = append(family, "no "+n+"next-hop-self")
 			}
 		}
 	}
@@ -337,24 +339,22 @@ func BuildBGPConfig(cfg Lines, desired BGP) (string, error) {
 	// first.
 	for _, a := range slices.Sorted(maps.Keys(desired.Neighbors)) {
 		had, exists := current.Neighbors[a]
+		to := desired.Neighbors[a].NoActivate
 		if !exists {
 			block, err := cfg.One("router bgp")
 			if err != nil {
 				return "", err
 			}
-			had.NoActivate = block != nil && noDefaultUnicast(block)
+			// A new one is activated even where that is the default,
+			// so that the family is there.
+			had.NoActivate = !to || block != nil && noDefaultUnicast(block)
 		}
-		switch to := desired.Neighbors[a].NoActivate; {
+		switch {
 		case had.NoActivate == to:
 		case to:
-			lines = append(lines, "no neighbor "+a+" activate")
+			family = append(family, "no neighbor "+a+" activate")
 		default:
-			lines = append(lines, "neighbor "+a+" activate")
-		}
-	}
-	for _, a := range slices.Sorted(maps.Keys(current.Neighbors)) {
-		if _, kept := desired.Neighbors[a]; !kept {
-			lines = append(lines, fmt.Sprintf("no neighbor %s remote-as %d", a, current.Neighbors[a].RemoteAS))
+			family = append(family, "neighbor "+a+" activate")
 		}
 	}
 	for _, s := range []struct{ from, to []string }{
@@ -363,12 +363,12 @@ func BuildBGPConfig(cfg Lines, desired BGP) (string, error) {
 	} {
 		for _, l := range s.to {
 			if !slices.Contains(s.from, l) {
-				lines = append(lines, l)
+				family = append(family, l)
 			}
 		}
 		for _, l := range s.from {
 			if !slices.Contains(s.to, l) {
-				lines = append(lines, "no "+l)
+				family = append(family, "no "+l)
 			}
 		}
 	}
@@ -376,12 +376,20 @@ func BuildBGPConfig(cfg Lines, desired BGP) (string, error) {
 	// only the option (VERIFY).
 	for _, a := range current.Aggregates {
 		if !slices.Contains(desired.Aggregates, a) {
-			lines = append(lines, "no "+aggregateLine(strings.Fields(a)[0]))
+			family = append(family, "no "+aggregateLine(strings.Fields(a)[0]))
 		}
 	}
 	for _, a := range slices.Sorted(slices.Values(desired.Aggregates)) {
 		if !slices.Contains(current.Aggregates, a) {
-			lines = append(lines, aggregateLine(a))
+			family = append(family, aggregateLine(a))
+		}
+	}
+	if len(family) > 0 {
+		lines = append(append(append(lines, "address-family ipv4"), family...), "exit-address-family")
+	}
+	for _, a := range slices.Sorted(maps.Keys(current.Neighbors)) {
+		if _, kept := desired.Neighbors[a]; !kept {
+			lines = append(lines, fmt.Sprintf("no neighbor %s remote-as %d", a, current.Neighbors[a].RemoteAS))
 		}
 	}
 	if len(lines) == 0 && !create {

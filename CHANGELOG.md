@@ -5,7 +5,8 @@
 The first release. This is early development: reading and importing have
 been used on several routers, but most changes to a router have only been
 tested against recordings and made-up output, and rebuilding a blank
-router has not been tried. Read every plan before applying it.
+router has been tried once, on a 3825. Read every plan before applying
+it.
 
 How it behaves:
 

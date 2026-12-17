@@ -163,7 +163,14 @@ func TestBGP(t *testing.T) {
 	changed.Redistribute = []string{"static"}
 	out, err := BuildBGPConfig(flat, changed)
 	check(t, "changed", out, err, "router bgp 64500\nno bgp router-id\nno timers bgp\nneighbor 192.0.2.3 remote-as 64500\nneighbor 192.0.2.3 description Core\n"+
-		"neighbor 192.0.2.3 update-source Loopback0\nno neighbor 192.0.2.2 remote-as 64501\nno network 0.0.0.0\nredistribute static\nno redistribute connected", "")
+		"neighbor 192.0.2.3 update-source Loopback0\naddress-family ipv4\nneighbor 192.0.2.3 activate\nno network 0.0.0.0\nredistribute static\nno redistribute connected\nexit-address-family\n"+
+		"no neighbor 192.0.2.2 remote-as 64501", "")
+
+	// A new one, on a router without BGP.
+	out, err = BuildBGPConfig(syntheticConfig(t, ""), want)
+	check(t, "new", out, err, "router bgp 64500\nbgp router-id 192.0.2.1\nbgp log-neighbor-changes\ntimers bgp 15 30\nneighbor 192.0.2.2 remote-as 64501\n"+
+		"address-family ipv4\nneighbor 192.0.2.2 next-hop-self\nneighbor 192.0.2.2 activate\nnetwork 0.0.0.0\nnetwork 198.51.100.0\nnetwork 203.0.113.0 mask 255.255.255.128\n"+
+		"redistribute connected\nexit-address-family", "")
 	other := want
 	other.ASN = 64999
 	out, err = BuildBGPConfig(flat, other)
@@ -311,9 +318,9 @@ func TestBGPActivate(t *testing.T) {
 		}
 		desired := *b
 		desired.Neighbors = map[string]BGPNeighbor{"192.0.2.2": {RemoteAS: 65001, NoActivate: !off}}
-		want := "router bgp 65000\nneighbor 192.0.2.2 activate"
+		want := "router bgp 65000\naddress-family ipv4\nneighbor 192.0.2.2 activate\nexit-address-family"
 		if !off {
-			want = "router bgp 65000\nno neighbor 192.0.2.2 activate"
+			want = "router bgp 65000\naddress-family ipv4\nno neighbor 192.0.2.2 activate\nexit-address-family"
 		}
 		if out, err := BuildBGPConfig(cfg, desired); err != nil || out != want {
 			t.Errorf("%q: %q, %v", config, out, err)

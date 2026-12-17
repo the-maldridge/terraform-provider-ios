@@ -102,7 +102,7 @@ is on cme00, so none of it has run on a router.
 | `gw-accounting file`, `primary ifs` | `ios_gw_accounting_file` | Singleton. FTP locations are not supported. VERIFY `no primary`. |
 | `voice rtp send-recv` | `ios_voice_rtp` | Singleton. VERIFY that off is shown by no line. |
 | `supplementary-service pass-through` | `ios_dial_peer_pots` | `supplementary_service_pass_through`. |
-| `router bgp N` | `ios_bgp` | IPv4 unicast. Read from `router bgp` and `address-family ipv4`; written to `router bgp` itself. VERIFY that 15.0 puts those lines in the address family. |
+| `router bgp N` | `ios_bgp` | IPv4 unicast. Read from `router bgp` and `address-family ipv4`; written the same way. VERIFY that 15.0 prints the family for a new BGP. |
 
 ### Recognised and left alone
 
@@ -174,9 +174,9 @@ the console.
 
 ### BGP activation and user passwords
 
-VERIFY on hardware: that `neighbor A activate` and its `no` form are
-taken under `router bgp` itself on a router that prints an address
-family; that `username N password 0 P` replaces a password, and what
+VERIFY on hardware: that `neighbor A activate` under `address-family
+ipv4` brings out the family on a router that would take it anyway; that
+`username N password 0 P` replaces a password, and what
 length IOS allows.
 
 ### Media type, D channel address, voice cards and MGCP

@@ -74,7 +74,7 @@ func TestGapReads(t *testing.T) {
 
 func TestBuildBGPAggregates(t *testing.T) {
 	out, err := BuildBGPConfig(parse(t, gapsConfig), BGP{ASN: 65000, Aggregates: []string{"198.51.100.0/24"}})
-	want := "router bgp 65000\nno aggregate-address 198.51.100.0 255.255.255.0\naggregate-address 198.51.100.0 255.255.255.0"
+	want := "router bgp 65000\naddress-family ipv4\nno aggregate-address 198.51.100.0 255.255.255.0\naggregate-address 198.51.100.0 255.255.255.0\nexit-address-family"
 	if err != nil || out != want {
 		t.Errorf("option dropped: %q, %v", out, err)
 	}
