@@ -18,12 +18,12 @@ func TestCanonicalTimestamps(t *testing.T) {
 
 func TestServices(t *testing.T) {
 	cme00 := Services{PasswordEncryption: ptr(true), SourceRoute: ptr(true), LogTimestamps: "datetime msec", DebugTimestamps: "datetime msec",
-		CEF: ptr(true), IPv6CEF: ptr(false), ForwardND: ptr(true), MultilinkBundleName: ptr("authenticated"), ModemCountry: ptr("")}
+		CEF: ptr(true), IPv6CEF: ptr(false), ForwardND: ptr(true), FrameRelaySwitching: ptr(false), MultilinkBundleName: ptr("authenticated"), ModemCountry: ptr("")}
 	if got, err := RunningServices(cme00Config(t)); err != nil || !reflect.DeepEqual(got, cme00) {
 		t.Errorf("cme00: %+v, %v", got, err)
 	}
 	none := Services{PasswordEncryption: ptr(false), SourceRoute: ptr(false), LogTimestamps: "none", DebugTimestamps: "none",
-		CEF: ptr(false), IPv6CEF: ptr(false), ForwardND: ptr(false), MultilinkBundleName: ptr(""), ModemCountry: ptr("")}
+		CEF: ptr(false), IPv6CEF: ptr(false), ForwardND: ptr(false), FrameRelaySwitching: ptr(false), MultilinkBundleName: ptr(""), ModemCountry: ptr("")}
 	if got, err := RunningServices(parse(t, "no service pad\nservice tcp-keepalives-in\nno service timestamps debug uptime\nno service timestamps log uptime\nno service password-encryption\nno ip source-route\nno ip forward-protocol nd\n")); err != nil || !reflect.DeepEqual(got, none) {
 		t.Errorf("none: %+v, %v", got, err)
 	}

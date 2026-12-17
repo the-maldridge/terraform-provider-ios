@@ -16,6 +16,8 @@ Resources:
 - `ios_controller_t1`: a T1 controller and the PRI or DS0 groups on it.
 - `ios_dns`: the router's name servers and DNS server.
 - `ios_dial_peer_cor_custom`, `ios_dial_peer_cor_list`: class of restriction, which calls a dial peer may make.
+- `ios_frame_relay_interface`: frame relay on a serial interface, and the DLCIs it switches.
+- `ios_license_boot`: which features IOS starts with.
 - `ios_voice_card`, `ios_mgcp`: the settings of a voice card, and of MGCP, as configuration lines.
 - `ios_aaa_attribute_list`: attributes of a caller, such as a fixed address.
 - `ios_bba_group_pppoe`: which virtual template answers PPPoE callers.

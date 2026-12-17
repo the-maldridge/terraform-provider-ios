@@ -108,3 +108,7 @@
 - **Changed:** channel groups are removed from the router when left out,
   with their serial interfaces. Add the ones `terraform plan` shows
   before applying.
+- New `ios_frame_relay_interface` and `ios_license_boot`;
+  `ios_services` has `frame_relay_switching`.
+- **Changed:** `frame-relay switching` is removed from the router by
+  `ios_services` when `frame_relay_switching` is left out.

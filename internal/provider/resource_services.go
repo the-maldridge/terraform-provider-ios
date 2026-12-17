@@ -36,6 +36,7 @@ type servicesModel struct {
 	CEF                types.Bool   `tfsdk:"ip_cef"`
 	IPv6CEF            types.Bool   `tfsdk:"ipv6_cef"`
 	ForwardND          types.Bool   `tfsdk:"ip_forward_protocol_nd"`
+	FrameRelay         types.Bool   `tfsdk:"frame_relay_switching"`
 	Multilink          types.String `tfsdk:"multilink_bundle_name"`
 	ModemCountry       types.String `tfsdk:"modem_country"`
 }
@@ -97,6 +98,10 @@ func (r *servicesResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			"ip_forward_protocol_nd": schema.BoolAttribute{
 				Optional: true, Computed: true, Default: booldefault.StaticBool(true),
 				Description: "Whether Sun network disk broadcasts are forwarded where `ip helper-address` says (`ip forward-protocol nd`). Defaults to true, as routers do.",
+			},
+			"frame_relay_switching": schema.BoolAttribute{
+				Optional: true, Computed: true, Default: booldefault.StaticBool(false),
+				Description: "Whether the router switches frame relay between its interfaces (`frame-relay switching`), which `ios_frame_relay_interface` needs to be the `dce` side. Defaults to false.",
 			},
 			"multilink_bundle_name": schema.StringAttribute{
 				Optional: true, Computed: true,
@@ -163,6 +168,7 @@ func (r *servicesResource) read(ctx context.Context, diags *diag.Diagnostics) se
 		CEF:                types.BoolPointerValue(s.CEF),
 		IPv6CEF:            types.BoolPointerValue(s.IPv6CEF),
 		ForwardND:          types.BoolPointerValue(s.ForwardND),
+		FrameRelay:         types.BoolPointerValue(s.FrameRelaySwitching),
 		Multilink:          optionalString(s.MultilinkBundleName),
 		ModemCountry:       optionalString(s.ModemCountry),
 	}
@@ -188,6 +194,7 @@ func (r *servicesResource) write(ctx context.Context, plan tfsdkGetter, state tf
 		desired.MultilinkBundleName = &name
 	}
 	desired.ForwardND = m.ForwardND.ValueBoolPointer()
+	desired.FrameRelaySwitching = m.FrameRelay.ValueBoolPointer()
 	country := m.ModemCountry.ValueString()
 	desired.ModemCountry = &country
 	err := useRouter(ctx, r.cfg, func(cl *session) error {
@@ -231,7 +238,7 @@ func (r *servicesResource) Delete(ctx context.Context, _ resource.DeleteRequest,
 			}
 			desired := client.Services{
 				PasswordEncryption: &off, SourceRoute: &off, LogTimestamps: client.NoTimestamps, DebugTimestamps: client.NoTimestamps,
-				CEF: &on, IPv6CEF: &off, ForwardND: &on, ModemCountry: &none,
+				CEF: &on, IPv6CEF: &off, ForwardND: &on, FrameRelaySwitching: &off, ModemCountry: &none,
 			}
 			if current.MultilinkBundleName != nil && *current.MultilinkBundleName != "" {
 				desired.MultilinkBundleName = &authenticated

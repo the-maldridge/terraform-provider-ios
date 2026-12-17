@@ -194,6 +194,17 @@ VERIFY on hardware that `no channel-group` needs nothing done to its
 serial interface first, and that the interface of a new group is there
 as soon as the group is, and is up.
 
+### Frame relay and license boot
+
+VERIFY on hardware:
+
+- that `no encapsulation` puts a serial interface back on HDLC, and that
+  `frame-relay switching` cannot go while an interface is the DCE side;
+- that a route may name an interface that has no frame relay yet;
+- that no `license boot` line asks anything once the agreement is
+  accepted, and that a removed one leaves the configuration before a
+  reload.
+
 ### Lockout risk
 
 | Config | Resource | Notes |
